@@ -1,0 +1,7 @@
+// node thu-cs.mjs <seed> [giây]: công binh đào được gì, bao lâu, ai phá; mỗi loạt oanh tạc và mỗi dải bom diệt được gì
+import {Tran} from './nao.mjs'
+const s=+process.argv[2]||2,G=+process.argv[3]||300,T=['Sledgehammer','Pincer','Grinder','Old Fox','Bulwark'],w=new Tran({seed:s,tuong:[[T[s%5],T[(s+1)%5]],[T[(s+2)%5],T[(s+3)%5]]],khong:s%2?['Kestrel','Thunderclap']:['Thunderclap','Kestrel']});w.tuDong=true
+const L=[],K=[],d={u:0,dao:0};let mx=0,tg=0;while(w.t<G&&w.thang<0){const a=performance.now();w.buoc();const q=performance.now()-a;mx=Math.max(mx,q);tg+=q;d.dao+=w.dv.filter(u=>u.viec.k==='dao'&&u.hp>0).length/10
+  for(const e of w.sk){if(e.k==='xongcs')L.push(`${w.t.toFixed(0)}s xong ${e.loai}${e.phe?'Đ':'X'}#${e.cs}`);if(e.k==='sapcs')L.push(`${w.t.toFixed(0)}s SẬP ${w.cs[e.cs].loai}#${e.cs}${e.im?' (bỏ)':''}`);if(e.k==='trungu')d.u++;if(e.k==='ketqua')K.push(`${w.t.toFixed(0)}s ${e.bom?'BOM':'RK'}${e.phe?'Đ':'X'} ${e.c}`);if(e.k==='tuong'&&/công sự/.test(e.c))L.push(w.t.toFixed(0)+'s TƯỚNG '+e.c)}w.sk.length=0
+  for(const u of w.dv)if(!isFinite(u.x+u.z))throw Error('NaN '+u.id)}
+const n=w.dv.reduce((a,u)=>a+(u.loai==='rk'?(u.dem2||0):0),0);console.log(`seed ${s} ${w.t.toFixed(0)}s thắng ${w.thang} ${w.lyDo||''} | ms ${(tg/w.tick).toFixed(1)} đỉnh ${mx.toFixed(0)} | đào ${d.dao.toFixed(0)} người-giây, ụ chặn ${d.u} phát\n  công sự: ${L.join(' | ')}\n  oanh tạc: ${K.join(' | ')}`)
