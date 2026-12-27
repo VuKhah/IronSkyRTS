@@ -1,0 +1,26 @@
+// VẼ LỐC XOÁY: cột nước xoáy nối mặt biển với đáy mây, mặt nước cuộn quanh chân cột, và đường nó sắp đi vẽ nét đứt để ai cũng kịp tránh.
+import * as T from 'three'
+import {SONG} from './bien.js'
+import {RLOC} from './loc.mjs'
+const CAO=128
+export class Loc{
+  constructor(scene){
+    this.k=0;this.t=0;this.g=new T.Group();this.g.visible=false;scene.add(this.g);const U=this.U={t:{value:0},K:{value:0},S:{value:SONG},N:{value:new T.Vector2()}}
+    // phễu: ống loe dần lên trên, thân uốn lượn; vân xoáy chạy vòng quanh
+    const n=40,m=30,P=[],I=[];for(let j=0;j<=m;j++)for(let i=0;i<=n;i++)P.push(i/n,j/m,0);for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i;I.push(a,a+1,a+n+1,a+1,a+n+2,a+n+1)}const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(P,3));G.setIndex(I)
+    const pheu=k=>{const M=new T.Mesh(G,new T.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:{...U,R:{value:k}},vertexShader:`uniform float t,K,R;uniform vec2 N;varying vec2 u;varying float f;void main(){u=position.xy;float v=u.y,a=u.x*6.28318,r=(5.+3.*sin(v*9.-t*5.)*(1.-v)+50.*pow(v,2.1))*R*mix(.35,1.,K);vec2 c=vec2(sin(t*1.1+v*3.6),cos(t*.9+v*3.1))*11.*v-N*v*v*22.;vec3 p=vec3(cos(a)*r+c.x,v*${CAO}.,sin(a)*r+c.y);vec4 q=modelViewMatrix*vec4(p,1.);vec3 n=normalize(normalMatrix*vec3(cos(a),-.35,sin(a)));f=abs(dot(n,normalize(-q.xyz)));gl_Position=projectionMatrix*q;}`,fragmentShader:`uniform sampler2D S;uniform float t,K,R;varying vec2 u;varying float f;void main(){float w=texture2D(S,vec2(u.x*2.+u.y*1.7+t*.55*R,u.y*.9-t*.22)).z,x=texture2D(S,vec2(u.x*5.-u.y*2.+t*1.1,u.y*2.2-t*.5)).z,b=w*.62+x*.38;float a=smoothstep(.3,.72,b)*(.34+.5*f)+.13*f;a*=smoothstep(0.,.05,u.y)*smoothstep(1.,.72,u.y)*K;vec3 c=mix(vec3(.30,.37,.40),vec3(.86,.90,.90),smoothstep(.42,.8,b)*(.5+.5*(1.-u.y)));gl_FragColor=vec4(c,a*(R>1.?.45:1.));}`}));M.frustumCulled=false;M.renderOrder=k>1?7:6;this.g.add(M)};pheu(1);pheu(1.75)
+    // mặt nước cuộn: ba nhánh bọt xoắn vào tâm, giữa tối và lõm
+    const xoay=new T.Mesh(new T.CircleGeometry(1,72).rotateX(-Math.PI/2).scale(RLOC,1,RLOC),new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:U,vertexShader:'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform sampler2D S;uniform float t,K;varying vec2 q;void main(){float r=length(q)/${RLOC}.,a=atan(q.y,q.x),l=log(r+.04);float s=a*3.+l*7.5+t*(1.5+1.2*(1.-r));float n=texture2D(S,vec2(a*.4775+l*.6+t*.09,l*.8+t*.13)).z,m=texture2D(S,vec2(a*.955+l*1.3+t*.2,l*1.7+t*.25)).z;float h=pow(.5+.5*sin(s),2.2)*smoothstep(.34,.7,n*.55+m*.45);float bot=h*(1.-r)*1.1+smoothstep(.2,.07,r)*smoothstep(.35,.6,m)*.9;float toi=smoothstep(1.,.12,r)*.42;float g=smoothstep(1.,.8,r);gl_FragColor=vec4(mix(vec3(.015,.06,.085),vec3(.86,.93,.93),clamp(bot,0.,1.)),max(toi,bot*.9)*g*K);}`}));xoay.position.y=.5;xoay.renderOrder=1;xoay.frustumCulled=false;this.g.add(xoay)
+    // đáy mây: vài lớp đĩa mờ xoay lệch nhau
+    const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');for(let i=0;i<120;i++){const a=i*.42,r=8+i*.86,px=128+Math.cos(a)*r,py=128+Math.sin(a)*r,q=14+i*.12,g=x.createRadialGradient(px,py,0,px,py,q);g.addColorStop(0,'rgba(255,255,255,.2)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}const tx=new T.CanvasTexture(c);this.may=[0,1,2].map(i=>{const M=new T.Mesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,color:[0x7d8a8e,0x98a4a6,0xb6c0c0][i],opacity:.5,side:2}));M.position.y=CAO*(.9+i*.05);M.renderOrder=8;M.frustumCulled=false;this.g.add(M);return M})
+  }
+  ve(w,al,dt,fx,xaCam){
+    const L=w.loc[0];this.t+=dt;this.k+=((L?L.k:0)-this.k)*Math.min(1,dt*2.5);if(L){this.x=L.px+(L.x-L.px)*al;this.z=L.pz+(L.z-L.pz)*al;const h=L.P[Math.min(L.P.length-1,(L.t/1|0)+1)],l=Math.hypot(h[0]-L.x,h[1]-L.z)||1;this.U.N.value.lerp(new T.Vector2((h[0]-L.x)/l,(h[1]-L.z)/l),Math.min(1,dt))}this.g.visible=this.k>.02;if(!this.g.visible)return
+    this.g.position.set(this.x,0,this.z);this.U.t.value=this.t;this.U.K.value=this.k;const gan=Math.min(1,Math.max(.25,(xaCam-150)/350));this.may.forEach((m,i)=>{m.rotation.y=-this.t*(.5-i*.1);const s=(74+i*24)*(.5+.5*this.k);m.scale.set(s,1,s);m.material.opacity=.42*this.k*gan})
+    // nước bị hút bốc lên quanh chân cột
+    if(Math.random()<dt*70*this.k){const a=Math.random()*6.283,r=5+Math.random()*13;fx.hat({phu:1,x:this.x+Math.cos(a)*r,y:1,z:this.z+Math.sin(a)*r,vx:Math.sin(a)*34,vz:-Math.cos(a)*34,vy:9+Math.random()*20,ma:1.1,g:7,c:[.88,.93,.93],r0:1.8,r1:7,a:.55,dai:1.1+Math.random()*.7})}
+    if(Math.random()<dt*26*this.k){const a=Math.random()*6.283,r=30+Math.random()*62;fx.hat({phu:1,x:this.x+Math.cos(a)*r,y:.7,z:this.z+Math.sin(a)*r,vx:Math.sin(a)*22-Math.cos(a)*7,vz:-Math.cos(a)*22-Math.sin(a)*7,vy:2.4,ma:.8,g:3,c:[.9,.94,.94],r0:1,r1:4.4,a:.42,dai:1.1})}
+  }
+  // đường đi sắp tới: nét đứt vàng, thêm vòng tầm hút
+  yDinh(w,vach,k,mau){const L=w.loc[0];if(!L||L.k<.05)return;const i=L.t*L.v/10|0,P=[[this.x,this.z],...L.P.slice(i+2,i+15)];if(P.length>2)vach.net(P,{rong:1.7*k,mau,al:.75*L.k,gach:12,dich:w.t*12,mui:7*k,y:1.6,thon:1e-6});vach.vong(this.x,this.z,RLOC*.86,{rong:.9*k,mau,al:.4*L.k,gach:9,dich:w.t*22,y:1.5})}
+}

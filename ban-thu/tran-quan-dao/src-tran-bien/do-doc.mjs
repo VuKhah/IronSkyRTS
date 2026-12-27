@@ -1,0 +1,102 @@
+// ĐÔ ĐỐC: chọn cách đánh cho cả đội tàu, chọn một mục tiêu để dồn hỏa lực, và đội hộ tống quanh tàu sân bay.
+// Chỉ dùng thứ phe mình đã thấy (w.biet) và bản đồ nghi vấn (w.nghi).
+import {W,H,DAO,TRON,kep,gocN,xa,huongToi,trenDao,chan} from './bien-do.mjs'
+import {TUONG,LOAI,TAM,NL} from './nao.mjs'
+import {daoGan} from './nghi-van.mjs'
+const tamCua=S=>({x:S.reduce((a,s)=>a+s.x,0)/S.length,z:S.reduce((a,s)=>a+s.z,0)/S.length}),di=(p,a,r)=>({x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r}),trongBien=p=>p.x>30&&p.z>30&&p.x<W-30&&p.z<H-30&&!trenDao(p.x,p.z,30)
+const sucTau=c=>c.loai==='sb'?.5:.35+.65*c.hp/LOAI.kt.hp,TRUNG={ten:'Thuyền trưởng',ua:{hang:1,kim:1,phuc:.8,lo:1.1},gian:70},thong=(w,s,c)=>w.thongNgam(s,c,c)
+const giaPhaoDao=(w,f)=>{const L=[...w.biet[f].values()].filter(c=>c.loai==='phao'&&c.e.hp>0);return L.length?(x,z)=>L.some(c=>(c.x-x)**2+(c.z-z)**2<350*350)?.7:0:null}
+// ---------- dồn hỏa lực ----------
+export function chonMuc(w,f){
+  const S=w.tau.filter(s=>s.phe===f&&s.hp>0&&s.loai==='kt'),D=w.doe(f,1.5,'tau'),P=w.doe(f,16,'phao');let b=null
+  for(const c of D){let n=0;for(const s of S)if(xa(s,c)<TAM.phao&&thong(w,s,c))n+=s.thap.filter(t=>!t.hong).length;for(const g of w.phao)if(g.phe===f&&g.hp>0&&xa(g,c)<TAM.phaoDao)n+=1;if(!n)continue;const p=n*3+(1-c.hp/LOAI[c.loai].hp)*17+(c.loai==='sb'?15:0)+(w.don[f]===c.id?9:0)-Math.min(...S.map(s=>xa(s,c)),400)*.02+(w.t-(c.e.nlT??-99)<20?5:0);if(!b||p>b.p)b={p,c,n}}
+  const cu=w.don[f];w.don[f]=b?b.c.id:null
+  for(const s of S){const giu=s.sd.giuLua&&!w.biet[1-f].has(s.id);let m=null;if(!giu){if(b&&xa(s,b.c)<TAM.phao&&thong(w,s,b.c))m=b.c.id;else{let bd=TAM.phao;for(const c of D){const d=xa(s,c);if(d<bd&&thong(w,s,c))bd=d,m=c.id}if(m===null){bd=TAM.phao-6;for(const c of P){const d=xa(s,c);if(d<bd&&thong(w,s,c))bd=d,m=c.id}}}}s.muc=m;s.vung=m===null&&!giu?w.nghi[f].vung.filter(v=>v.nguon!=='ngam'&&xa(v,s)<TAM.phao+10&&thong(w,s,v)).sort((a,c)=>c.chac-a.chac)[0]||null:null}
+  // vùng nghi vấn trong tầm mà ai cũng bận: cắt con tàu gần nhất ra dội, những tàu còn lại vẫn dồn vào mục tiêu chung
+  for(const v of w.nghi[f].vung){if(v.nguon==='ngam'||v.dem>46||S.some(s=>s.vung===v)&&S.some(s=>s.muc===null&&s.vung===v))continue;const L=S.filter(s=>s.muc!==null&&!s.sd.giuLua&&!s.loBan&&xa(s,v)<TAM.phao+10&&thong(w,s,v));if(L.length<2)continue;const s=L.reduce((a,c)=>xa(c,v)-(c.id===v.lo?60:0)<xa(a,v)-(a.id===v.lo?60:0)?c:a),c=w.biet[f].get(s.muc);if(c&&xa(s,c)<130)continue;v.lo=s.id;s.muc=null;s.vung=v}
+  if(b&&b.c.id!==cu){const L=S.filter(s=>s.muc===b.c.id);if(L.length>1){const d=(L.find(s=>s.sd.k===1)||L[0]).sd;w.sk.push({k:'don',phe:f,id:b.c.id,x:b.c.x,z:b.c.z,ds:L.map(s=>s.id)});if(w.t>(w.donT?.[f]??0)){(w.donT||=[0,0])[f]=w.t+7;w.chi(d,`${L.length} tàu, dồn vào ${b.c.e.ten}!`,6,b.c.x,b.c.z);w.noi(d.co.hp>0?d.co:L[0],`Dồn vào ${b.c.e.ten}!`,5,7)}}}
+}
+// ---------- đội khu trục ----------
+const dat=(w,s,P,o={})=>{if(P)w.diDen(s,P.x,P.z,o.gia);s.yeu={ga:o.ga??1,luot:o.luot,man:o.man||0,dich:o.dich??null,lui:o.lui}}
+const TEN={hang:'Dàn hàng ngang mạn',kim:'Gọng kìm ngư lôi',phuc:'Nấp sau đảo',lo:'Ló ra bắn, lùi vào',lung:'Lùng tìm',lui:'Rút về pháo đảo',giup:'Cứu tàu sân bay',khu:'Đánh pháo đảo',giu:'Giữ vùng'}
+export function nghiHam(w,d){
+  const S=w.song(d);if(!S.length){d.kh=null;d.trinh=null;return}
+  const f=d.phe,T=d.tuong.ua?d.tuong:TRUNG,tam=d.tam=tamCua(S),D=w.doe(f,14,'tau'),gan=D.filter(c=>xa(c,tam)<640),nguoi=f===0&&!w.tuDong,cv=w.tau.find(s=>s.phe===f&&s.loai==='sb'&&s.hp>0),sb=gan.find(c=>c.loai==='sb')
+  const E=gan.length?gan.reduce((a,b)=>diemDich(a,tam)>diemDich(b,tam)?a:b):null,cum=E?gan.filter(c=>xa(c,E)<250):[],dich=cum.reduce((a,c)=>a+sucTau(c),0),ta=S.reduce((a,s)=>a+sucTau(s),0),nl=S.reduce((a,s)=>a+s.ong.filter(o=>o.dan>0).length,0),lau=w.t>250?1+(w.t-250)/200:1
+  d.E=dich;d.A=ta;const conTau=w.tau.some(s=>s.phe!==f&&s.hp>0&&s.loai!=='tn'),xaE=E?xa(E,tam):1e9,duoc=!nguoi||xaE<430||d.lenh&&E&&xa(E,d.lenh)<330||d.ky>w.t,L=[]
+  if(E&&duoc){const r=ta/Math.max(.3,dich);if(xaE<470)L.push({k:'hang',d:10*kep(r,.35,1.7)*T.ua.hang});if(S.length>1&&nl>=2&&xaE<600)L.push({k:'kim',d:9.5*kep(r,.6,1.4)*T.ua.kim*Math.min(1,nl/4)+(sb?4:0)})
+    const P=nl>=2&&xaE>200?choNap(w,d,tam,E):null;if(P)L.push({k:'phuc',d:(d.phucHut>w.t?.3:1)*8.5*T.ua.phuc*Math.min(1,nl/4)/(xaE<300?1.7:1)/lau,P});const Q=xaE>140&&xaE<420?choLo(w,d,tam,E):null;if(Q)L.push({k:'lo',d:(d.loHut>w.t?.35:1)*10.5*kep(1.6-r*.55,.55,1.25)*T.ua.lo/lau,P:Q});if(r<.62)L.push({k:'lui',d:(15*(.62-r)/.62+5)/lau})}
+  else if(E&&nguoi&&!d.trinh&&w.t>(d.trinhT||0)&&nl>=2){d.trinhT=w.t+26;d.trinh={id:++w.soVung,t:0,ten:T.ua.kim>1?'Đánh gọng kìm bằng ngư lôi':'Kéo cả đội ra đánh',lam:`${S.length} khu trục tới ${tenCho(E)}, đánh ${E.e.ten}`,duoc:cum.length>1?`Cụm ${cum.length} tàu địch đang gom một chỗ`:'Con tàu này đang đi lẻ',gia:'Bỏ trống vùng đang giữ, có thể trúng ngư lôi',chac:ta>dich*1.4?'Chắc':ta>dich*.8?'Ngang ngửa':'Liều',E:E.id}}
+  if(d.trinh){d.trinh.t++;if(!E||d.trinh.t>34||duoc)d.trinh=null}
+  if(cv&&D.some(c=>xa(c,cv)<350)&&xa(tam,cv)>230&&!nguoi)L.push({k:'giup',d:15});if(!L.length&&!conTau)L.push({k:'khu',d:9});if(!L.length&&[...w.biet[f].values()].some(c=>c.loai==='phao'&&c.e.hp>0&&xa(c,tam)<520)&&(w.t>210||S.length>2&&!w.tau.some(s=>s.phe!==f&&s.hp>0&&s.loai==='kt'&&s.sd.k===1)))L.push({k:'khu',d:6})
+  L.push({k:nguoi&&!d.lenh?'giu':'lung',d:4});for(const c of L)if(d.kh&&c.k===d.kh.k)c.d*=1.3;L.sort((a,b)=>b.d-a.d);d.nghi=L.map(c=>({k:c.k,ten:TEN[c.k],d:Math.round(c.d*10)/10}))
+  const h=d.kh;if(!h||h.het<w.t||L[0].k!==h.k&&w.t-h.t0>6||h.mat!=null&&(w.tau[h.mat].hp<=0||w.t-(w.biet[f].get(h.mat)?.t??-99)>16)){const c=L[0],moi={k:c.k,ten:TEN[c.k],i:0,t0:w.t,het:w.t+(c.k==='lung'?15:c.k==='phuc'?46:c.k==='lo'?34:26),P:c.P||null,mt:[],E:E?.id??null};if(['hang','kim','phuc','lo'].includes(c.k))moi.mat=E.id;const cu=h?.k;d.kh=moi;vao(w,d,S,tam,E,cu)}
+  chay(w,d,S,tam)
+}
+const diemDich=(c,tam)=>(c.loai==='sb'?120:0)+(1-c.hp/LOAI[c.loai].hp)*90-xa(c,tam)*.5
+const tenCho=p=>{const d=daoGan(p.x,p.z);return xa(d,p)<230?'gần '+d.ten:'giữa biển'}
+// chỗ nấp: sau một hòn đảo, nằm trong bóng khuất của những tàu địch đã biết, và địch đang ở phía bên kia
+function choNap(w,d,tam,E){let b=null;for(const D of DAO){const r=xa(D,tam),e=xa(D,E);if(r>300||e>430||e<110)continue;const a=huongToi(E,D),P=di(D,a,D.R+36);if(!trongBien(P))continue;const p=-r*.05-e*.02-(d.napCu===D.id?7:0)+(chan(E.x,E.z,P.x,P.z,.72)?6:-9);if(!b||p>b.p)b={p,D,...P,a}}return b&&b.p>-16?b:null}
+// chỗ ló ra: một hòn đảo che được giữa ta và địch, đi vòng theo mép đảo tới đúng chỗ vừa hở đường ngắm
+function mepDao(D,E,a,s,r){for(let g=0;g<2.5;g+=.1){const q=di(D,a+s*g,r);if(!chan(q.x,q.z,E.x,E.z,.94,3))return g}return null}
+function choLo(w,d,tam,E){let b=null;for(const D of DAO){const r=xa(D,tam),e=xa(D,E);if(r>290||e<105||e>262)continue;const a=huongToi(E,D),m=[-1,1].filter(s=>{const g=mepDao(D,E,a,s,D.R+40);return g!==null&&trongBien(di(D,a+s*g,D.R+40))&&trongBien(di(D,a+s*Math.max(0,g-.5),D.R+40))});if(!m.length)continue;const p=-r*.06-Math.abs(e-190)*.05+m.length*3;if(!b||p>b.p)b={p,D,m}}return b}
+function vao(w,d,S,tam,E,cu){
+  for(const s of S)s.loBan=s.lo=0;if(d.kh.k==='lo'){for(const s of S)s.loBan=1;if(d.loDao!==d.kh.P.D.id||w.t>(d.loNoi||0))w.chi(d,`Dựa vào ${d.kh.P.D.ten}. Ló ra bắn một loạt, lùi vào nạp đạn, rồi lại ló ra!`,8,E.x,E.z);d.loDao=d.kh.P.D.id;if(w.t>(d.loNoi||0))w.sk.push({k:'lo_',phe:d.phe,x:d.kh.P.D.x,z:d.kh.P.D.z});d.loNoi=w.t+30}
+  const h=d.kh,f=d.phe;d.giuLua=h.k==='phuc'||h.k==='kim'&&d.tuong.ten==='Fathom'
+  if(h.k==='hang'){const a0=huongToi(E,tam);h.sgn=0;let bp=-1e9;for(const s of[-1,1]){let p=0;for(let k=1;k<7;k++){const q=di(E,a0+s*k*.28,225);p+=trongBien(q)?1:-2}const g=gocN(S[0].a-(a0+s*Math.PI/2));p+=Math.cos(g)*2;if(p>bp)bp=p,h.sgn=s}h.thu=[...S].sort((a,b)=>h.sgn*(gocN(huongToi(E,b)-a0)-gocN(huongToi(E,a)-a0))).map(s=>s.id);w.chi(d,`Dàn hàng, quay mạn cho đủ pháo! Mục tiêu ${E.e.ten}.`,7,E.x,E.z)}
+  if(h.k==='kim'){const a=huongToi(E,tam),X=[...S].sort((p,q)=>gocN(huongToi(E,p)-a)-gocN(huongToi(E,q)-a)),n=Math.ceil(X.length/2);h.B=X.slice(0,n).map(s=>s.id);h.C=X.slice(n).map(s=>s.id);h.a=a;w.chi(d,`Chia hai mũi. Phóng ngư lôi cùng lúc từ hai phía, ${E.e.ten} lách bên này thì trúng bên kia.`,8,E.x,E.z)}
+  if(h.k==='phuc'){d.napCu=h.P.D.id;w.chi(d,`Vào sau ${h.P.D.ten}, tắt máy chờ. Không ai được bắn trước.`,7,h.P.x,h.P.z)}
+  if(h.k==='lui'){let b=null;for(const G of w.tran)if(G.phe===f&&G.us.some(g=>g.hp>0)){const r=xa(G.dao,tam);if(!b||r<b.r)b={r,G}}const D=b?.G.dao||daoGan(tam.x,tam.z),P=di(D,huongToi(E||tam,D),D.R+60);h.P=trongBien(P)?P:di(D,huongToi(D,{x:f?W-60:60,z:H/2}),D.R+60);w.chi(d,b?`Chúng đông hơn. Rút về ${D.ten}, kéo chúng vào tầm pháo đảo!`:'Chúng đông hơn. Thả khói, rút!',8,h.P.x,h.P.z);for(const s of S)if(s.khoi>0&&w.r()<.6){s.khoi--;s.khoiL=w.t+6;w.sk.push({k:'khoi',id:s.id,x:s.x,z:s.z})}}
+  if(h.k==='giup')w.chi(d,'Tàu sân bay bị áp sát! Quay lại cứu ngay!',8);if(h.k==='khu'){let b=null;for(const g of w.phao)if(g.phe!==f&&g.hp>0){const r=xa(g,tam);if(!b||r<b.r)b={r,g}}h.g=b?.g.G;if(h.g)w.chi(d,`Áp sát ${h.g.dao.ten}, dập trận địa pháo.`,6,h.g.dao.x,h.g.dao.z)}
+  if(h.k==='lung'){const kia=w.sd.find(q=>q.phe===f&&q!==d)?.kh?.P,p=d.lenh||w.nghi[f].dinh(tam,520,kia?[kia]:[])||{x:f?300:W-300,z:H/2};h.P={x:p.x,z:p.z};h.ch=d.lenh?0:1;if(cu!=='lung')w.chi(d,d.lenh?'Rõ. Kéo cả đội tới vùng Tư lệnh chỉ.':`Lùng về phía ${tenCho(h.P)}. Chỗ đó khuất tầm radar.`,5,h.P.x,h.P.z)}
+  if(h.k==='giu')h.P=d.neo||(d.neo={x:f?W-300:300,z:tam.z})
+}
+function chay(w,d,S,tam){
+  const h=d.kh,f=d.phe,c=h.mat!=null?w.biet[f].get(h.mat):null,E=c?{x:c.x+Math.sin(c.a)*c.v*(w.t-c.t),z:c.z+Math.cos(c.a)*c.v*(w.t-c.t),c}:null,gian=(d.tuong.gian||70),gia=giaPhaoDao(w,f);h.mt=[]
+  const co=d.co,ve=(P,loai='danh')=>{const s=S[0];h.mt.push({pts:[[tam.x,tam.z],...(s.duong||[]).slice(0,-1).map(p=>[p.x,p.z]),[P.x,P.z]],loai})}
+  if(h.k==='hang'&&E){ // cả đội chạy thành hàng vòng quanh mục tiêu, mạn tàu quay về địch để đủ ba tháp cùng bắn
+    const X=h.thu.map(i=>w.tau[i]).filter(s=>s.hp>0),dau=X[0],R=E.c.loai==='sb'?205:225;if(!dau)return;const a=huongToi(E,dau),q=di(E,a+h.sgn*.5,R);if(!trongBien(q)&&w.t>(h.quayT||0)){h.quayT=w.t+14;h.sgn*=-1;h.thu.reverse();w.chi(d,'Vướng đảo! Cả hàng quay ngược lại!',5);return}
+    X.forEach((s,i)=>{const t=i?null:q;if(!i)return dat(w,s,t,{ga:.82,luot:1,dich:h.mat,man:26});const tr=X[i-1],P=di(tr,tr.a+Math.PI,gian+8),r=xa(s,P);dat(w,s,r<40?di(tr,tr.a,10):P,{ga:kep(.8+(xa(s,tr)-gian-8)*.012,.35,1),luot:1,dich:h.mat,man:18})});h.mt.push({pts:[[dau.x,dau.z],...[.25,.5,.8].map(k=>{const p=di(E,a+h.sgn*k,R);return[p.x,p.z]})],loai:'vong'})
+    // đang dàn hàng mà thấy cửa: phóng ngư lôi vào con tàu đang bị ghìm
+    for(const s of X)if(!s.nlMuc&&s.ong.some(o=>o.dan>0)&&xa(s,E)<270&&w.t>(d.nlT||0)&&w.r()<.16){d.nlT=w.t+9;s.nlMuc={id:h.mat,so:1,luc:w.t,het:w.t+10}}}
+  else if(h.k==='kim'&&E){const R=h.i?235:250,mui=[[h.B,-1],[h.C,1]].map(([I,s])=>({L:I.map(i=>w.tau[i]).filter(t=>t.hp>0),s})).filter(m=>m.L.length)
+    if(h.i===0){for(const m of mui){m.L.forEach((s,i)=>{const P=di(E,h.a+m.s*.95+m.s*i*.2,R+i*26);let q=P;for(let k=0;k<5&&!trongBien(q);k++)q=di(E,h.a+m.s*(.95-k*.18),R+k*22);dat(w,s,q,{ga:1,luot:1,gia});if(!i){h.mt.push({pts:[[s.x,s.z],...(s.duong||[]).map(p=>[p.x,p.z]),[E.x,E.z]],loai:'vong'})}});m.den=m.L.some(s=>{const g=Math.abs(gocN(huongToi(E,s)-h.a));return xa(s,E)<285&&(mui.length<2||g>.45)||xa(s,E)<190})}
+      if(mui.every(m=>m.den)||w.t-h.t0>30&&mui.some(m=>m.den)){h.i=1;h.luc=w.t;h.het=w.t+19;d.giuLua=false;for(const m of mui)for(const s of m.L)if(s.ong.some(o=>o.dan>0))s.nlMuc={id:h.mat,so:E.c.loai==='sb'?2:1,luc:w.t+1,het:w.t+13};w.chi(d,'Hai mũi vào vị trí. Phóng!',9,E.x,E.z);w.sk.push({k:'phongkim',phe:f,x:E.x,z:E.z})}}
+    else for(const m of mui)m.L.forEach((s,i)=>{const a=huongToi(E,s);dat(w,s,di(E,a+m.s*.5,R+20+i*20),{ga:.9,luot:1,dich:h.mat,man:20})})}
+  else if(h.k==='lo'){const D=h.P.D,e=E||h.E0;if(E)h.E0={x:E.x,z:E.z};if(!e)return;const a=huongToi(e,D);h.ro=1;S.forEach((s,i)=>{const m=h.P.m[i%h.P.m.length],hang=h.P.m.length>1?i>>1:i,r=D.R+38+hang*42,g=mepDao(D,e,a,m,r);if(g===null)return;const X=di(D,a+m*(g+.1),r),N=di(D,a+m*Math.max(0,g-.46-hang*.05),r);if(!trongBien(X)||!trongBien(N))return
+      const nap=s.K.nhip&&s.lo?(s.soLoatB||0)-(s.loB||0)>=6:s.thap.some(t=>!t.hong&&t.nap>.5);if(!s.lo&&!nap&&xa(s,N)<62&&(hang===0||w.t-h.t0>6)){s.lo=1;s.loB=s.soLoatB||0}else if(s.lo&&nap&&w.t-(s.chopL??-9)<3){s.lo=0;w.noi(s,'Bắn xong, lùi vào sau đảo!',4,9)}
+      if(s.lo)dat(w,s,X,{ga:1});else dat(w,s,N,{ga:1,lui:xa(s,N)<95&&Math.abs(gocN(huongToi(s,N)-s.a))>1.4});h.mt.push({pts:[[N.x,N.z],[X.x,X.z],[X.x+(e.x-X.x)*.3,X.z+(e.z-X.z)*.3]],loai:'phuc'})})
+    if(w.t-h.t0>32||xa(D,e)>300||xa(D,e)<90){h.het=w.t;d.loHut=w.t+22}}
+  else if(h.k==='phuc'){const P=h.P,e=E||P.E0;if(E)P.E0={x:E.x,z:E.z};if(e){const a=huongToi(e,P.D);S.forEach((s,i)=>{const n=(i-(S.length-1)/2),q=di(di(P.D,a,P.D.R+38+(i%2)*46),a+Math.PI/2,n*46);if(s.nlMuc&&h.i===1)return;dat(w,s,trongBien(q)?q:di(P.D,a,P.D.R+40+i*42),{ga:1,lui:h.i===1&&xa(s,q)<120&&Math.abs(gocN(huongToi(s,q)-s.a))>1.4})});h.mt.push({pts:[[tam.x,tam.z],...(S[0].duong||[]).map(p=>[p.x,p.z])],loai:'phuc'})
+      const gan=w.doe(f,3,'tau').filter(c=>S.some(s=>xa(s,c)<345)).sort((a,b)=>xa(a,P)-xa(b,P))[0],daCho=S.filter(s=>xa(s,P)<120).length>=S.length/2
+      if(h.i===0&&gan&&(daCho||xa(gan,tam)<240)){h.i=1;h.mat=gan.id;h.luc=w.t;h.het=w.t+26;w.chi(d,`${gan.e.ten} vào tầm rồi. Ló ra, phóng!`,9,gan.x,gan.z);w.sk.push({k:'phuc',phe:f,x:P.x,z:P.z});for(const s of S)if(s.ong.some(o=>o.dan>0))s.nlMuc={id:gan.id,so:1,luc:w.t,het:w.t+20}}
+      if(h.i===0&&w.t-h.t0>40){d.phucHut=w.t+60;h.het=w.t}
+      if(h.i===1){if(E)S.forEach((s,i)=>{if(!s.nlMuc)return;let b=null;for(let k=0;k<24;k++){const q=di(P.D,k*Math.PI/12,P.D.R+38);if(!trongBien(q)||chan(q.x,q.z,E.x,E.z,1,7))continue;const p=xa(q,s)+(i%2===(gocN(huongToi(P.D,q)-a)>0?1:0)?0:34);if(!b||p<b.p)b={p,...q}}if(b)dat(w,s,b,{ga:1,luot:1})})
+        if(S.every(s=>!s.nlMuc)){d.giuLua=false;d.phucHut=w.t+14;h.het=Math.min(h.het,w.t+5);if(!h.xong){h.xong=1;w.chi(d,'Phóng xong. Lùi vào bóng đảo, đổi chỗ!',6)}}}}}
+  else if(h.k==='lung'||h.k==='giup'||h.k==='giu'){const cv=w.tau.find(s=>s.phe===f&&s.loai==='sb'&&s.hp>0),gap=h.k==='giup'&&cv?w.doe(f,8,'tau').sort((a,b)=>xa(a,cv)-xa(b,cv))[0]:null,P=gap||h.P||cv||tam,dau=S.reduce((a,b)=>xa(a,P)<xa(b,P)?a:b);const dn=xa(dau,P);if(h.k==='lung'&&dn<90&&h.ch)h.het=w.t
+    const a=dau.duong?.[0]?huongToi(dau,dau.duong[0]):dau.a;let k=0;for(const s of S){if(s===dau){const cham=S.some(o=>o!==s&&xa(o,s)>260)&&h.k==='lung';dat(w,s,P,{ga:cham?.5:h.k==='giup'?1:.86,gia,luot:h.k!=='giu'});continue}k++;const hai=k%2?1:-1,q=di(di(dau,a+Math.PI,gian*Math.ceil(k/2)*.9),a+Math.PI/2,hai*gian*.72);dat(w,s,trongBien(q)&&!chan(dau.x,dau.z,q.x,q.z,1,20)?q:di(dau,dau.a+Math.PI,gian*k),{ga:kep(.86+(xa(s,q)-30)*.006,.4,1),gia,luot:1})}ve(P,h.k==='giup'?'danh':'lung')}
+  else if(h.k==='lui'){S.forEach((s,i)=>dat(w,s,di(h.P,i*1.6,i?46:0),{ga:1}));ve(h.P,'lui');if(xa(tam,h.P)<90||w.t-h.t0>24)h.het=Math.min(h.het,w.t+3)}
+  else if(h.k==='khu'){const G=h.g;if(!G||!G.us.some(g=>g.hp>0)){h.het=w.t;return}const a0=huongToi(G.dao,tam);S.forEach((s,i)=>{const q=di(G.dao,a0+(i-(S.length-1)/2)*.34+Math.sin(w.t*.12+i)*.2,215);dat(w,s,trongBien(q)?q:di(G.dao,a0,240),{ga:.85,luot:1})});for(const g of G.us)if(g.hp>0&&S.some(s=>xa(s,g)<240)&&w.t-(w.biet[f].get(g.id)?.t??-99)>4&&w.tick%30===0)w.biet[f].set(g.id,{id:g.id,e:g,x:g.x,z:g.z,a:0,v:0,t:w.t,loai:'phao',hp:g.hp});ve(G.dao,'danh')}
+}
+export function kyHam(w,d){const T=d.trinh;if(!T)return;d.trinh=null;d.ky=w.t+45;d.kh=null}
+export function boHam(w,d){d.trinh=null;d.trinhT=w.t+40}
+export function lenhTau(w,d,P){d.lenh={x:P.x,z:P.z};d.neo=d.lenh;d.kh=null;d.trinh=null;if(d.loai==='kt')w.chi(d,'Rõ! Đổi hướng ngay.',5)}
+// ---------- đội tàu sân bay: tàu mẹ giữ xa địch, hộ tống che về phía có nguy hiểm, lấy thân chắn ngư lôi khi cần ----------
+export function nghiHoTong(w,d){
+  const S=w.song(d),cv=d.tau[0].hp>0?d.tau[0]:null,f=d.phe;d.trinh??=null;if(!S.length){d.kh=null;return}if(!cv){if(!d.moCoi){d.moCoi=1;d.tuongCu=d.tuong;w.chi(d,'Tàu mẹ mất rồi. Các khu trục còn lại, nhập đội đánh tiếp!',7);d.kh=null}const g=d.tuong;d.tuong={...TRUNG,ten:g.ten??g,mau:g.mau};nghiHam(w,d);d.tuong=g;return}
+  // hạm đội chính đã tan, hoặc trận kéo dài: tách hộ tống ra thành đội săn, tàu mẹ đi sau yểm trợ
+  const chinh=w.sd.find(q=>q.phe===f&&q!==d),conC=w.song(chinh).length;if((!conC&&w.t>70||w.t>230)&&!d.phu&&S.length>1){const X=S.filter(s=>s!==cv).sort((a,b)=>b.hp-a.hp),L=X.length>2?X.slice(0,2):X;d.phu={id:d.id,k:0,phe:f,loai:'kt',tuong:{...TRUNG,ten:d.tuong.ten,mau:d.tuong.mau},tau:L,co:L[0],kh:null,trinh:null,lenh:null,giai:null,nhip:w.t,muc:null};for(const s of L)s.sd=d.phu;w.chi(d,`Tách ${L.length} khu trục đi săn. Máy bay soi đường, tàu mẹ theo sau.`,7)}
+  if(d.phu){d.phu.tau=d.phu.tau.filter(s=>s.hp>0);d.phu.lenh=d.lenh;if(d.phu.tau.length){nghiHam(w,d.phu);d.kh=d.phu.kh}else{d.kh=null;d.phu.kh=null}}
+  const D=[...w.doe(f,20,'tau'),...w.doe(f,20,'tn')],V=w.nghi[f].vung,ho=S.filter(s=>s!==cv&&s.sd===d),T=w.mb.filter(m=>m.phe!==f&&m.tt==='bay'&&w.t-(w.troi[f].get(m.id)?.t??-9)<2&&xa(m,cv)<520),phao=[...w.biet[f].values()].filter(c=>c.loai==='phao'&&c.e.hp>0),gan=D.length?Math.min(...D.map(c=>xa(c,cv))):1e9
+  if(!d.diT||w.t>d.diT||gan<330&&w.t>d.diT-3){d.diT=w.t+5.5;const kt=w.sd.find(q=>q.phe===f&&q!==d),ban=kt&&w.song(kt).length?tamCua(w.song(kt)):null;let b=null
+    for(let i=-1;i<18;i++){const p=i<0?{x:cv.x+Math.sin(cv.a)*70,z:cv.z+Math.cos(cv.a)*70}:di(cv,i*Math.PI/9,210);if(p.x<70||p.z<70||p.x>W-70||p.z>H-70||trenDao(p.x,p.z,64)||chan(cv.x,cv.z,p.x,p.z,1,50))continue;let q=-Math.abs(gocN(huongToi(cv,p)-cv.a))*9;for(const c of D){const r=xa(c,p);if(r<470)q-=(470-r)*.32}for(const v of V){const r=xa(v,p);if(r<330)q-=(330-r)*.12}for(const c of phao)if(xa(c,p)<410)q-=60
+      const nha=d.lenh||(d.phu?.tam&&d.phu.tau.length?di(d.phu.tam,huongToi(d.phu.tam,cv),330):w.t>200?w.nghi[f].dg||={x:f?W-420:420,z:H/2}:{x:f?W-250:250,z:f?300:640});q-=xa(p,nha)*(d.lenh||d.phu?.13:w.t<200?.17:.07);for(const G of w.tran)if(G.phe===f&&G.us.some(g=>g.hp>0)&&xa(G.dao,p)<300)q+=9;if(ban&&xa(ban,p)<420)q+=8;if(p.x<130||p.z<130||p.x>W-130||p.z>H-130)q-=16;if(!b||q>b.q)b={q,p}}
+    if(b){w.diDen(cv,b.p.x,b.p.z);cv.yeu={ga:gan<430?1:.62,luot:1}}if(gan<400&&w.t>(d.tranhT||0)){d.tranhT=w.t+22;w.noi(cv,'Tàu địch tới gần! Quay mũi, tránh ra!',5)}}
+  // hướng nguy hiểm: tàu địch, vùng nghi vấn, máy bay đang vào
+  let sx=0,sz=0;const them=(p,k)=>{const r=xa(p,cv)||1;sx+=(p.x-cv.x)/r*k;sz+=(p.z-cv.z)/r*k};for(const c of D)them(c,300/Math.max(150,xa(c,cv)));for(const v of V)them(v,240/Math.max(120,xa(v,cv)));for(const m of T)them(m,.9);if(Math.hypot(sx,sz)<.2){sx=f?-1:1;sz=0}const a=Math.atan2(sx,sz);d.de=d.de===undefined?a:gocN(d.de+kep(gocN(a-d.de),-.35,.35));if(T.length&&w.t>(d.pkT||0)){d.pkT=w.t+70;w.chi(d,'Máy bay địch! Hộ tống khép lại, dựng lưới lửa!',7)}
+  const NLm=w.nl.filter(t=>t.phe!==f&&t.nghe&&!t.lac&&t.t>0&&xa(t,cv)<340&&(t.muc===cv.id||Math.abs(gocN(huongToi(t,cv)-t.a))<.3)),goc=ho.length>2?[.62,-.62,Math.PI*.96]:ho.length===2?[.5,-.5]:[0],r=T.length?84:104,con=[...ho];d.cv=cv
+  for(const s of ho)if(s.chanD!=null&&!w.nl.some(t=>t.id===s.chanD))s.chanD=null
+  if(NLm.length&&cv.sapTrung){for(const t of NLm){if(ho.some(s=>s.chanD===t.id))continue;let b=null;for(const s of con){if(s.hp<78||s.chanD!=null)continue;for(let k=1.2;k<5;k+=.6){const q={x:t.x+Math.sin(t.a)*NL.v*k,z:t.z+Math.cos(t.a)*NL.v*k};if(xa(q,cv)<34)break;const g=Math.max(0,xa(s,q)-20)/Math.max(6,s.v);if(g<k&&(!b||k<b.k))b={k,s,q}}}if(b){b.s.chanD=t.id;w.diDen(b.s,b.q.x,b.q.z);b.s.yeu={ga:1,luot:1};w.noi(b.s,`Chắn ngư lôi cho ${cv.ten}!`,7,5);w.sk.push({k:'chan',id:b.s.id,phe:f,x:b.q.x,z:b.q.z});break}}}
+  const X=ho.filter(s=>s.chanD==null);for(const g of goc){if(!X.length)break;const P=di(cv,d.de+g,r+(Math.abs(g)>2?-6:0));X.sort((p,q)=>xa(p,P)-xa(q,P));const s=X.shift(),q=di(P,cv.a,24),xaD=D.filter(c=>xa(c,s)<285)[0];dat(w,s,trongBien(q)?q:di(cv,cv.a+Math.PI,96),{ga:kep(cv.v/13.5+(xa(s,P)-14)*.016,.2,1),luot:1,dich:xaD?.id,man:xaD?10:0});for(const c of D)if(!c.e.lan&&!s.nlMuc&&s.ong.some(o=>o.dan>0)&&xa(c,s)<250&&w.r()<.12)s.nlMuc={id:c.id,so:1,luc:w.t,het:w.t+9}}
+  d.tam={x:cv.x,z:cv.z}
+}
