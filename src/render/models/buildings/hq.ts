@@ -9,7 +9,7 @@
  * Bộ phận động: radar, tháp pháo, nòng; còn lại đứng yên nên được gộp gần như miễn phí.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, group, muzzleFlash, part, sphere, tubeZ, type Palette, type Rig } from "../kit";
 import { WORK, AIM, FIRE, POWER, rig, foundation, groundRing, blinker, turretUpdate, oct, strut, scaledLayout, BASE_Y, type AimRef, type P3 } from "./shared";
 

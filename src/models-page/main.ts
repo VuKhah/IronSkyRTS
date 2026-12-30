@@ -5,7 +5,7 @@
 import {
   ARMOR_NAME, BUILDINGS, DMG_NAME, MOBILITY_NAME, PLANNED_BUILDINGS, PLANNED_UNITS, UNITS, getSpec, targetsOf,
   type BuildingId, type BuildingSpec, type Cost, type EntityId, type EntitySpec, type Faction, type UnitId, type UnitSpec, type WeaponSpec
-} from "../sim/content";
+} from "../ban-cu/sim/content";
 import { buildModel, disposeRig } from "../render/models";
 import { bakeStatic } from "../render/models/bake";
 import { isShowcase, SHOWCASE, SHOWCASE_IDS, showcaseTab, type ShowcaseId } from "./showcase";

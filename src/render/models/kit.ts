@@ -7,7 +7,7 @@
  */
 import * as THREE from "three";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
-import type { Faction, UnitId } from "../../sim/content";
+import type { Faction, UnitId } from "../../ban-cu/sim/content";
 
 /**
  * Đặt tên bộ phận (tiếng Việt) cho một khối hoặc một nhóm khối: Xưởng Mô Hình hiện tên này khi rê chuột vào,

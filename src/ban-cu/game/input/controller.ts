@@ -11,7 +11,7 @@ import { ExitArrows } from "../scene/exit-arrows";
 import { strategicMarks } from "../ui/overlay";
 import { BUILDINGS, canStrike, DEFAULT_FORMATION, defaultRot, doorDir, FACTION_OF, rotHalf, RES_NAME, UNITS, type BuildingId, type FormationId, type Side, type UnitId } from "../../sim/content";
 import type { Building, Entity, Mine, Order, Unit, Wreck } from "../../sim/types";
-import { buildModel, disposeRig, type Rig } from "../../render/models";
+import { buildModel, disposeRig, type Rig } from "../../../render/models";
 import type { Sfx } from "../audio/audio";
 import type { RtsCamera } from "../camera/camera";
 import type { Fx } from "../scene/fx";

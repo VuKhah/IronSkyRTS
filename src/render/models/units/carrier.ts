@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { box, cyl, facets, FireClock, group, muzzleFlash, palette, part, sphere, type Palette, type Rig } from "../kit";
-import type { Faction } from "../../../sim/content";
+import type { Faction } from "../../../ban-cu/sim/content";
 import { bakeStatic } from "../bake";
 import { addCarrierDetails, addIslandDetails, carrierPaint } from "./carrier-details";
 import { buildFalcon } from "./falcon";

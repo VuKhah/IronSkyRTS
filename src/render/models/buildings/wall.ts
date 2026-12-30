@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CELL } from "../../../sim/maps";
+import { CELL } from "../../../ban-cu/sim/maps";
 import { group, part, type Palette, type Rig } from "../kit";
 import { rig, BASE_Y } from "./shared";
 

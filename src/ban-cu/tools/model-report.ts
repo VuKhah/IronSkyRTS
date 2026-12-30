@@ -9,9 +9,9 @@
  */
 import * as THREE from "three";
 import { getSpec, type EntityId } from "../sim/content";
-import { buildModel } from "../render/models";
-import { bakeStatic } from "../render/models/bake";
-import { isEffect, localBox, meshBox, partOf, reachXZ, shownIn } from "../models-page/stage";
+import { buildModel } from "../../render/models";
+import { bakeStatic } from "../../render/models/bake";
+import { isEffect, localBox, meshBox, partOf, reachXZ, shownIn } from "../../models-page/stage";
 
 const args = process.argv.slice(2);
 const id = args[0] as EntityId | undefined;

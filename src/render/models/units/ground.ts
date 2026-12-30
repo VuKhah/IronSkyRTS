@@ -1,6 +1,6 @@
 /** Khung xe mặt đất: tháp pháo xoay, nòng giật, bánh lăn, xích. Mọi xe dùng vehicleRig. */
 import * as THREE from "three";
-import { RULES, UNIT_SCALE, UNITS, type UnitId } from "../../../sim/content";
+import { RULES, UNIT_SCALE, UNITS, type UnitId } from "../../../ban-cu/sim/content";
 import { approach, approachAngle, box, FireClock, group, part, partIfUnnamed, Spring, tubeZ, wheel, type Palette, type Rig, type RigAction } from "../kit";
 import { V, Shots, missileMesh } from "./common";
 

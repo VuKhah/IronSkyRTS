@@ -16,8 +16,8 @@ import { CELL, RAMP_LEN, TIER_H } from "../../sim/maps";
 
 /** 4 hướng ô bên cạnh (tường nối hình). */
 const DIRS4: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-import { buildField, buildModel, disposeRig, type NodeRig, type Rig } from "../../render/models";
-import { bakeObject, bakeStatic } from "../../render/models/bake";
+import { buildField, buildModel, disposeRig, type NodeRig, type Rig } from "../../../render/models";
+import { bakeObject, bakeStatic } from "../../../render/models/bake";
 
 /** Dáng nặng (B8): tần số lò xo (rad/s; ~0,3 s lắng), lệch quá chừng này (m) thì đặt thẳng, chúi / nghiêng tối đa (rad). */
 const HEAVY_W = 7;

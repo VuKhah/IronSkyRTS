@@ -4,7 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
 
 // base "./": đường dẫn tương đối, để bản build chạy được ở bất kỳ thư mục con nào (GitHub Pages: /<tên-repo>/).
-// Mỗi trang HTML là một "điểm vào" riêng: trang game (index.html), Xưởng Mô Hình (models.html), Bản Vẽ Mặt Bằng (plan.html).
+// Mỗi trang HTML là một "điểm vào" riêng: game (index.html), bản cũ đã đóng băng (ban-cu.html), Xưởng Mô Hình (models.html), Bản Vẽ Mặt Bằng (plan.html).
 /**
  * Chỉ khi chạy dev: Bản Vẽ Địa Hình (map-editor.html) đọc / ghi bản vẽ ở Docs/maps/<mã>/layout.json qua /__layout/<mã>,
  * để người dùng tô trên trang và Claude sửa thẳng file, hai bên thấy cùng một bản.
@@ -67,16 +67,16 @@ export default defineConfig({
       injectRegister: "script-defer",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Iron Sky · Tư Lệnh Chiến Thuật",
+        name: "Iron Sky · Tổng chỉ huy chiến trường",
         short_name: "Iron Sky",
-        description: "Game chiến thuật thời gian thực 3D trên trình duyệt",
+        description: "Game chiến lược thời gian thực trên trình duyệt: bạn là Tổng chỉ huy, ký tờ trình và ra lệnh cho các sư đoàn",
         lang: "vi",
         start_url: "./",
         scope: "./",
         display: "fullscreen",
         orientation: "landscape",
-        background_color: "#0b0f16",
-        theme_color: "#0b0f16",
+        background_color: "#14191a",
+        theme_color: "#14191a",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
@@ -85,7 +85,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,json}"],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Phông chữ Google: lưu lại sau lần tải đầu để chữ tiếng Việt vẫn đúng khi mất mạng.
         runtimeCaching: [

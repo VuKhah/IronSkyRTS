@@ -1,6 +1,6 @@
 /** Khung máy bay: cánh, càng thu, lửa động cơ, cất cánh / nghiêng cánh. Mọi máy bay dùng aircraftRig. */
 import * as THREE from "three";
-import { UNIT_SCALE } from "../../../sim/content";
+import { UNIT_SCALE } from "../../../ban-cu/sim/content";
 import { approach, box, group, part, partIfUnnamed, wheel, type Palette, type Rig, type RigAction } from "../kit";
 
 export function wingShape(points: [number, number][], thickness: number, mat: THREE.Material, mirror: boolean): THREE.Mesh {

@@ -1,4 +1,4 @@
-import { getSpec, isUnitId, type BuildingId, type EntityId, type Faction } from "../../sim/content";
+import { getSpec, isUnitId, type BuildingId, type EntityId, type Faction } from "../../ban-cu/sim/content";
 import { partIfUnnamed } from "./kit";
 import { buildBuilding } from "./buildings";
 import { buildUnit } from "./units";

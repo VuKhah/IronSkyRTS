@@ -5,7 +5,7 @@
  * Bộ phận động: đòn gánh, tay quay, 2 thanh truyền, cần bơm.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, group, part, type Palette, type Rig } from "../kit";
 import { WORK, rig, foundation, strut, BASE_Y, type P3 } from "./shared";
 

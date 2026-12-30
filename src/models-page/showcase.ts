@@ -2,7 +2,7 @@
  * Mô hình chỉ để xem trong Xưởng Mô Hình: chưa có trong luật chơi, nên không nằm trong UNITS và không lọt vào trận
  * hay Phòng Thử Nghiệm. Khi bản cập nhật tới, đưa quân vào content.ts rồi bỏ khỏi danh sách này.
  */
-import type { Faction } from "../sim/content";
+import type { Faction } from "../ban-cu/sim/content";
 import type { Rig } from "../render/models";
 import { partIfUnnamed } from "../render/models/kit";
 import { buildCarrier } from "../render/models/units/carrier";

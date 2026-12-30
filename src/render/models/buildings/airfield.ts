@@ -7,7 +7,7 @@
  * Đèn ô đáp chỉ sáng khi sân có điện. Bộ phận động: radar.
  */
 import * as THREE from "three";
-import { BUILDINGS, CONTROL_CELL, PAD_OFFSETS, PAD_SHAPE, parkScale, type Faction } from "../../../sim/content";
+import { BUILDINGS, CONTROL_CELL, PAD_OFFSETS, PAD_SHAPE, parkScale, type Faction } from "../../../ban-cu/sim/content";
 import { approach, box, cyl, facets, group, part, sphere, type Palette, type Rig, type RigAction } from "../kit";
 import { buildUnit } from "../units";
 import { WORK, rig, oct, strut, type P3, type Update } from "./shared";

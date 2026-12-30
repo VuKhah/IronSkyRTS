@@ -4,7 +4,7 @@
  * Bộ phận động: 3 vòng cuộn, vòng xung phát ra khi bắn.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, FireClock, group, part, sphere, type Palette, type Rig } from "../kit";
 import { WORK, FIRE, rig, fortBase, oct, BASE_Y, type P3 } from "./shared";
 

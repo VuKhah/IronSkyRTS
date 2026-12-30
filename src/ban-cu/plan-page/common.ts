@@ -4,7 +4,7 @@ import { BUILDINGS, doorDir, FACTION_OF, rotHalf, rotOffset, RULES, type Buildin
 import { CELL } from "../sim/maps";
 import type { Building } from "../sim/types";
 import type { World } from "../sim/world";
-import { buildModel, disposeRig } from "../render/models";
+import { buildModel, disposeRig } from "../../render/models";
 
 export const PAPER = "#f4f1e8";
 /** Tên ngắn cho nhà nhỏ 4 × 4 m (tên đầy đủ dài hơn nhà). */

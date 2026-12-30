@@ -4,7 +4,7 @@
  * Bộ phận động: bệ xoay, cụm hộp phóng ngóc, ty thủy lực, radar quay.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, FireClock, group, muzzleFlash, part, tubeZ, type Palette, type Rig } from "../kit";
 import { WORK, AIM, FIRE, rig, turretUpdate, fortBase, oct, BASE_Y, type AimRef } from "./shared";
 

@@ -11,8 +11,8 @@
  * Mọi số đọc từ `BUILDINGS.factory` (half, bay, doors, stall) và `RULES.buildMarginCells` để mô hình khớp ô sim chặn.
  */
 import * as THREE from "three";
-import { BUILDINGS, RULES, type Faction, type UnitId } from "../../../sim/content";
-import { CELL } from "../../../sim/maps";
+import { BUILDINGS, RULES, type Faction, type UnitId } from "../../../ban-cu/sim/content";
+import { CELL } from "../../../ban-cu/sim/maps";
 import { approach, box, cyl, facets, group, part, sphere, type Palette, type Rig } from "../kit";
 import { buildUnit } from "../units";
 import { WORK, rig, productionSignals, strut, BASE_Y, type P3 } from "./shared";

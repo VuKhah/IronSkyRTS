@@ -1,6 +1,6 @@
 /** Phần dùng chung của các drone: cánh quạt và khung bay lơ lửng. */
 import * as THREE from "three";
-import { UNIT_SCALE } from "../../../sim/content";
+import { UNIT_SCALE } from "../../../ban-cu/sim/content";
 import { approach, box, cyl, group, part, type Palette, type Rig, type RigAction } from "../kit";
 
 export interface Rotor {

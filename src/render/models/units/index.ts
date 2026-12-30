@@ -6,7 +6,7 @@
  * Quy ước: mặt trước là +Z, mặt đất là y = 0, 1 đơn vị ≈ 1 mét (đã thu nhỏ để dễ nhìn).
  */
 
-import { UNIT_SCALE, UNITS, type Faction, type UnitId } from "../../../sim/content";
+import { UNIT_SCALE, UNITS, type Faction, type UnitId } from "../../../ban-cu/sim/content";
 import { group, palette, type Palette, type Rig } from "../kit";
 import { buildCommander } from "./commander";
 import { buildLynx } from "./lynx";

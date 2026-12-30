@@ -14,8 +14,8 @@
  * Mọi số khu ráp đọc từ `BUILDINGS["special-factory"]` (half, bay, pads) và `RULES.buildMarginCells`.
  */
 import * as THREE from "three";
-import { BUILDINGS, RULES, type Faction, type UnitId } from "../../../sim/content";
-import { CELL } from "../../../sim/maps";
+import { BUILDINGS, RULES, type Faction, type UnitId } from "../../../ban-cu/sim/content";
+import { CELL } from "../../../ban-cu/sim/maps";
 import { approach, box, cyl, facets, group, part, sphere, tubeZ, type Palette, type Rig } from "../kit";
 import { buildUnit } from "../units";
 import { WORK, rig, productionSignals, BASE_Y, type P3 } from "./shared";

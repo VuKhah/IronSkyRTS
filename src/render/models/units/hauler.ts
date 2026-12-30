@@ -1,6 +1,6 @@
 /** Mô hình Xe Vận Tải (`hauler`). */
 import * as THREE from "three";
-import { UNIT_SCALE, UNITS } from "../../../sim/content";
+import { UNIT_SCALE, UNITS } from "../../../ban-cu/sim/content";
 import { approach, box, cyl, facets, group, part, sphere, tubeZ, wheel, type Palette, type Rig } from "../kit";
 import { vehicleRig } from "./ground";
 

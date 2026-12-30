@@ -3,7 +3,7 @@
  * Không thuộc phe nào cố định: vòng cờ dưới chân đổi màu theo chủ sở hữu hiện tại.
  */
 import * as THREE from "three";
-import type { Res, Side } from "../../sim/content";
+import type { Res, Side } from "../../ban-cu/sim/content";
 import { box, cyl, group, palette, sphere } from "./kit";
 
 export interface NodeRig {

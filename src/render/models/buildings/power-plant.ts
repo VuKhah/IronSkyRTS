@@ -4,7 +4,7 @@
  * bồn Dầu và ống dẫn, cuộn cảm sáng theo tải, cột điện đưa điện đi. Bộ phận động: 2 quạt, hơi nước.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, group, part, sphere, type Palette, type Rig } from "../kit";
 import { WORK, POWER, rig, foundation, groundRing, oct, strut, BASE_Y, type P3 } from "./shared";
 

@@ -4,7 +4,7 @@
  * (đầy khi ra, rỗng khi về). Bộ phận động: xe goòng, thùng đạn.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, group, part, type Palette, type Rig } from "../kit";
 import { WORK, rig, foundation, oct, BASE_Y } from "./shared";
 

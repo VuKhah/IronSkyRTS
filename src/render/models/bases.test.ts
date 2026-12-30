@@ -1,6 +1,6 @@
 /** Mô hình phải nằm gọn trong đế thân `bodyR` ở mọi góc xoay tháp, kể cả nòng (Docs/design/UNIT_BASES_PLAN.md). */
 import { describe, expect, it } from "vitest";
-import { UNITS, type UnitId } from "../../sim/content";
+import { UNITS, type UnitId } from "../../ban-cu/sim/content";
 import { reachXZ } from "../../models-page/stage";
 import { buildModel } from ".";
 

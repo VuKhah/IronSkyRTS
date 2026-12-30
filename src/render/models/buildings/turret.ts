@@ -4,7 +4,7 @@
  * Bộ phận động: tháp pháo, cụm nòng.
  */
 import * as THREE from "three";
-import { BUILDINGS } from "../../../sim/content";
+import { BUILDINGS } from "../../../ban-cu/sim/content";
 import { box, cyl, facets, group, muzzleFlash, part, sphere, tubeZ, type Palette, type Rig } from "../kit";
 import { AIM, FIRE, rig, turretUpdate, fortBase, oct, BASE_Y, type AimRef } from "./shared";
 

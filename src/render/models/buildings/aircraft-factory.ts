@@ -12,8 +12,8 @@
  * Không hiện máy bay đang ráp: máy bay thật (đơn vị sim) trồi lên từ giếng.
  */
 import * as THREE from "three";
-import { BUILDINGS, RULES } from "../../../sim/content";
-import { CELL } from "../../../sim/maps";
+import { BUILDINGS, RULES } from "../../../ban-cu/sim/content";
+import { CELL } from "../../../ban-cu/sim/maps";
 import { approach, box, cyl, group, part, sphere, type Palette, type Rig, type RigAction } from "../kit";
 import { WORK, rig, productionSignals, strut, BASE_Y } from "./shared";
 

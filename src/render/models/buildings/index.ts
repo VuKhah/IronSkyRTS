@@ -2,7 +2,7 @@
  * Mô hình các công trình (BẢN NHẸ). Mỗi công trình có hoạt ảnh "Vận hành" riêng
  * và các tháp có vũ khí thì có thêm "Ngắm" / "Khai hỏa".
  */
-import { type BuildingId, type Faction } from "../../../sim/content";
+import { type BuildingId, type Faction } from "../../../ban-cu/sim/content";
 import { palette, type Palette, type Rig } from "../kit";
 import { buildHQ } from "./hq";
 import { buildFactory } from "./factory";
