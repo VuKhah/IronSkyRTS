@@ -9,6 +9,7 @@ import { shoot, strafe } from "./combat";
 import { keepBerm } from "./engineer";
 import { runGun, runRocket } from "./artillery";
 import { runAA } from "./antiair";
+import { fireAtStruct } from "./bases";
 import type { Pt } from "./mapdef";
 import type { Battalion, Intel, Spot, Unit } from "./types";
 import { DT, type World } from "./world";
@@ -467,6 +468,7 @@ export function runVehicle(w: World, u: Unit): void {
   // 2. tháp pháo: bám mục tiêu, không có thì chia nhau canh các hướng
   let ga: number;
   if (e) ga = headingTo(u, e);
+  else if (u.siege >= 0) ga = headingTo(u, w.structs[u.siege]);
   else {
     const k = u.path ? ([0, -0.95, 0.95][u.col] ?? 0) : ([0, -0.7, 0.7][u.i] ?? 0);
     let g = u.a;
@@ -475,6 +477,7 @@ export function runVehicle(w: World, u: Unit): void {
   }
   const dq = wrap(ga - u.ta);
   u.ta = wrap(u.ta + clamp(dq, -1.9 * DT, 1.9 * DT) * (e ? 1 : 0.6));
+  if (!e && u.siege >= 0 && Math.abs(dq) < 0.08 && !quiet && u.reload <= 0 && w.t > b.routed && u.kind !== "hq") fireAtStruct(w, u);
   // 3. bắn
   if (e && Math.abs(dq) < 0.06 && !quiet && w.t > b.routed) {
     const d = dist(u, e);

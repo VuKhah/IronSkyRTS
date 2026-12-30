@@ -117,6 +117,8 @@ export class Unit {
   burst = 0;
   work = -1;
   workSlot = 0;
+  /** đang bắn phá công trình nào của địch, -1 là không */
+  siege = -1;
   /** đang ngồi xe: id xe chở, -2 là xe tải */
   ride = -1;
   /** độ cao khi bay hoặc nhảy dù */

@@ -18,6 +18,7 @@ import { thinkGuns } from "./artillery";
 import { type Work, tickWorks } from "./engineer";
 import { thinkGeneral } from "./general";
 import { weigh } from "./effects";
+import { addStruct, blastStructs, type Struct, tickBases } from "./bases";
 
 export const DT = 0.1;
 const HASH = 32;
@@ -83,6 +84,12 @@ export class World {
   readonly danger: [Float32Array, Float32Array];
   readonly works: Work[] = [];
   readonly wrecks: Unit[] = [];
+  readonly structs: Struct[] = [];
+  /** ai đánh sập công trình thứ i */
+  readonly hurtBy: Record<number, Side | -1> = {};
+  /** công trình mà quân bộ phải bắn phá theo lệnh màn chơi */
+  readonly marked = new Set<number>();
+  onStructDown: ((s: Struct, by: Side | -1) => void) | null = null;
   smokes: Smoke[] = [];
   shells: Shell[] = [];
   rounds: Round[] = [];
@@ -108,6 +115,8 @@ export class World {
   readonly systems: System[] = [];
   /** điểm trên bản đồ mà địch chắc có mắt canh dù chưa thấy ai (điểm chiếm, tháp) */
   watch: { x: number; z: number; side: Side; r: number }[] = [];
+  /** mắt nhìn tạm thời: vệ tinh, máy bay quét, đội trinh sát, tàu */
+  readonly eyes: { x: number; z: number; r: number; side: Side; until: number }[] = [];
   roundId = 0;
   rockets = 0;
   /** nổ lan sang thứ khác ngoài quân bộ: công trình, tàu, cầu (gắn bởi các hệ thống sau) */
@@ -132,6 +141,8 @@ export class World {
     this.hh = Math.ceil(this.map.h / HASH);
     this.hash = [Array.from({ length: this.hw * this.hh }, () => []), Array.from({ length: this.hw * this.hh }, () => [])];
     this.setProvinces();
+    for (const s of setup.map.structs ?? []) addStruct(this, s);
+    this.blast = (x, z, R, men, cars, by, bomb) => blastStructs(this, x, z, R, men, cars, by ? by.side : -1, bomb);
   }
   private setProvinces(): void {
     const { map } = this;
@@ -360,6 +371,7 @@ export class World {
     for (const u of this.units) if (u.hp > 0 && u.ride < 0) u.vehicle ? runVehicle(this, u) : runSoldier(this, u);
     separate(this);
     if (T % 10 === 0) tickWorks(this);
+    tickBases(this);
     for (const s of this.systems) s(this);
   }
 

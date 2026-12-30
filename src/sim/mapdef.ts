@@ -77,6 +77,8 @@ export interface StructDef {
   side: 0 | 1 | -1;
   nation?: number;
   hp?: number;
+  /** quay mặt về đâu (độ); bỏ trống thì máy tự chọn */
+  rot?: number;
 }
 
 /** Một đoạn của mạng tiếp tế, nối hai công trình (theo id). Đường đi lấy theo ray / đường bộ trên bản đồ. */

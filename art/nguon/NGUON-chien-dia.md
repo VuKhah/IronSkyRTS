@@ -1,0 +1,1 @@
+Poly Haven (CC0): concrete_wall_008 (bt), blue_metal_plate đã bỏ màu (thep), pine_bark (votthong), forest_ground_04 (rung), grass_path_2 (cokho), forest_leaves_03 (la). Tự sinh: thong (cành thông). Các vân còn lại dùng chung với src-goc-pho/nguon.

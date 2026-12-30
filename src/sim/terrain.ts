@@ -75,7 +75,7 @@ export interface Cover {
   dead?: boolean;
 }
 
-const RAMP_SLOPE = 0.17;
+export const RAMP_SLOPE = 0.17;
 
 export class Terrain {
   readonly w: number;
@@ -151,9 +151,11 @@ export class Terrain {
     for (const poly of sea) {
       let inside = false;
       let m = 1e9;
+      // cạnh nằm ở mép bản đồ thì coi như biển còn kéo dài ra ngoài
+      const out = (p: Pt): Pt => [p[0] <= 0 ? -90 : p[0] >= this.w ? this.w + 90 : p[0], p[1] <= 0 ? -90 : p[1] >= this.h ? this.h + 90 : p[1]];
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const [ax, az] = poly[i];
-        const [bx, bz] = poly[j];
+        const [ax, az] = out(poly[i]);
+        const [bx, bz] = out(poly[j]);
         m = Math.min(m, segDist(x, z, ax, az, bx, bz));
         if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
       }

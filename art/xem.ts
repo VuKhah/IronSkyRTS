@@ -1,0 +1,76 @@
+// Bảng ảnh: /art/xem.html?ds=ct_hq,ct_port&muc=0&cot=4&o=30  (ds: đầu tên, phẩy cách; muc: mức chi tiết; o: cỡ ô)
+import * as THREE from "three";
+import { loadAssets } from "../src/view/assets";
+import { ENV, SUN, installTone, surface } from "../src/view/material";
+installTone();
+const q = new URLSearchParams(location.search);
+const A = await loadAssets(false);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.CustomToneMapping;
+r.toneMappingExposure = 1.22;
+r.shadowMap.enabled = true;
+r.shadowMap.type = THREE.PCFShadowMap;
+document.body.append(r.domElement);
+const S = new THREE.Scene();
+S.background = new THREE.Color(0x6a6452);
+const ds = (q.get("ds") ?? "").split(",");
+const L = Object.values(A.models).filter((m) => ds.some((d) => m.name.startsWith(d)));
+const cot = +(q.get("cot") ?? 4);
+const o = +(q.get("o") ?? 30);
+const muc = +(q.get("muc") ?? 0);
+const mat = surface(A);
+ENV.uSnow.value = +(q.get("tuyet") ?? 0);
+ENV.uNight.value = +(q.get("dem") ?? 0);
+const hang = Math.ceil(L.length / cot);
+L.forEach((m, i) => {
+  const x = ((i % cot) - (cot - 1) / 2) * o;
+  const z = (Math.floor(i / cot) - (hang - 1) / 2) * o * 1.05;
+  const at = (k: string): THREE.Vector3 => {
+    const p = m.parts[k];
+    return p.parent ? at(p.parent).add(p.pivot) : p.pivot.clone();
+  };
+  for (const k in m.parts) {
+    const p = m.parts[k];
+    const g = p.lod[muc].clone();
+    g.setAttribute("aI", new THREE.InstancedBufferAttribute(new Float32Array([+(q.get("phe") ?? 0), +(q.get("chay") ?? 0), i * 0.37, 1]), 4));
+    const I = new THREE.InstancedMesh(g, mat, 1);
+    const v = at(k).add(new THREE.Vector3(x, 0, z));
+    I.setMatrixAt(0, new THREE.Matrix4().makeTranslation(v.x, v.y, v.z));
+    I.castShadow = I.receiveShadow = true;
+    I.frustumCulled = false;
+    S.add(I);
+  }
+});
+const san = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a8068, roughness: 1 }));
+san.receiveShadow = true;
+S.add(san);
+const sun = new THREE.DirectionalLight(0xffcf9c, 5);
+const W = cot * o;
+sun.position.copy(SUN).multiplyScalar(W * 1.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -W, right: W, top: W, bottom: -W, near: 1, far: W * 4 });
+sun.shadow.normalBias = 0.05;
+sun.shadow.bias = -0.0004;
+S.add(sun, new THREE.HemisphereLight(0x9fb0c4, 0x574c3a, 1.05));
+const e = new THREE.Scene();
+e.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color: 0x7a7f86, side: 1 })));
+S.environment = new THREE.PMREMGenerator(r).fromScene(e, 0.03).texture;
+S.environmentIntensity = 0.6;
+const cam = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 1, 4000);
+const D = (W / 2 / Math.tan((10 * Math.PI) / 180) / cam.aspect) * 1.02;
+cam.position.set(0, Math.sin(0.87) * D, Math.cos(0.87) * D);
+cam.lookAt(0, 0, 0);
+r.render(S, cam);
+r.render(S, cam);
+L.forEach((m, i) => {
+  const d = document.createElement("div");
+  d.className = "t";
+  d.textContent = m.name;
+  const v = new THREE.Vector3(((i % cot) - (cot - 1) / 2) * o, 0, (Math.floor(i / cot) - (hang - 1) / 2) * o * 1.05 + o * 0.42).project(cam);
+  d.style.left = ((v.x + 1) / 2) * innerWidth + "px";
+  d.style.top = ((1 - v.y) / 2) * innerHeight + "px";
+  document.body.append(d);
+});
+(window as unknown as { xong: boolean }).xong = true;

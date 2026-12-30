@@ -1,0 +1,55 @@
+// KIẾN TRÚC IRON SKY: bê tông sáng vát cạnh, tường ngả vào trong, đai và mái thép xám xanh, khe kính hẹp. Mảng lớn để yên, chi tiết dồn ở cửa, mép mái, nóc.
+import * as T from 'three'
+import {M4} from '../goc-pho/khoi.js'
+import {gachVun} from '../goc-pho/nha.js'
+export const BT=0xd9d5c8,BT2=0xc2beb2,TH=0x84919a,TH2=0x66747d,DEN=0x24282b
+const v=(x,y,z)=>new T.Vector3(x,y,z)
+export const cn=(w,d,c)=>[[w/2-c,d/2],[w/2,d/2-c],[w/2,-d/2+c],[w/2-c,-d/2],[-w/2+c,-d/2],[-w/2,-d/2+c],[-w/2,d/2-c],[-w/2+c,d/2]]
+export const daGiac=(r,n,x=0)=>Array.from({length:n},(_,i)=>{const a=(i+x)/n*2*Math.PI;return[Math.sin(a)*r,Math.cos(a)*r]})
+// khối nối hai đa giác lồi, mép trên vát e
+export function noi(G,k,P,Q,y0,y1,mau,{e=.12,nap=k,mauNap=mau,day=false}={}){const n=P.length,tam=v(0,(y0+y1)/2,0),mat=(k,pt,c,mon)=>{const a=pt[0],N=v(0,0,0).subVectors(pt[1],a).cross(v(0,0,0).subVectors(pt[2],a)),g=pt.reduce((s,p)=>s.add(p),v(0,0,0)).divideScalar(pt.length).sub(tam);if(N.dot(g)<0)pt=pt.slice().reverse();for(let i=1;i<pt.length-1;i++)G.tg(k,pt[0],pt[i],pt[i+1],c,mon)}
+  const q=(p,y)=>v(p[0],y,p[1]),co=p=>{const l=Math.hypot(...p),s=(l-e*1.2)/l;return[p[0]*s,p[1]*s]};for(let i=0;i<n;i++){const j=(i+1)%n;mat(k,[q(P[i],y0),q(P[j],y0),q(Q[j],y1-e),q(Q[i],y1-e)],mau,.05);if(e)mat(k,[q(Q[i],y1-e),q(Q[j],y1-e),q(co(Q[j]),y1),q(co(Q[i]),y1)],mau,1)}
+  mat(nap,Q.map(p=>q(e?co(p):p,y1)),mauNap,.05);if(day)mat(k,P.map(p=>q(p,y0)),mau,0)}
+const bulong=(G,x0,x1,y,z,n)=>{for(let i=0;i<n;i++)G.tru('thep',.05,.05,.05,[x0+(x1-x0)*i/(n-1),y,z,0,Math.PI/2],DEN,6)}
+// khe kính trên mặt tường ngả
+const kheKinh=(G,x,y,z,w,ng,sang)=>G.trong(M4(x,y,z,0,-ng),()=>{G.hop('thep',w+.36,.86,.22,[0,0,.0],TH2,.05);G.hop(sang?'den':'kinh',w,.42,.06,[0,0,.12],sang?0xffc878:0x10181d);for(let i=1;i<w/.9;i++)G.hop('thep',.06,.44,.04,[-w/2+i*.9,0,.16],TH2);G.hop('thep',w+.5,.07,.42,[0,.46,.18,0,.18],TH,.02)})
+export function toaChiHuy(G,R){
+  noi(G,'bt',cn(22.6,15.6,3.3),cn(22.3,15.3,3.2),-.4,.35,BT2,{e:.1});noi(G,'bt',cn(21,14,3),cn(19,12,2.7),.3,4,BT,{e:.05});noi(G,'thep',cn(19.6,12.6,2.8),cn(19.4,12.4,2.8),3.86,4.4,TH,{e:.1,nap:'san',mauNap:0xb9b6aa,day:true})
+  const ng=Math.atan(1/3.7);for(const x of[-6.9,-4.5,4.5,6.9])kheKinh(G,x,2.35,6.52,1.8,ng,x===4.5);for(const z of[-2.6,.6,2.9])G.trong(M4(0,0,0,Math.PI/2),()=>kheKinh(G,-z,2.35,10.02,1.7,ng));for(const x of[-8.1,-5.7,-3.2,3.2,5.7,8.1])G.trong(M4(x,2,6.62,0,-ng),()=>G.hop('bt',.42,3.9,.5,[0,0,.02],BT2,.1));for(const z of[-4.2,-1,2,4.2])G.trong(M4(10.12,2,z,Math.PI/2,-ng),()=>G.hop('bt',.42,3.9,.5,[0,0,.02],BT2,.1))
+  // cổng vào: hai trụ xiên, mái thép, cửa thụt
+  for(const s of[-1,1])G.trong(M4(s*2.15,0,7.4),()=>G.dun('bt',[[-1.6,0],[-1.6,3.7],[-.2,3.7],[1.3,.0]],.62,[0,0,0],BT,.06));G.hop('bt',3.8,3.4,.3,[0,1.7,6.5],0x8f8c82);G.hop('thep',3.1,2.7,.16,[0,1.55,6.72],TH2,.03);G.hop('thep',.05,2.7,.2,[0,1.55,6.74],DEN);for(const s of[-1,1])for(const y of[.75,1.55,2.35])G.hop('thep',1.25,.1,.08,[s*.78,y,6.82],TH,.02);G.hop('thep',5.4,.3,2.5,[0,3.75,7.2,0,.05],TH,.08);G.hop('phe',2.2,.2,.03,[0,3.72,8.47],0x2f66a6);G.hop('den',2.6,.06,.14,[0,3.52,7.7],0xffd79a);for(let i=0;i<3;i++)G.hop('bt',4.4-.2*i,.2,2.4-.5*i,[0,.1+i*.14,8.2-.25*i],BT2,.03)
+  // tầng quan sát
+  G.trong(M4(-1.6,0,-.6),()=>{noi(G,'bt',cn(11,7.8,2),cn(10.2,7,1.9),4.4,5.5,BT,{e:.05});noi(G,'kinh',cn(9.6,6.4,1.8),cn(10.3,7.1,1.95),5.5,6.85,0x1b2e38,{e:0});cn(10.2,7,1.92).forEach((p,i,A)=>{const q=A[(i+1)%8],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/1.6));for(let j=0;j<n;j++){const a=p[0]+(q[0]-p[0])*j/n,b=p[1]+(q[1]-p[1])*j/n;G.thanh('thep',[a*.975,5.45,b*.965],[a*1.02,6.9,b*1.03],.06,TH2,4)}})
+    G.trong(M4(0,.4,0),()=>{noi(G,'thep',cn(11,7.8,2.15),cn(10.5,7.3,2.05),6.42,7,TH,{e:.14,day:true});for(const x of[-3.2,0,3.2])G.hop('thep',.1,.06,7,[x,7.02,0],TH2);G.hop('phe',1.7,.03,1.7,[3,7.03,1.6],0x2f66a6);G.hop('sat',1.6,.7,1.1,[-3.6,7.3,-1.6],0x8b9092,.06);G.tru('sat',.42,.42,.1,[-3.6,7.7,-1.6],DEN,16)
+    // cột ra đa ba mặt
+    for(const[a,b]of[[-.7,-.5],[.7,-.5],[0,.75]])G.thanh('thep',[a+1,7,b-1.4],[a*.4+1,12,b*.4-1.4],.07,TH2);for(let i=0;i<6;i++){const y=7.4+i*.8,k=1-.6*i/6.2,P=[[-.7,-.5],[.7,-.5],[0,.75]].map(([a,b])=>[a*k+1,y,b*k-1.4]);for(let j=0;j<3;j++){G.thanh('thep',P[j],P[(j+1)%3],.03,TH2,4);const w=P[(j+1)%3];G.thanh('thep',P[j],[1+(w[0]-1)*.87,y+.8,-1.4+(w[2]+1.4)*.87],.025,TH2,4)}}
+    for(let i=0;i<3;i++)G.trong(M4(1,12.9,-1.4,i*2.094+.6),()=>{G.trong(M4(0,0,.62,0,-.2),()=>{G.hop('thep',1.55,1.9,.2,[0,0,0],0xa3adb0,.05);for(let y=0;y<4;y++)G.hop('thep',1.35,.36,.04,[0,-.66+y*.44,.12],0x7f8b90,.01)})});G.tru('thep',.6,.7,.3,[1,11.95,-1.4],TH2,12);for(const x of[-4.6,-4.2])G.tru('sat',.015,.03,5,[x,9.4,2.4],DEN,5)})})
+  // nóc tầng dưới: hộp thông gió, nắp hầm, ống
+  for(const[x,z,a]of[[7,-3.4,0],[7,-1.2,0]]){G.hop('thep',1.9,.9,1.5,[x,4.8,z,a],0x8d999c,.07);for(let i=0;i<5;i++)G.hop('sat',1.5,.05,.05,[x,4.6+i*.13,z+.77],DEN);G.tru('sat',.5,.5,.08,[x,5.28,z],DEN,18)}G.tru('thep',.62,.68,.22,[6.6,4.5,2.6],TH2,18,.4);G.thanh('thep',[7.8,4.6,-4.9],[-7.4,4.6,-4.9],.1,0x8d999c,8);G.hop('bt',2,.5,2,[-7.6,4.6,2.4],BT2,.08)
+  for(let i=0;i<7;i++)G.thanh('thep',[9.45,.6+i*.55,-4.9-.0],[9.45,.6+i*.55,-5.4],.03,DEN,4)
+}
+export function nhaXe(G,R){ // cửa hướng +Z
+  const S=[[-7,0],[-6.3,3.5],[-3.7,5.7],[3.7,5.7],[6.3,3.5],[7,0]],to=k=>S.map(([a,b])=>[a*k,b*k]),x=Math.PI/2
+  G.dun('bt',S,12,[0,-.1,-6,x],BT,.05);for(let i=0;i<5;i++)G.dun(i===0?'bt':'thep',to(i===0?1.075:1.03),i===0?.9:.5,[0,-.1,-.2-i*2.85,x],i===0?BT2:TH,.08)
+  G.hop('bt',.7,5,1.4,[-4.95,2.3,.35],BT2,.12);G.hop('bt',.7,5,1.4,[4.95,2.3,.35],BT2,.12);G.hop('thep',10.8,.75,1.5,[0,4.75,.4],TH,.1);G.hop('phe',2.6,.3,.03,[0,4.78,1.17],0x2f66a6);G.hop('trong',9.2,4.4,.1,[0,2.2,.3],0x0b0b0a);G.hop('den',3.4,.05,.1,[-1.2,4.3,.42],0xffd79a)
+  for(const[a,w]of[[2.55,4.1],[-3.7,1.75]]){G.hop('thep',w,4.3,.22,[a,2.15,.55],0x7c898f,.04);for(let y=0;y<5;y++)G.hop('thep',w-.2,.12,.1,[a,.5+y*.85,.7],TH,.03)}for(let i=0;i<7;i++)G.hop('phe2',.42,.24,.03,[.72+i*.62,.24,.77,0,0,.5],0xc79a2c);G.tru('den',.12,.12,.2,[5.1,5.15,.9],0xff9a4a,10)
+  for(const z of[-3,-6.6])for(const s of[-1,1])G.trong(M4(s*2,5.75,z),()=>{G.hop('thep',1.1,.5,1.1,[0,.1,0],0x8d999c,.06);G.tru('sat',.34,.34,.1,[0,.38,0],DEN,14)})
+}
+export function thap(G,R){noi(G,'bt',cn(6,6,1.4),cn(5.9,5.9,1.4),-.3,.4,BT2);noi(G,'bt',cn(4.9,4.9,1.1),cn(3.1,3.1,.7),.3,8,BT,{e:.02});for(const y of[2.6,5.3]){const w=4.9-1.8*(y-.3)/7.7;noi(G,'thep',cn(w+.2,w+.2,1.1*w/4.9+.06),cn(w+.14,w+.14,1.1*w/4.9+.05),y,y+.34,TH,{e:.05,day:true})}
+  noi(G,'thep',cn(3.3,3.3,.75),cn(5.2,5.2,1.2),7.9,8.9,TH2,{e:.02});noi(G,'thep',cn(5.4,5.4,1.25),cn(5.4,5.4,1.25),8.9,9.5,TH,{e:.08});noi(G,'kinh',cn(4.7,4.7,1.1),cn(5.1,5.1,1.2),9.5,10.6,0x16242b,{e:0});cn(5,5,1.15).forEach(([a,b])=>G.thanh('thep',[a*.94,9.4,b*.94],[a*1.02,10.7,b*1.02],.07,TH2,4));noi(G,'thep',cn(6.2,6.2,1.5),cn(5.3,5.3,1.3),10.55,11.1,TH,{e:.12,day:true})
+  G.hop('phe',1.5,.03,1.5,[0,11.12,0],0x2f66a6);G.tru('sat',.02,.04,3.4,[-1.6,12.7,-1.6],DEN,5);G.trong(M4(1.7,11.5,1.7,.8,.35),()=>{G.tru('thep',.36,.26,.5,[0,0,0,0,x90],TH2,14);G.tru('den',.31,.31,.05,[0,0,.26,0,x90],0xfff0c8,14)});G.trong(M4(0,1.4,2.36,0,-.115),()=>{G.hop('thep',1.2,2.1,.16,[0,-.2,0],TH2,.04);G.hop('thep',.9,.1,.1,[0,.1,.1],TH)});G.trong(M4(2.05,4.2,0,x90,-.115),()=>{for(let i=0;i<15;i++)G.thanh('thep',[-.25,-3.6+i*.52,.12],[.25,-3.6+i*.52,.12],.022,DEN,4);for(const s of[-1,1])G.thanh('thep',[s*.25,-3.8,.12],[s*.25,3.8,.12],.028,DEN,4)})}
+const x90=Math.PI/2
+const MC=[[-.95,0],[-.95,.35],[-.34,.95],[-.22,2.9],[.22,2.9],[.34,.95],[.95,.35],[.95,0]]
+export function tuong(G,R,x0,z0,x1,z1,vo=[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.round(L/4),w=L/n;G.trong(M4(x0,-.05,z0,-Math.atan2(z1-z0,x1-x0)),()=>{for(let i=0;i<n;i++){const V=vo.includes(i);if(!V){G.dun('bt',MC,w-.1,[(i+.5)*w,0,0],i%2?BT:0xd2cec1,.05);G.hop('thep',w-.5,.16,.62,[(i+.5)*w,2.95,0],TH,.04)}
+      if(!V||!vo.includes(i-1)){G.dun('bt',MC.map(([a,b])=>[a*1.18,b*1.09]),.55,[i*w,0,0],BT2,.07)}}G.dun('bt',MC.map(([a,b])=>[a*1.18,b*1.09]),.55,[L,0,0],BT2,.07)
+    for(const i of vo){ // tấm vỡ: chân tường còn sót, mép răng cưa, cốt thép
+      for(let j=0;j<6;j++){const h=.5+R()*1.1*(Math.abs(j-2.5)/2.5);G.hop('bt',w/6+.04,h,.55-.1*R(),[i*w+(j+.5)*w/6,h/2,(R()-.5)*.1,0,(R()-.5)*.12,(R()-.5)*.2],BT2,.05);G.thanh('sat',[i*w+(j+.5)*w/6,h-.1,0],[i*w+(j+.5)*w/6+(R()-.5)*.6,h+.4+R()*.7,(R()-.5)*.7],.022,0x5e3c28,4)}
+      G.trong(M4((i+.5)*w,0,1.1),()=>gachVun(G,R,2.6,.75,46))}})}
+export function congTru(G,x,z){G.trong(M4(x,0,z),()=>{noi(G,'bt',cn(2.2,2.2,.5),cn(1.7,1.7,.4),-.2,4,BT);noi(G,'thep',cn(2.1,2.1,.5),cn(1.9,1.9,.45),3.95,4.35,TH,{day:true});G.hop('den',.7,.12,.05,[0,3.4,.93],0xffd79a);G.hop('phe',.7,1.1,.03,[0,2.2,1.0,0,-.066],0x2f66a6)})}
+export function bonDau(G,R){G.hop('bt',8.6,.5,7,[0,.1,0],BT2,.1);for(const s of[-1,1])G.trong(M4(0,1.75,s*1.6,x90),()=>{G.tru('thep',1.25,1.25,6,[0,0,0,0,x90],0xb4b8b0,28);for(const e of[-1,1]){G.tru('thep',1.25,.75,.45,[0,0,e*3.2,0,e*x90],0xa9ada6,28,.2)}for(const z of[-2,0,2])G.tru('thep',1.28,1.28,.09,[0,0,z,0,x90],TH,28);for(const z of[-1.8,1.8])G.hop('bt',2,1.2,.5,[0,-.95,z],BT2,.06);G.tru('thep',.3,.3,.3,[0,1.35,.6],TH2,12);G.hop('phe2',.02,.5,1.4,[1.27,0,0],0xc79a2c)})
+  G.thanh('thep',[3.3,.7,-1.6],[3.3,.7,1.6],.09,TH2,8);G.thanh('thep',[3.3,.7,0],[4.8,.7,0],.09,TH2,8)}
+export function baiDap(G){noi(G,'san',daGiac(5.6,6),daGiac(5.5,6),-.1,.22,0xa7a59b,{e:.05});const v=(r,k,c,b)=>{const P=daGiac(r,6),Q=daGiac(r-b,6);for(let i=0;i<6;i++){const j=(i+1)%6;G.tu(k,[P[i][0],.235,P[i][1]],[P[j][0],.235,P[j][1]],[Q[j][0],.235,Q[j][1]],[Q[i][0],.235,Q[i][1]],c)}};v(4.7,'phe2',0xc79a2c,.28);v(2.2,'son',0xd8d6cc,.22);for(const[x,z]of daGiac(5.25,6)){G.tru('thep',.12,.16,.16,[x,.3,z],TH2,8);G.tru('den',.07,.09,.1,[x,.42,z],0xffb060,8)}}
+export function cotDen(G,x,z,a){G.trong(M4(x,0,z,a),()=>{G.hop('bt',.7,.5,.7,[0,.2,0],BT2,.08);G.thanh('thep',[0,.4,0],[0,6.2,.0],.075,TH2,8);G.thanh('thep',[0,6.1,0],[0,6.7,1.3],.055,TH2,6);G.hop('thep',.34,.12,.8,[0,6.72,1.6,0,.1],TH,.03);G.hop('den',.24,.03,.6,[0,6.65,1.6,0,.1],0xffe2ae)})}
+export function thungHang(G,x,z,a,s=1,m=0x6f7458){G.trong(M4(x,0,z,a,0,0,s),()=>{G.hop('thep',2.3,1.15,1.25,[0,.68,0],m,.05);for(const u of[-.8,0,.8])G.hop('thep',.1,1.2,1.32,[u,.68,0],0x545a45,.02);for(const u of[-.7,.7])G.hop('thep',.2,.12,1.2,[u,.06,0],DEN)})}
+export function baoCat(G,R,x,z,a,r=2,cung=2.6){for(let t=0;t<3;t++){const n=Math.round(cung*r/.72)-t%2;for(let i=0;i<n;i++){const g=a-cung/2+(i+.5+t%2*.5)/(n+t%2)*cung;G.hop('vai',.72,.25,.38,[x+Math.sin(g)*r,.13+t*.23,z+Math.cos(g)*r,g,(R()-.5)*.1,(R()-.5)*.08],[0xb3a888,0xa69b7c,0xbdb293][R()*3|0],.1)}}}
+export function da(G,R,x,y,z,s){const g=new T.IcosahedronGeometry(1,2),P=g.attributes.position,k=R()*9,m=new Map();for(let i=0;i<P.count;i++){const a=[P.getX(i),P.getY(i),P.getZ(i)],h=1+.24*Math.sin(a[0]*2.3+k)*Math.cos(a[2]*2.1+k)+.13*Math.sin(a[1]*5+a[0]*4+k);P.setXYZ(i,a[0]*h,Math.min(a[1]*h*.72,.62),a[2]*h)}g.computeVertexNormals();G.hinh('da',g,M4(x,y,z,R()*6,0,0,s),0xffffff,.2)}

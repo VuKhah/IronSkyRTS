@@ -15,7 +15,8 @@
     "bench": "tsx src/ban-cu/tools/bench.ts",
     "paint-map": "tsx src/ban-cu/tools/paint-map.ts",
     "map-preview": "tsx src/ban-cu/tools/map-preview.ts",
-    "model-report": "tsx src/ban-cu/tools/model-report.ts"
+    "model-report": "tsx src/ban-cu/tools/model-report.ts",
+    "art": "python art/van.py && node art/bake.mjs"
   },
   "author": "",
   "license": "UNLICENSED",
