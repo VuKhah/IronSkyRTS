@@ -101,6 +101,10 @@ export class Script {
   say(who: string, text: string, o: { x?: number; z?: number; pri?: number } = {}): void {
     this.w.ev.push({ k: "talk", who, text, x: o.x, z: o.z, pri: o.pri ?? 5, side: 0 });
   }
+  /** Chỉ cho người mới: giao diện tự làm sáng đúng nút cần bấm, từng bước một. kind = "none" là thôi. */
+  hint(kind: "attack" | "move" | "sign" | "tab" | "look" | "none", o: { id?: number; prov?: number; x?: number; z?: number } = {}): void {
+    this.w.ev.push({ k: "hint", kind, id: o.id, n: o.prov, x: o.x, z: o.z, side: 0 });
+  }
   /** Nhiều câu liền nhau, cách nhau vài giây. */
   talk(lines: [string, string][], gap = 5): void {
     const t0 = this.w.t;

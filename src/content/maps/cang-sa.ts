@@ -49,7 +49,7 @@ export const CANG_SA: MapDef = {
     { id: "ben2", kind: "crane", name: "Bến số 2", x: 540, z: 236, side: 1 },
     { id: "ben3", kind: "crane", name: "Bến số 3", x: 545, z: 202, side: 1 },
     { id: "cang", kind: "port", name: "Cảng Sa", x: 516, z: 216, side: 1 },
-    { id: "phao-bo", kind: "coast", name: "Pháo bờ Mũi Sa", x: 462, z: 338, side: 1 },
+    { id: "phao-bo", kind: "coast", name: "Pháo bờ Mũi Sa", x: 470, z: 343, side: 1 },
     { id: "rada-dich", kind: "radar", x: 478, z: 168, side: 1 },
     { id: "sam1", kind: "sam", x: 464, z: 206, side: 1 },
     { id: "sam2", kind: "sam", x: 520, z: 168, side: 1 },

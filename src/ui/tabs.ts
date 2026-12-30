@@ -114,16 +114,16 @@ export const TABS: Tab[] = [
         return t > 0 ? `Chờ ${Math.ceil(t)} giây nữa.` : "";
       };
       if (w.rules.recon) {
-        out.push(row({ pic: ic("may"), title: "Máy bay quét", sub: `${RECON.scan.cost} quân phí. Soi rõ xe và công trình trong vòng 500 m, không thấy người.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("scan")), rest("scan"))] }));
+        if (!w.noRecon.has("scan")) out.push(row({ pic: ic("may"), title: "Máy bay quét", sub: `${RECON.scan.cost} quân phí. Soi rõ xe và công trình trong vòng 500 m, không thấy người.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("scan")), rest("scan"))] }));
         const n = R.scouts.filter((s) => s.side === me && !s.dead).length;
-        out.push(row({ pic: ic("ongnhom"), title: `Đội trinh sát: ${n} trên ${RECON.team.max}`, sub: `${RECON.team.cost} quân phí. Đi bộ tới nơi, nằm lại quan sát, thấy cả người. Đặt được mìn ray.`, act: [btn("Cử đi", () => h.aimRecon("team"))] }));
+        if (!w.noRecon.has("team")) out.push(row({ pic: ic("ongnhom"), title: `Đội trinh sát: ${n} trên ${RECON.team.max}`, sub: `${RECON.team.cost} quân phí. Đi bộ tới nơi, nằm lại quan sát, thấy cả người. Đặt được mìn ray.`, act: [btn("Cử đi", () => h.aimRecon("team"))] }));
         for (const s of R.scouts) if (s.side === me && !s.dead) out.push(row({ cls: "con", pic: ic("ongnhom"), title: `Đội ở gần ${placeOf(w, s.x, s.z)}`, sub: s.job === "go" ? "Đang đi" : s.job === "mine" ? "Đang đặt mìn" : w.t < s.shown ? "Đang bị lộ!" : "Nằm quan sát", act: [btn("Tới xem", () => h.go(s.x, s.z)), btn("Đi chỗ khác", () => h.aimScout(s.id)), ...(R.railNear(s) ? [btn("Đặt mìn ray", () => h.d.order({ k: "scout", id: s.id, act: "mine" }))] : [])] }));
-        out.push(row({ pic: ic("truc"), title: "Trực thăng lùng sục", sub: `${RECON.sweep.cost} quân phí. Bay thấp trên đất ta, tìm đội trinh sát địch đang lẩn.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("sweep")), rest("sweep"))] }));
+        if (!w.noRecon.has("sweep")) out.push(row({ pic: ic("truc"), title: "Trực thăng lùng sục", sub: `${RECON.sweep.cost} quân phí. Bay thấp trên đất ta, tìm đội trinh sát địch đang lẩn.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("sweep")), rest("sweep"))] }));
         const spying = R.spyAt[me] > 0;
-        out.push(row({ pic: ic("thambao"), title: "Thám báo", sub: spying ? `Người của ta đang chép lệnh, còn ${mmss(R.spyAt[me] - w.t)}.` : `${R.freeSpy[me] > 0 ? "Có sẵn một lần không mất tiền." : `${RECON.spy.cost} quân phí.`} Một phút sau có thể biết chúng định đánh đâu. Có khi về tay không.`, act: spying ? [] : [btn("Cử người", () => h.d.order({ k: "spy" }))] }));
+        if (!w.noRecon.has("spy")) out.push(row({ pic: ic("thambao"), title: "Thám báo", sub: spying ? `Người của ta đang chép lệnh, còn ${mmss(R.spyAt[me] - w.t)}.` : `${R.freeSpy[me] > 0 ? "Có sẵn một lần không mất tiền." : `${RECON.spy.cost} quân phí.`} Một phút sau có thể biết chúng định đánh đâu. Có khi về tay không.`, act: spying ? [] : [btn("Cử người", () => h.d.order({ k: "spy" }))] }));
         const guard = R.counterUntil[me] - w.t;
-        out.push(row({ pic: ic("khoa"), title: "Chống thám báo", sub: guard > 0 ? `Đang chạy, còn ${mmss(guard)}. Kẻ chép trộm sẽ mang về lệnh giả.` : `${RECON.counter.cost} quân phí. Trong ba phút, thám báo địch chép phải lệnh giả ta bày ra.`, act: guard > 0 ? [] : [btn("Chọn vùng để lừa", () => h.aimLie())] }));
-        if (w.structs.some((s) => s.side === me && s.kind === "tech" && !s.gone)) out.push(row({ pic: ic("vetinh"), title: "Vệ tinh", sub: `${RECON.sat.cost} quân phí. Chụp một vùng 2 km. Địch được báo trước 10 giây.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("sat")), rest("sat"))] }));
+        if (!w.noRecon.has("counter")) out.push(row({ pic: ic("khoa"), title: "Chống thám báo", sub: guard > 0 ? `Đang chạy, còn ${mmss(guard)}. Kẻ chép trộm sẽ mang về lệnh giả.` : `${RECON.counter.cost} quân phí. Trong ba phút, thám báo địch chép phải lệnh giả ta bày ra.`, act: guard > 0 ? [] : [btn("Chọn vùng để lừa", () => h.aimLie())] }));
+        if (!w.noRecon.has("sat") && w.structs.some((s) => s.side === me && s.kind === "tech" && !s.gone)) out.push(row({ pic: ic("vetinh"), title: "Vệ tinh", sub: `${RECON.sat.cost} quân phí. Chụp một vùng 2 km. Địch được báo trước 10 giây.`, act: [lock(btn("Chọn vùng", () => h.aimRecon("sat")), rest("sat"))] }));
       }
       for (const t of [...R.tips].filter((q) => q.side === me && w.t - q.t < 240).reverse().slice(0, 4)) {
         const P = w.provs[t.prov];

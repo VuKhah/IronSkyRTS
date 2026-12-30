@@ -39,6 +39,8 @@ export interface Aim {
 export interface StrikePlan {
   ok: boolean;
   why: string;
+  /** chưa ai nhìn quanh mục tiêu: có thể còn phòng không chưa biết */
+  blind: boolean;
   aim: Aim;
   hx: number;
   hz: number;
@@ -339,7 +341,7 @@ export class Air {
     const T = spec(K);
     const V = this.ready(K, "valk");
     const F = this.ready(K, "falcon");
-    const no = (why: string): StrikePlan => ({ ok: false, why, aim, hx: 0, hz: 1, form: aim, ip: aim, out: aim, bombers: [], sead: [], guards: [], loss: 9, n: 1, block: [] });
+    const no = (why: string): StrikePlan => ({ ok: false, why, blind: false, aim, hx: 0, hz: 1, form: aim, ip: aim, out: aim, bombers: [], sead: [], guards: [], loss: 9, n: 1, block: [] });
     if (!this.baseOk(K)) return no("Sân bay không hoạt động.");
     if (this.flyK() < 0.2) return no("Thời tiết này không ai cất cánh được.");
     if (!V.length) return no("Máy bay ném bom chưa sẵn sàng.");
@@ -392,7 +394,9 @@ export class Air {
     const risk = block.reduce((s, o) => s + o.ex * (sead.some((d) => d.key === o.p.key) ? 0.2 : 1), 0);
     const n = V.length + sead.length + guards.length;
     const loss = V.length * (1 - dexp(-risk * 0.42)) + sead.length * 0.12;
-    return { ok: loss / n <= (T.airLoss ?? 0.25), why: "Phòng không quá dày.", aim, hx: best.hx, hz: best.hz, form, ip: best.ip, out: best.out, bombers: V.map((m) => m.id), sead, guards, loss, n, block: block.map((o) => o.p) };
+    // chưa ai nhìn quanh mục tiêu thì con số tổn thất chỉ là đoán: phải nói thẳng với người ký
+    const blind = w.recon.looked(K.side, aim) < w.t - 150 && !w.near(K.side, aim.x, aim.z, 90).length;
+    return { ok: loss / n <= (T.airLoss ?? 0.25), why: "Phòng không quá dày.", blind, aim, hx: best.hx, hz: best.hz, form, ip: best.ip, out: best.out, bombers: V.map((m) => m.id), sead, guards, loss, n, block: block.map((o) => o.p) };
   }
   start(K: Wing, P: StrikePlan): boolean {
     if (K.strike || !P.bombers.length) return false;

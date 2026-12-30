@@ -162,6 +162,8 @@ export class World {
   readonly rules = { points: true, hq: true, ports: true, fixBridges: true, income: true, raise: true, build: true, recon: true, dip: false };
   /** công trình màn này chưa cho xây */
   readonly noBuild = new Set<StructKind>();
+  /** việc trinh sát màn này chưa có: scan, team, sweep, spy, counter, sat */
+  readonly noRecon = new Set<string>();
   /** sư đoàn đang tập hợp, chưa ra bàn */
   raising: Raising[] = [];
   /** công trình đang xây: chỉ số và tổng số giây */

@@ -302,7 +302,7 @@ export class Staff {
       if (!P.ok) return;
       const score = value - (P.loss / P.n) * 60;
       if (best && best.score >= score) return;
-      best = { kind: "bigstrike", title: `Không kích ${aim.name}`, what: `${P.bombers.length} Valkyrie ném ${aim.name}${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}.`, gain, price: P.loss < 0.5 ? "Ít khả năng mất máy bay." : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc.`, sure: P.loss / P.n < 0.12 ? "Chắc" : P.loss / P.n < 0.25 ? "Ngang ngửa" : "Liều", intelAt: w.t, line: [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [aim.x, aim.z]], x: aim.x, z: aim.z, prov: w.map.provAt(aim.x, aim.z), data: aim, score };
+      best = { kind: "bigstrike", title: `Không kích ${aim.name}`, what: `${P.bombers.length} Valkyrie ném ${aim.name}${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}.`, gain, price: P.blind ? "Chưa ai soi phòng không quanh đó. Có thể mất máy bay." : P.loss < 0.5 ? "Ít khả năng mất máy bay." : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc.`, sure: P.blind ? "Chưa rõ địch" : P.loss / P.n < 0.12 ? "Chắc" : P.loss / P.n < 0.25 ? "Ngang ngửa" : "Liều", intelAt: w.recon.looked(k.side, aim), line: [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [aim.x, aim.z]], x: aim.x, z: aim.z, prov: w.map.provAt(aim.x, aim.z), data: aim, score };
     };
     for (const s of w.structs) {
       if (s.side !== 1 - k.side || w.peace.has(s.nation) || s.hp <= 0 || s.seen[k.side] < 0) continue;

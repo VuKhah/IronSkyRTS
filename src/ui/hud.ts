@@ -593,8 +593,8 @@ export class Hud {
       this.d.order({ k: "strike", wing: id, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship, force });
       this.d.sound("lenh");
     };
-    const lose = P.loss < 0.5 ? "Ít khả năng mất máy bay" : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc`;
-    if (P.ok) this.ask2(`${K.name} đánh ${t.name}: ${P.bombers.length} Valkyrie${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}. <b class="${P.loss / P.n < 0.12 ? "chac" : P.loss / P.n < 0.25 ? "ngang" : "lieu"}">${lose}.</b>`, [btn("Bay", go(false), "chinh")], [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [t.x, t.z]]);
+    const lose = P.blind ? "Chưa ai soi phòng không quanh đó" : P.loss < 0.5 ? "Ít khả năng mất máy bay" : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc`;
+    if (P.ok) this.ask2(`${K.name} đánh ${t.name}: ${P.bombers.length} Valkyrie${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}. <b class="${P.blind ? "mo" : P.loss / P.n < 0.12 ? "chac" : P.loss / P.n < 0.25 ? "ngang" : "lieu"}">${lose}.</b>`, [btn("Bay", go(false), "chinh")], [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [t.x, t.z]]);
     else if (P.bombers.length) this.ask2(`${K.general} can: "${P.why}" <b class="lieu">${lose}.</b>`, [btn("Vẫn bay", go(true), "do")], [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [t.x, t.z]]);
     else this.toast(P.why);
   }
