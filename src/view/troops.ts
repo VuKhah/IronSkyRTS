@@ -88,7 +88,7 @@ export class Vehicles {
   draw(w: World, al: number, dt: number, v: View, show: (u: Unit) => boolean): void {
     this.pool.begin();
     for (const u of w.units) {
-      if (u.kind === "inf" || u.kind === "heli" || !LOOK[u.kind]) continue;
+      if (u.gone || u.kind === "inf" || u.kind === "heli" || !LOOK[u.kind]) continue;
       if (u.x < v.x0 || u.x > v.x1 || u.z < v.z0 || u.z > v.z1) continue;
       if (u.hp > 0 && !show(u)) continue;
       const L = LOOK[u.kind];
@@ -140,7 +140,7 @@ export class Vehicles {
 
 // ---------- LÍNH ----------
 const ROLE: Record<string, string> = { lead: "truong", mg: "may", at: "at", medic: "yta", rifle: "sung" };
-const CAP = 640;
+const CAP = 960;
 interface ManState {
   k: string;
   t: number;
@@ -217,8 +217,9 @@ export class Soldiers {
     gm.onBeforeCompile = (s) => {
       patch(s);
       s.uniforms.uTeam = ENV.uTeam;
+      s.uniforms.uNight = ENV.uNight;
       s.vertexShader = "varying vec3 vG;uniform vec3 uTeam[4];\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvG=uTeam[int(aF.w+.5)];");
-      s.fragmentShader = "varying vec3 vG;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4(vG*1.5+.05,.62);");
+      s.fragmentShader = "varying vec3 vG;uniform float uNight;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4((vG*1.15+.01)*mix(1.,.42,uNight),.55);");
     };
     gm.customProgramCacheKey = () => "linh-xuyen";
     const em = outline(patch as never, "int(aF.w+.5)");
@@ -303,7 +304,7 @@ export class Soldiers {
     for (const s of this.sets) s.n = 0;
     const C = this.kit.clips;
     for (const s of w.units) {
-      if (s.kind !== "inf" || s.ride >= 0 || s.ride === -2) continue;
+      if (s.gone || s.kind !== "inf" || s.ride >= 0 || s.ride === -2) continue;
       if (s.x < v.x0 || s.x > v.x1 || s.z < v.z0 || s.z > v.z1) continue;
       if (s.hp > 0 && !show(s)) continue;
       let o = this.st.get(s.id);

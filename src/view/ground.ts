@@ -333,7 +333,7 @@ export class Ground {
             "#include <color_fragment>",
             `vec2 uv0=(vW.xz-uMap.xy)/uMap.zw;{vec3 t=texture2D(tBase,uv0).rgb;vec3 c=t*t;vec2 p=vW.xz;vec4 sc=texture2D(tScar,vec2(uv0.x,uv0.y));vec3 n=texture2D(uNoise,p*.12).rgb;
         gShade=texture2D(tShade,uv0).r;gScorch=sc.r;
-        float near=1.-smoothstep(260.,520.,length(vViewPosition));if(near>.01){float d=dot(texture(tG,vec3(p*.31,2.)).rgb,vec3(.33))*4.2;c*=mix(1.,d,.42*near);}
+        float near=1.-smoothstep(200.,400.,length(vViewPosition));if(near>.01){vec2 r=mat2(.83,-.56,.56,.83)*p;float d=dot(texture(tG,vec3(p*.31,2.)).rgb*.55+texture(tG,vec3(r*.117,2.)).rgb*.45,vec3(.33))*4.2;c*=mix(1.,d,.42*near);}
         vec3 dirt=vec3(.115,.088,.06)*(.7+n.r*.7);c=mix(c,dirt,clamp(sc.g*1.2,0.,.9));c=mix(c,vec3(.024,.022,.02)*(.8+n.g*.6),clamp(sc.r*1.05*(.6+n.b*.7),0.,.9));
         float up=normalize(vNormal).y;gSnow=smoothstep(1.-uSnow,1.3-uSnow,texture2D(uNoise,p*.021).r*.6+n.g*.35+.32)*(1.-clamp(sc.r+sc.g,0.,1.)*.85)*smoothstep(.02,.2,uSnow);c=mix(c,vec3(.7,.74,.8)*(.88+n.b*.16),gSnow*.93);
         c*=1.-uWet*.34*(1.-gSnow);
@@ -342,7 +342,7 @@ export class Ground {
         diffuseColor.rgb=c;}`
           )
           .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.97,.5,uWet*(1.-gSnow));")
-          .replace("#include <normal_fragment_maps>", `{vec2 p=vW.xz;float near=1.-smoothstep(220.,460.,length(vViewPosition));if(near>.01){vec3 n=texture(tGN,vec3(p*.23,2.)).xyz*2.-1.;normal=normalize(normal+mat3(viewMatrix)*vec3(n.x,0.,-n.y)*.75*near*(1.-gSnow*.6));}}`)
+          .replace("#include <normal_fragment_maps>", `{vec2 p=vW.xz;float near=1.-smoothstep(150.,320.,length(vViewPosition));if(near>.01){vec2 r=mat2(.83,-.56,.56,.83)*p;vec3 n=(texture(tGN,vec3(p*.23,2.)).xyz+texture(tGN,vec3(r*.09,2.)).xyz)-1.;normal=normalize(normal+mat3(viewMatrix)*vec3(n.x,0.,-n.y)*.75*near*(1.-gSnow*.6));}}`)
           .replace("#include <aomap_fragment>", "reflectedLight.directDiffuse*=1.-gShade*.8;reflectedLight.indirectDiffuse*=1.-gShade*.3;")
           .replace("#include <opaque_fragment>", "outgoingLight=seeMix(outgoingLight,vW.xz);\n#include <opaque_fragment>");
     };

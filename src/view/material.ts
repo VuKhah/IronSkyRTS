@@ -99,7 +99,7 @@ export function surface(A: Assets, kind: "inst" | "one" = "inst"): THREE.MeshSta
           "#include <normal_fragment_maps>",
           `{vec3 nt=texture(tSN,vec3(vT,mA.x)).xyz*2.-1.;nt.xy*=mA.w*(1.-snowK);vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);vec2 s0=dFdx(vT),s1=dFdy(vT);vec3 S=normalize(q0*s1.t-q1*s0.t+1e-6),T_=normalize(-q0*s1.s+q1*s0.s+1e-6);normal=normalize(S*nt.x+T_*nt.y+normal*max(nt.z,.2));}`
         )
-        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance+=vCol*mC.z*(1.4+uNight*5.)*(1.-vI.y);if(vM==17||vM==16||(mA.y<.2&&mC.w==0.)){float w=fract(sin(dot(floor(vL.xz*.7+vI.z*9.),vec2(12.9,78.2)))*437.5);totalEmissiveRadiance+=vec3(1.,.66,.3)*uNight*step(.45,w)*vI.w*.9*(1.-vI.y);}`)
+        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance+=vCol*mC.z*(1.4+uNight*5.)*(1.-vI.y);if(vM==16||(mA.y<.2&&mC.w==0.)){float w=fract(sin(dot(floor(vL.xz*.7+vI.z*9.),vec2(12.9,78.2)))*437.5);totalEmissiveRadiance+=vec3(1.,.66,.3)*uNight*step(.45,w)*vI.w*.9*(1.-vI.y);}`)
         .replace("#include <aomap_fragment>", `{float ao=vAW.x;reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*ao;reflectedLight.directDiffuse*=mix(1.,ao,.42);}`)
         .replace("#include <opaque_fragment>", `outgoingLight=seeMix(outgoingLight,vW.xz);\n#include <opaque_fragment>`);
   };
@@ -113,9 +113,9 @@ export function ghost(): THREE.MeshBasicMaterial {
   // mỗi điểm ảnh chỉ tô một lần: tô xong ghi dấu 0
   m.stencilZPass = THREE.ZeroStencilOp;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTeam: ENV.uTeam });
+    Object.assign(s.uniforms, { uTeam: ENV.uTeam, uNight: ENV.uNight });
     s.vertexShader = "attribute vec4 aI;varying vec3 vG;uniform vec3 uTeam[4];\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvG=uTeam[int(aI.x+.5)];");
-    s.fragmentShader = "varying vec3 vG;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4(vG*1.5+.05,.62);");
+    s.fragmentShader = "varying vec3 vG;uniform float uNight;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4((vG*1.15+.01)*mix(1.,.42,uNight),.55);");
   };
   m.customProgramCacheKey = () => "bong-xuyen";
   return m;

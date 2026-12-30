@@ -118,11 +118,11 @@ export class BattleScene {
     const storm = sky.wave === "storm" || sky.wave === "blizzard" ? 0.45 : sky.wave === "rain" || sky.wave === "snow" ? 0.65 : 1;
     const dusk = Math.max(0, 1 - Math.abs(d - 0.5) * 2.4);
     this.sun.color.setRGB(1, 0.8 - dusk * 0.2, 0.58 - dusk * 0.26).lerp(new THREE.Color(0.42, 0.55, 0.9), 1 - Math.min(1, d * 1.6));
-    this.sun.intensity = (0.5 + 4.6 * Math.min(1, d * 1.15)) * storm;
-    this.sky.color.setRGB(0.35, 0.43, 0.55).lerp(new THREE.Color(0.11, 0.16, 0.3), 1 - d);
-    this.sky.groundColor.setRGB(0.1, 0.075, 0.045).multiplyScalar(0.4 + d * 0.6);
-    this.sky.intensity = (0.75 + 0.35 * d) * (storm < 1 ? 1.12 : 1);
-    this.scene.environmentIntensity = (0.12 + 0.48 * d) * (0.5 + storm * 0.5);
+    this.sun.intensity = (1.9 + 3.2 * Math.min(1, d * 1.15)) * storm;
+    this.sky.color.setRGB(0.35, 0.43, 0.55).lerp(new THREE.Color(0.2, 0.27, 0.42), 1 - d);
+    this.sky.groundColor.setRGB(0.1, 0.075, 0.045).multiplyScalar(0.7 + d * 0.3);
+    this.sky.intensity = (1.55 - 0.45 * d) * (storm < 1 ? 1.12 : 1);
+    this.scene.environmentIntensity = (0.26 + 0.34 * d) * (0.5 + storm * 0.5);
     ENV.uNight.value += (1 - d - ENV.uNight.value) * 0.1;
     const s = this.sun.color;
     const k = this.sun.intensity;
