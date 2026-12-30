@@ -41,7 +41,7 @@ export const CANG_SA: MapDef = {
   structs: [
     { id: "hq", kind: "hq", name: "Sở chỉ huy Trại Vọng", x: 60, z: 256, side: 0 },
     { id: "bay", kind: "airbase", name: "Sân bay Trại Vọng", x: 50, z: 212, side: 0 },
-    { id: "pk-ta", kind: "sam", x: 92, z: 236, side: 0 },
+    { id: "pk-ta", kind: "sam", x: 118, z: 222, side: 0 },
     { id: "rada-ta", kind: "radar", x: 104, z: 268, side: 0 },
     { id: "ga", kind: "station", name: "Ga Trại Vọng", x: 78, z: 278, side: 0 },
     { id: "tram-muoi", kind: "depot", name: "Trạm Làng Muối", x: 172, z: 340, side: 0 },

@@ -1,0 +1,486 @@
+/** TRINH SÁT: máy bay quét, đội trinh sát, lùng sục, vệ tinh, thám báo. Và cuốn sổ "ta biết gì về từng sư đoàn địch". */
+import { UNITS, type UnitKind } from "../content/units";
+import { working } from "./bases";
+import { centerOf, clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
+import type { Flyer } from "./flak";
+import type { Pt } from "./mapdef";
+import type { Side } from "./types";
+import { DT, type World } from "./world";
+
+export const RECON = {
+  scan: { cost: 10, rest: 22, speed: 46, r: 50, stay: 13, hp: 45 },
+  team: { cost: 15, max: 3, speed: 6.5, r: 58, hp: 100 },
+  sweep: { cost: 10, rest: 25, speed: 27, r: 40, stay: 30, hp: 70 },
+  sat: { cost: 60, rest: 90, r: 200, warn: 10 },
+  spy: { cost: 40, time: 60, sure: 0.6 },
+  counter: { cost: 60, time: 180 }
+} as const;
+
+/** Điều phe mình biết về một sư đoàn địch: chỗ thấy cuối, cỡ, hướng. Ký hiệu trên bàn vẽ từ đây. */
+export interface Sighting {
+  div: number;
+  x: number;
+  z: number;
+  /** thấy lúc nào, đang đi hướng nào, nhanh cỡ nào */
+  t: number;
+  a: number;
+  v: number;
+  /** 0 nhỏ, 1 vừa, 2 lớn, 3 rất lớn */
+  size: 0 | 1 | 2 | 3;
+  power: number;
+  kinds: Partial<Record<UnitKind, number>>;
+  /** Không quân hay trinh sát nói, hay chính mắt quân bộ thấy */
+  firm: boolean;
+}
+export const SIZE_NAME = ["Nhỏ", "Vừa", "Lớn", "Rất lớn"] as const;
+
+export class Flight implements Flyer {
+  y = 26;
+  px: number;
+  pz: number;
+  pa: number;
+  a: number;
+  v = 0;
+  hp: number;
+  state: "out" | "over" | "back" | "gone" = "out";
+  until = 0;
+  readonly prize = 14;
+  constructor(
+    private readonly w: World,
+    readonly id: number,
+    readonly kind: "scan" | "sweep",
+    readonly side: Side,
+    public x: number,
+    public z: number,
+    readonly home: P2,
+    readonly goal: P2
+  ) {
+    this.px = x;
+    this.pz = z;
+    this.a = this.pa = datan2(goal.x - x, goal.z - z);
+    this.hp = kind === "scan" ? RECON.scan.hp : RECON.sweep.hp;
+    if (kind === "sweep") this.y = 11;
+  }
+  get live(): boolean {
+    return this.state !== "gone";
+  }
+  hurt(dmg: number): void {
+    if (this.state === "gone") return;
+    this.hp -= dmg;
+    if (this.hp > 0) return;
+    this.state = "gone";
+    this.w.ev.push({ k: "planedown", id: -1, x: this.x, z: this.z, y: this.y, side: this.side, kind: this.kind === "scan" ? "scan" : "heli" });
+    this.w.news(this.side, "scanlost", this.kind === "scan" ? "Mất một máy bay quét." : "Mất trực thăng lùng sục.", 4, this.x, this.z);
+  }
+}
+export interface Scout {
+  id: number;
+  side: Side;
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  a: number;
+  hp: number;
+  path: Pt[];
+  i: number;
+  job: "go" | "watch" | "mine";
+  jobT: number;
+  dead: boolean;
+  /** lộ tới lúc nào */
+  shown: number;
+  /** nằm trong vùng lùng sục được bao lâu */
+  swept: number;
+}
+export interface Look {
+  side: Side;
+  kind: "scan" | "team" | "sat" | "sweep";
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+}
+/** Tin mật chép được: có thể thiếu, có thể là tin giả nếu địch đang chống thám báo. */
+export interface Tip {
+  id: number;
+  side: Side;
+  t: number;
+  text: string;
+  prov: number;
+  who: string;
+  trust: number;
+  /** đúng hay giả: chỉ lõi biết, giao diện không được hiện */
+  real: boolean;
+}
+
+export class Recon {
+  readonly sights: [Map<number, Sighting>, Map<number, Sighting>] = [new Map(), new Map()];
+  flights: Flight[] = [];
+  scouts: Scout[] = [];
+  looks: Look[] = [];
+  readonly tips: Tip[] = [];
+  readonly sats: { side: Side; x: number; z: number; at: number; done: boolean }[] = [];
+  readonly spyAt: [number, number] = [-1, -1];
+  readonly counterUntil: [number, number] = [-1, -1];
+  /** muốn địch tin là ta sắp đánh vào đâu */
+  readonly lie: [number, number] = [-1, -1];
+  readonly restAt: Record<string, number> = {};
+  /** bao nhiêu lần thám báo miễn phí còn lại */
+  readonly freeSpy: [number, number] = [0, 0];
+  private id = 0;
+
+  constructor(private readonly w: World) {}
+
+  // ---------- đặt lệnh ----------
+  private base(side: Side, q: P2): P2 | null {
+    let best: P2 | null = null;
+    let m = 1e9;
+    for (const s of this.w.structs) {
+      if (s.side !== side || !working(this.w, s) || (s.kind !== "recon" && s.kind !== "airbase")) continue;
+      const d = dist(s, q);
+      if (d < m) {
+        m = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+  private pay(side: Side, key: string, cost: number, rest: number): string {
+    const { w } = this;
+    const S = w.sides[side];
+    const at = this.restAt[side + key] ?? -1;
+    if (w.t < at) return `Chờ ${Math.ceil(at - w.t)} giây nữa.`;
+    if (S.money < cost) return `Thiếu quân phí: cần ${cost}.`;
+    S.money -= cost;
+    S.spent += cost;
+    this.restAt[side + key] = w.t + rest;
+    return "";
+  }
+  fly(kind: "scan" | "sweep", side: Side, x: number, z: number): string {
+    const { w } = this;
+    const from = this.base(side, { x, z });
+    if (!from) return "Cần Nhà Trinh Sát hoặc sân bay.";
+    if (w.sky.wave === "blizzard" || (w.sky.wave === "storm" && kind === "sweep")) return "Thời tiết này không bay được.";
+    const K = RECON[kind];
+    const no = this.pay(side, kind, K.cost, K.rest);
+    if (no) return no;
+    this.flights.push(new Flight(w, ++this.id, kind, side, from.x, from.z, { x: from.x, z: from.z }, { x: clamp(x, 6, w.map.w - 6), z: clamp(z, 6, w.map.h - 6) }));
+    return "";
+  }
+  team(side: Side, x: number, z: number): string {
+    const { w } = this;
+    if (this.scouts.filter((s) => s.side === side && !s.dead).length >= RECON.team.max) return `Đã có ${RECON.team.max} đội ngoài thực địa.`;
+    let from: P2 | null = null;
+    let m = 1e9;
+    for (const s of w.structs) {
+      if (s.side !== side || !working(w, s) || (s.kind !== "recon" && s.kind !== "hq" && s.kind !== "depot" && s.kind !== "station" && s.kind !== "airbase")) continue;
+      const d = dist(s, { x, z });
+      if (d < m) {
+        m = d;
+        from = w.map.snap(1, s.x, s.z + 12, 40);
+      }
+    }
+    if (!from) return "Không có chỗ nào để đội trinh sát xuất phát.";
+    const r = w.route(1, side, from, x, z, 9);
+    if (!r) return "Không có đường bộ tới đó.";
+    const no = this.pay(side, "team", RECON.team.cost, 4);
+    if (no) return no;
+    this.scouts.push({ id: ++this.id, side, x: from.x, z: from.z, px: from.x, pz: from.z, a: 0, hp: RECON.team.hp, path: r.pts, i: 0, job: "go", jobT: 0, dead: false, shown: -1, swept: 0 });
+    return "";
+  }
+  /** Ra lệnh cho một đội đang ngoài thực địa: đi chỗ khác, hoặc đặt mìn ray. */
+  order(side: Side, id: number, act: "go" | "mine", x = 0, z = 0): string {
+    const { w } = this;
+    const s = this.scouts.find((q) => q.id === id && q.side === side && !q.dead);
+    if (!s) return "Không còn đội này.";
+    if (act === "go") {
+      const r = w.route(1, side, s, x, z, 9);
+      if (!r) return "Không có đường tới đó.";
+      s.path = r.pts;
+      s.i = 0;
+      s.job = "go";
+      return "";
+    }
+    const l = this.railNear(s);
+    if (!l) return "Không có đường ray nào ở gần đội này.";
+    s.job = "mine";
+    s.jobT = 0;
+    return "";
+  }
+  railNear(s: P2): { link: number; s: number } | null {
+    for (const l of this.w.supply.links) {
+      if (l.by !== "rail" || l.gone) continue;
+      const n = l.way.near(s.x, s.z);
+      if (n.d < 16) return { link: l.i, s: n.s };
+    }
+    return null;
+  }
+  satellite(side: Side, x: number, z: number): string {
+    const { w } = this;
+    const has = (k: string): boolean => w.structs.some((s) => s.side === side && s.kind === k && working(w, s));
+    if (!has("tech") || !has("energy")) return "Vệ tinh cần cả Nhà Công Nghệ lẫn Nhà Năng Lượng.";
+    const no = this.pay(side, "sat", RECON.sat.cost, RECON.sat.rest);
+    if (no) return no;
+    this.sats.push({ side, x, z, at: w.t + RECON.sat.warn, done: false });
+    w.news((1 - side) as Side, "sat", `Vệ tinh địch sắp chụp vùng ${w.provs[w.map.provAt(x, z)]?.name ?? "này"}.`, 5, x, z);
+    return "";
+  }
+  spy(side: Side): string {
+    if (this.spyAt[side] > 0) return "Người của ta đang chép lệnh, chờ đã.";
+    if (this.freeSpy[side] > 0) this.freeSpy[side]--;
+    else {
+      const no = this.pay(side, "spy", RECON.spy.cost, 0);
+      if (no) return no;
+    }
+    this.spyAt[side] = this.w.t + RECON.spy.time;
+    return "";
+  }
+  counter(side: Side, prov: number): string {
+    const no = this.pay(side, "counter", RECON.counter.cost, 30);
+    if (no) return no;
+    this.counterUntil[side] = this.w.t + RECON.counter.time;
+    this.lie[side] = prov;
+    return "";
+  }
+
+  // ---------- nhịp ----------
+  tick(): void {
+    const { w } = this;
+    for (const f of this.flights) this.move(f);
+    for (const s of this.scouts) if (!s.dead) this.walk(s);
+    if (w.tick % 10 !== 6) return;
+    this.flights = this.flights.filter((f) => f.live);
+    for (const f of this.flights) if (f.state === "over") this.see(f);
+    for (const s of this.scouts) if (!s.dead) this.watch(s);
+    this.scouts = this.scouts.filter((s) => !s.dead);
+    for (const q of this.sats)
+      if (!q.done && w.t >= q.at) {
+        q.done = true;
+        this.shoot(q.side, q.x, q.z);
+      }
+    if (this.looks.length > 60) this.looks = this.looks.filter((l) => w.t - l.t < 400);
+    for (const s of [0, 1] as const) {
+      if (this.spyAt[s] > 0 && w.t >= this.spyAt[s]) {
+        this.spyAt[s] = -1;
+        this.copy(s);
+      }
+      this.book(s);
+    }
+  }
+  private move(f: Flight): void {
+    const { w } = this;
+    f.px = f.x;
+    f.pz = f.z;
+    f.pa = f.a;
+    if (!f.live) return;
+    const K = RECON[f.kind];
+    const to = f.state === "back" ? f.home : f.goal;
+    let a: number;
+    if (f.state === "over") {
+      const g = datan2(f.x - f.goal.x, f.z - f.goal.z) + 0.8;
+      const R = f.kind === "scan" ? 26 : 17;
+      a = datan2(f.goal.x + dsin(g) * R - f.x, f.goal.z + dcos(g) * R - f.z);
+      if (w.t > f.until) f.state = "back";
+    } else a = datan2(to.x - f.x, to.z - f.z);
+    f.a = wrap(f.a + clamp(wrap(a - f.a), -2 * DT, 2 * DT));
+    f.v = K.speed * (f.state === "over" ? 0.6 : 1) * (w.sky.wave === "rain" || w.sky.wave === "snow" ? 0.85 : 1);
+    f.x += dsin(f.a) * f.v * DT;
+    f.z += dcos(f.a) * f.v * DT;
+    const g = w.map.inside(f.x, f.z, 0) ? w.map.ground(f.x, f.z) : 0;
+    f.y += (g + (f.kind === "scan" ? 26 : 11) - f.y) * 0.08;
+    if (f.state === "out" && dist(f, f.goal) < (f.kind === "scan" ? 30 : 20)) {
+      f.state = "over";
+      f.until = w.t + K.stay;
+    } else if (f.state === "back" && dist(f, f.home) < 14) f.state = "gone";
+  }
+  private see(f: Flight): void {
+    const { w } = this;
+    const foe = (1 - f.side) as Side;
+    const R = RECON[f.kind].r * (w.sky.wave === "none" || w.sky.wave === "heat" ? 1 : 0.75) * (w.night && f.kind === "scan" ? 0.8 : 1);
+    this.look({ side: f.side, kind: f.kind, x: f.goal.x, z: f.goal.z, r: R, t: w.t });
+    for (const u of w.near(foe, f.goal.x, f.goal.z, R)) if (f.kind === "scan" ? u.vehicle : true) w.learn(f.side, u);
+    this.reveal(f.side, f.goal, R);
+    if (f.kind === "sweep")
+      for (const s of this.scouts)
+        if (s.side === foe && !s.dead && dist(s, f.goal) < R) {
+          s.shown = w.t + 6;
+          if (++s.swept >= 2) this.kill(s, "bị trực thăng lùng thấy");
+        }
+  }
+  private reveal(side: Side, q: P2, R: number): void {
+    const { w } = this;
+    for (const s of w.structs)
+      if (s.side !== side && s.seen[side] < 0 && dist(s, q) < R) {
+        s.seen[side] = w.t;
+        w.ev.push({ k: "found", id: s.i, x: s.x, z: s.z, side, kind: s.kind, text: s.name, pri: 4 });
+      }
+  }
+  private look(l: Look): void {
+    const o = this.looks.find((q) => q.side === l.side && q.kind === l.kind && dist(q, l) < 12);
+    if (o) o.t = l.t;
+    else this.looks.push(l);
+  }
+  /** Lần cuối phe này soi chỗ đó bằng cách nào đó; -1 là chưa. */
+  looked(side: Side, q: P2, kind?: Look["kind"]): number {
+    let t = -1;
+    for (const l of this.looks) if (l.side === side && (!kind || l.kind === kind) && dist(l, q) < l.r) t = Math.max(t, l.t);
+    return t;
+  }
+  private walk(s: Scout): void {
+    const { w } = this;
+    s.px = s.x;
+    s.pz = s.z;
+    if (s.job !== "go") return;
+    const p = s.path[s.i];
+    if (!p) {
+      s.job = "watch";
+      return;
+    }
+    const dx = p[0] - s.x;
+    const dz = p[1] - s.z;
+    const d = len(dx, dz);
+    const v = RECON.team.speed * DT * (w.map.inForest(s.x, s.z) ? 0.8 : 1);
+    if (d <= v) {
+      s.x = p[0];
+      s.z = p[1];
+      s.i++;
+      return;
+    }
+    s.x += (dx / d) * v;
+    s.z += (dz / d) * v;
+    s.a = datan2(dx, dz);
+  }
+  private watch(s: Scout): void {
+    const { w } = this;
+    const foe = (1 - s.side) as Side;
+    const R = RECON.team.r * Math.max(0.6, w.sightK);
+    this.look({ side: s.side, kind: "team", x: s.x, z: s.z, r: 34, t: w.t });
+    for (const u of w.near(foe, s.x, s.z, R)) if (w.sees(s.x, s.z, 1.6, u.x, u.z, u.vehicle ? 2.1 : 1.4, 14)) w.learn(s.side, u);
+    this.reveal(s.side, s, 40);
+    if (s.job === "mine") {
+      const l = this.railNear(s);
+      s.shown = w.t + 3;
+      if (!l) s.job = "watch";
+      else if (++s.jobT >= 10) {
+        w.supply.links[l.link].mine = { side: s.side, s: l.s };
+        s.job = "watch";
+        s.jobT = 0;
+        w.news(s.side, "mine", "Đội trinh sát đã đặt mìn dưới đường ray.", 4, s.x, s.z);
+      }
+    }
+    // lộ: bộ binh địch ở gần, hoặc đi vào phố địch
+    const near = w.near(foe, s.x, s.z, 30).filter((u) => u.kind === "inf");
+    const P = w.provs[w.map.provAt(s.x, s.z)];
+    const town = w.map.town[w.map.cell(s.x, s.z)] > 0 && P?.owner === foe;
+    if (near.length || (town && w.rng.next() < 0.2)) s.shown = w.t + 5;
+    if (w.t > s.shown) {
+      s.hp = Math.min(RECON.team.hp, s.hp + 1);
+      return;
+    }
+    const guns = w.near(foe, s.x, s.z, 42).filter((u) => u.kind === "inf" || u.kind === "ifv").length;
+    if (guns) {
+      s.hp -= 6 * Math.min(6, guns);
+      const u = w.near(foe, s.x, s.z, 42)[0];
+      if (u) w.ev.push({ k: "mg", id: u.id, x: s.x + w.rand(-1, 1), z: s.z + w.rand(-1, 1) });
+      if (s.hp <= 0) this.kill(s, "bị bộ binh địch phát hiện");
+      else if (s.job === "watch" && w.tick % 40 === 6) {
+        // tự lùi ra chỗ khuất
+        const a = datan2(s.x - near[0]?.x || 1, s.z - near[0]?.z || 0);
+        const r = w.route(1, s.side, s, clamp(s.x + dsin(a) * 45, 5, w.map.w - 5), clamp(s.z + dcos(a) * 45, 5, w.map.h - 5), 9);
+        if (r) {
+          s.path = r.pts;
+          s.i = 0;
+          s.job = "go";
+        }
+      }
+    }
+  }
+  private kill(s: Scout, why: string): void {
+    s.dead = true;
+    this.w.news(s.side, "scoutlost", `Mất một đội trinh sát: ${why}.`, 5, s.x, s.z);
+    this.w.ev.push({ k: "dead", id: -1, x: s.x, z: s.z, side: s.side });
+  }
+  private shoot(side: Side, x: number, z: number): void {
+    const { w } = this;
+    this.look({ side, kind: "sat", x, z, r: RECON.sat.r, t: w.t });
+    for (const u of w.near((1 - side) as Side, x, z, RECON.sat.r)) if (u.vehicle || w.rng.next() < 0.5) w.learn(side, u);
+    this.reveal(side, { x, z }, RECON.sat.r);
+    w.news(side, "satdone", "Ảnh vệ tinh đã về.", 4, x, z);
+    w.ev.push({ k: "satshot", x, z, r: RECON.sat.r, side });
+  }
+
+  /** Thám báo xong: chép được một lệnh thật (thiếu một phần), hoặc bản giả nếu địch đang chống thám báo. */
+  private copy(side: Side): void {
+    const { w } = this;
+    const foe = (1 - side) as Side;
+    if (w.rng.next() > RECON.spy.sure && this.counterUntil[foe] < w.t) {
+      w.news(side, "spy", "Thám báo về tay không.", 4);
+      return;
+    }
+    const lied = this.counterUntil[foe] > w.t && this.lie[foe] >= 0;
+    if (lied) {
+      this.addTip(side, this.lie[foe], "", false);
+      return;
+    }
+    const L = w.divs.filter((d) => d.side === foe && !d.dead && d.order.k === "attack" && d.order.prov >= 0);
+    const plan = w.brains[foe]?.secret() ?? -1;
+    if (!L.length && plan < 0) {
+      w.news(side, "spy", "Thám báo: chưa có lệnh tấn công nào trên bàn của chúng.", 4);
+      return;
+    }
+    const d = L.length ? L[Math.floor(w.rng.next() * L.length)] : null;
+    this.addTip(side, d ? d.order.prov : plan, d && w.rng.next() < 0.5 ? d.name : "", true);
+  }
+  addTip(side: Side, prov: number, who: string, real: boolean): Tip {
+    const { w } = this;
+    const P = w.provs[prov];
+    const text = `${who || "Một mũi địch"} được lệnh đánh ${P.name}.${who ? "" : " Chưa rõ đơn vị nào."}`;
+    const old = this.tips.find((t) => t.side === side && t.prov === prov && w.t - t.t < 200);
+    const base = old ? (old.trust * 0.7) / (old.trust * 0.7 + (1 - old.trust) * 0.3) : 0.6;
+    const tip: Tip = { id: ++this.id, side, t: w.t, text, prov, who, trust: Math.min(0.95, base), real };
+    this.tips.push(tip);
+    w.news(side, "spy", `Thám báo: ${text}`, 6, P.x, P.z, tip.id);
+    return tip;
+  }
+
+  /** Gom địch đã thấy thành từng sư đoàn. */
+  private book(side: Side): void {
+    const { w } = this;
+    const S = this.sights[side];
+    const by = new Map<number, { x: number; z: number; t: number; kind: UnitKind; a: number; v: number; hp: number }[]>();
+    for (const k of w.allFoes(side, 24)) {
+      if (k.kind === "ghost") continue;
+      let L = by.get(k.div);
+      if (!L) by.set(k.div, (L = []));
+      L.push({ x: k.x, z: k.z, t: k.t, kind: k.kind, a: k.a, v: k.v, hp: k.hp });
+    }
+    for (const [id, all] of by) {
+      let t = -1;
+      for (const k of all) t = Math.max(t, k.t);
+      const L = all.filter((k) => t - k.t < 12);
+      const c = centerOf(L);
+      let power = 0;
+      let sx = 0;
+      let sz = 0;
+      let v = 0;
+      const kinds: Sighting["kinds"] = {};
+      for (const k of L) {
+        power += UNITS[k.kind].worth;
+        kinds[k.kind] = (kinds[k.kind] ?? 0) + 1;
+        sx += dsin(k.a) * k.v;
+        sz += dcos(k.a) * k.v;
+        v += k.v;
+      }
+      const o = S.get(id);
+      // thấy một phần thì đừng quên phần đã thấy lúc nãy
+      const P = o && w.t - o.t < 45 ? Math.max(power, o.power * 0.96) : power;
+      S.set(id, { div: id, x: c.x, z: c.z, t, a: sx || sz ? datan2(sx, sz) : (o?.a ?? 0), v: v / L.length, size: P < 6 ? 0 : P < 18 ? 1 : P < 36 ? 2 : 3, power: P, kinds, firm: true });
+    }
+    for (const [id, s] of S) if (w.t - s.t > 300 || (w.divs[id]?.dead && w.t - s.t > 4)) S.delete(id);
+  }
+  /** Bán kính vùng nó có thể đang ở, tính từ lần thấy cuối. */
+  spread(s: Sighting): number {
+    const age = this.w.t - s.t;
+    return age < 4 ? 0 : Math.min(130, (age - 4) * Math.max(1.6, s.v * 0.8));
+  }
+}

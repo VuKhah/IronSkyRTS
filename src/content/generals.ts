@@ -46,7 +46,7 @@ export const GENERALS: Record<string, GeneralSpec> = {
   "Duty Officer": { id: "Duty Officer", name: "Duty Officer", branch: "land", style: "none", styleName: "Cân bằng", about: "Làm đúng sách. Không giỏi, không kém.", like: like(1, 1, 1, 0.6, 1.1, 0.7), risk: 0.45, chase: 0.4, counter: "flank", color: "#8b9296", airLoss: 0.25, airKeep: 0.3 }
 };
 
-export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march" | "stand", string> = {
+export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march" | "stand" | "wait", string> = {
   dagger: "Mũi dùi",
   pincer: "Gọng kìm",
   grind: "Nghiền",
@@ -57,7 +57,8 @@ export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march
   stand: "Tử thủ",
   ambush: "Phục kích",
   regroup: "Dừng, gom quân",
-  march: "Hành quân"
+  march: "Hành quân",
+  wait: "Chờ trời tối"
 };
 export const PLAN_HOW: Record<PlanKind, string> = {
   dagger: "dồn xe tăng đâm thẳng",

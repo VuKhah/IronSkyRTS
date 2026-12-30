@@ -123,6 +123,8 @@ export class Unit {
   ride = -1;
   /** độ cao khi bay hoặc nhảy dù */
   alt = 0;
+  /** đã rời bàn (rút về hậu phương, nhập đội): không vẽ xác */
+  gone = false;
 
   constructor(
     readonly id: number,
@@ -415,6 +417,8 @@ export class Division {
   /** phần quân còn lại, 0..1 */
   strength = 1;
   landedAt = -999;
+  /** vừa đổi tướng lúc nào */
+  leaderAt = -999;
   marchAt = -99;
   /** quân dù còn trên trời, quân đang trên tàu: chưa nhận lệnh đánh */
   away = false;
@@ -478,8 +482,13 @@ export interface SideState {
   men: number;
   /** tên lửa trong kho chung */
   missiles: number;
+  /** số lô trực thăng hậu cần, mỗi lô bay một chuyến một lúc */
+  helis: number;
   /** không quân làm chủ bầu trời tới lúc nào, ở đâu */
   skyUntil: number;
+  /** tướng phe này dùng được, và tướng đã mất trong ván */
+  generals: string[];
+  fallen: string[];
   /** hệ số do màn chơi đặt: hiệu ứng nào nhân bao nhiêu */
   scale: Record<string, number>;
 }

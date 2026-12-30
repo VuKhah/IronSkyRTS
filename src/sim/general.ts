@@ -290,6 +290,7 @@ export function planAttack(w: World, d: Division, force?: PlanKind): void {
   d.c = F.length ? centerOf(F) : { x: d.hq.x, z: d.hq.z };
   d.power = w.power(F);
   if (dist(d.c, P) > FAR && !w.foes(d.side, d.c.x, d.c.z, 70, 8).length) return planApproach(w, d, P, () => planAttack(w, d, force));
+  if (d.order.night && !w.night && w.t - d.order.t < 330) return planWait(w, d, P, force);
   const g = spec(d);
   const G = assess(w, d, P);
   let k = force ?? G.list[0].k;
@@ -559,6 +560,35 @@ export function planAttack(w: World, d: Division, force?: PlanKind): void {
   next(w, d);
 }
 
+/** Đợi trời tối: nằm im ở chỗ khuất, giữ lửa. Tối thì đánh; bị địch tìm ra trước thì đánh luôn. */
+function planWait(w: World, d: Division, P: Goal, force?: PlanKind): void {
+  const a = axisTo(w, d, P);
+  const t = kit(w, d, P, a, []);
+  const h = open(w, d, "wait", PLAN_NAME.wait, P, a, [
+    {
+      name: "Nằm im chờ trời tối",
+      max: 330,
+      enter() {
+        for (const b of alive(w, d.all)) {
+          if (b.kind === "hq") continue;
+          const c = w.alive(b).length ? centerOf(w.alive(b)) : b.c;
+          const s = w.map.snap(b.kind === "inf" ? 1 : 0, c.x, c.z);
+          give(w, b, { k: "hold", x: s.x, z: s.z, ...t.H, hide: true, holdFire: true, quiet: true });
+        }
+        tell(w, d, `Tất cả nằm im, không ai bắn trước. Trời tối ta sẽ đánh ${P.name}.`, 6);
+      },
+      done: () => w.night
+    }
+  ], []);
+  h.need = -1;
+  h.wait = 0;
+  arriveThen.set(d, () => {
+    if (!w.night) d.order.night = false;
+    planAttack(w, d, force);
+  });
+  next(w, d);
+}
+
 /** Hành quân đường dài: nối đuôi theo thứ tự, dừng ở chỗ khuất ngoài tầm mắt địch rồi mới bày trận. */
 function planApproach(w: World, d: Division, P: Goal, then: () => void): void {
   const lead = alive(w, [...d.a, ...d.b, ...d.inf]);
@@ -723,7 +753,7 @@ export function orderRetreat(w: World, d: Division, prov: number): void {
 export function exploit(w: World, side: Side, q: P2): void {
   for (const d of w.divs) {
     const h = d.plan;
-    if (d.side !== side || d.dead || !h || h.hold || h.k === "regroup" || h.k === "march" || h.k === "retreat" || dist(h.P, q) > 42 || h.i >= h.phases.length - 1) continue;
+    if (d.side !== side || d.dead || !h || h.hold || h.k === "regroup" || h.k === "march" || h.k === "wait" || h.k === "retreat" || dist(h.P, q) > 42 || h.i >= h.phases.length - 1) continue;
     h.i = h.phases.length - 2;
     next(w, d);
     tell(w, d, "Bom dập trúng rồi, chúng còn choáng. Vào ngay!", 8);
@@ -774,6 +804,12 @@ export function thinkGeneral(w: World, d: Division): void {
   autoFire(w, d, foes, P, h);
   d.doing = h.phase;
   if (h.k === "march") return onMarch(w, d, h, P, foes);
+  if (h.k === "wait") {
+    const seen = w.t - d.lastHitAt < 2 && w.t - h.t0 > 3;
+    if (seen) tell(w, d, "Bị lộ rồi! Không chờ nữa, đánh ngay!", 7);
+    if (seen || w.night || w.t - h.phaseAt > 330) arriveThen.get(d)?.();
+    return;
+  }
   if (h.hold) return keepGround(w, d, h, P, foes, nearP);
   if (h.k === "retreat") {
     if (w.t - h.t0 > (h.wait ?? 26) || !alive(w, [...d.a, ...d.b, ...d.inf]).some((b) => b.task.k === "fallback")) planHold(w, d);

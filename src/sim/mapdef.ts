@@ -81,6 +81,13 @@ export interface StructDef {
   rot?: number;
 }
 
+/** Đường băng của một sân bay: chạy theo hướng đông tây, trước nhà chứa máy bay 22, dài 100; sát mép nam thì lật ra phía sau. */
+export const STRIP_HALF = 50;
+export function stripOf(h: number, s: { x: number; z: number }): { x: number; z: number; down: 1 | -1 } {
+  const down = s.z + 32 < h ? 1 : -1;
+  return { x: s.x, z: s.z + 22 * down, down };
+}
+
 /** Một đoạn của mạng tiếp tế, nối hai công trình (theo id). Đường đi lấy theo ray / đường bộ trên bản đồ. */
 export interface LinkDef {
   a: string;

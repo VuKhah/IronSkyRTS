@@ -71,6 +71,7 @@ export function weigh(w: World, b: Battalion): void {
   if (d.style > 0) on("styleOn");
   else if (d.style < 0) on("styleOff");
   if (w.t - d.headDeadAt < 45) on("headless");
+  if (w.t - d.leaderAt < 60) on("newLeader");
   // nơi đứng
   if (town > n / 2) on(car ? "carTown" : "infTown");
   else if (woods > n / 2) on(car ? "carWoods" : "infWoods");

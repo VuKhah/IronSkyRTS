@@ -4,7 +4,7 @@
  * Đất bị phá là phá thật: hố bom hạ độ cao, rừng bị san, nhà sập.
  */
 import { clamp, dexp, len, noise, Rng, segDist } from "./fmath";
-import type { BridgeDef, MapDef, Pt, StructKind } from "./mapdef";
+import { type BridgeDef, type MapDef, type Pt, STRIP_HALF, type StructKind, stripOf } from "./mapdef";
 
 export const CELL = 2;
 export const COARSE = 8;
@@ -125,6 +125,7 @@ export class Terrain {
     this.prov = new Uint8Array(this.cx * this.cz).fill(255);
     this.coverAt = Array.from({ length: this.cx * this.cz }, () => []);
     this.shape();
+    this.level();
     this.layRoads();
     this.origin = this.height.slice();
     this.raiseBridges();
@@ -243,6 +244,40 @@ export class Terrain {
       });
   }
 
+  /** San nền: sân bay và công trình đứng trên đất phẳng, thoải dần ra ngoài. */
+  private level(): void {
+    const { def, height, nx, nz } = this;
+    const flat = (x: number, z: number, hw: number, hd: number, soft: number): void => {
+      if (this.water[this.cell(x, z)]) return;
+      const y0 = Math.max(0.7, this.ground(x, z));
+      for (let j = Math.max(0, Math.floor((z - hd - soft) / CELL)); j <= Math.min(nz, Math.ceil((z + hd + soft) / CELL)); j++)
+        for (let i = Math.max(0, Math.floor((x - hw - soft) / CELL)); i <= Math.min(nx, Math.ceil((x + hw + soft) / CELL)); i++) {
+          const k = j * (nx + 1) + i;
+          if (height[k] < 0.25) continue;
+          const d = Math.max(Math.abs(i * CELL - x) - hw, Math.abs(j * CELL - z) - hd, 0) / soft;
+          if (d >= 1) continue;
+          const u = 1 - d * d * (3 - 2 * d);
+          height[k] += (y0 - height[k]) * u;
+        }
+    };
+    for (const s of def.structs ?? []) {
+      if (s.kind === "crane") continue;
+      if (s.kind === "airbase") {
+        const R = stripOf(this.h, s);
+        flat(s.x, s.z + 13 * R.down, STRIP_HALF, 21, 12);
+      } else flat(s.x, s.z, 9, 8, 9);
+    }
+  }
+  /** Dải sân bay (đường băng, bãi đỗ): không nhà, không cây. */
+  private onStrip(x: number, z: number, m = 0): boolean {
+    for (const s of this.def.structs ?? []) {
+      if (s.kind !== "airbase") continue;
+      const R = stripOf(this.h, s);
+      if (Math.abs(x - s.x) < STRIP_HALF + 4 + m && Math.abs(z - (s.z + 15 * R.down)) < 16 + m) return true;
+    }
+    return false;
+  }
+
   /** Bản đồ đối xứng thì mỗi thứ có thêm một bản quay 180 độ. */
   private both<T extends [number, number, ...number[]]>(list: T[]): T[] {
     if (!this.def.sym) return list;
@@ -329,7 +364,7 @@ export class Terrain {
         const k = this.cell(x + a, z + b);
         if (this.water[k] || this.road[k] || this.block[0][k]) return false;
       }
-      return !this.props.some((p) => Math.abs(p.x - x) < p.w / 2 + r + 0.6 && Math.abs(p.z - z) < p.d / 2 + r + 0.6) && !(def.structs ?? []).some((s) => len(s.x - x, s.z - z) < 13);
+      return !this.props.some((p) => Math.abs(p.x - x) < p.w / 2 + r + 0.6 && Math.abs(p.z - z) < p.d / 2 + r + 0.6) && !this.onStrip(x, z, r) && !(def.structs ?? []).some((s) => len(s.x - x, s.z - z) < 13);
     };
     towns.forEach((t, ti) => {
       const start = this.props.length;
@@ -394,7 +429,10 @@ export class Terrain {
         if (d < e && !this.water[k] && !this.road[k] && !this.town[k] && this.block[0][k] !== 2) this.forest[k] = 1;
       });
     // đất quanh công trình phải trống
-    for (const s of def.structs ?? []) this.disc(s.x, s.z, 13, (k, d) => (d < 13 ? (this.forest[k] = 0) : 0));
+    for (const s of def.structs ?? []) {
+      this.disc(s.x, s.z, 13, (k, d) => (d < 13 ? (this.forest[k] = 0) : 0));
+      if (s.kind === "airbase") this.disc(s.x, s.z, 80, (k) => (this.onStrip((k % this.nx) * CELL, Math.floor(k / this.nx) * CELL) ? (this.forest[k] = 0) : 0));
+    }
     for (const p of this.props) this.disc(p.x, p.z, p.w / 2 + 2, (k) => (this.forest[k] = 0));
     for (let j = 0; j < this.nz; j++)
       for (let i = 0; i < this.nx; i++) {
@@ -405,6 +443,7 @@ export class Terrain {
         if (inWood ? c > 0.42 : c > 0.0035 || this.water[k] || this.road[k] || this.town[k] || this.block[0][k] || this.swamp[k]) continue;
         const x = (i + rng.range(0.15, 0.85)) * CELL;
         const z = (j + rng.range(0.15, 0.85)) * CELL;
+        if (!inWood && (this.onStrip(x, z, 2) || (def.structs ?? []).some((q) => len(q.x - x, q.z - z) < 12))) continue;
         if (!inWood && this.props.some((p) => Math.abs(p.x - x) < p.w / 2 + 2 && Math.abs(p.z - z) < p.d / 2 + 2)) continue;
         const t: Tree = { x, z, k: rng.next(), c: rng.next(), lone: !inWood };
         this.trees.push(t);

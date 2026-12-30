@@ -19,6 +19,17 @@ import { type Work, tickWorks } from "./engineer";
 import { thinkGeneral } from "./general";
 import { weigh } from "./effects";
 import { addStruct, blastStructs, type Struct, tickBases } from "./bases";
+import type { Weather } from "./weather";
+import type { Supply } from "./supply";
+import type { Air } from "./air";
+import type { Recon } from "./recon";
+import type { Abilities } from "./abilities";
+import type { Staff } from "./proposals";
+import type { Commander } from "./commander";
+import type { Navy } from "./naval";
+import type { Diplomacy } from "./diplomacy";
+import type { Nukes } from "./nuke";
+import type { Script } from "./script";
 
 export const DT = 0.1;
 const HASH = 32;
@@ -61,13 +72,24 @@ export interface Round {
   small?: boolean;
 }
 
+export interface Raising {
+  side: Side;
+  template: string;
+  general: string;
+  name: string;
+  at: number;
+  x: number;
+  z: number;
+  prov: number;
+}
+
 export interface WorldSetup {
   map: MapDef;
   seed: number;
 }
 
 type System = (w: World) => void;
-const sideState = (side: Side): SideState => ({ side, pack: "none", money: 0, income: 0, spent: 0, rep: 50, justiceUntil: -1, justiceUsed: false, energy: false, cars: 0, men: 0, missiles: 0, skyUntil: -1, scale: {} });
+const sideState = (side: Side): SideState => ({ side, pack: "none", money: 0, income: 0, spent: 0, rep: 50, justiceUntil: -1, justiceUsed: false, energy: false, cars: 0, men: 0, missiles: 0, skyUntil: -1, scale: {}, helis: 2, generals: ["Duty Officer"], fallen: [] });
 export const PROV_VALUE = { city: 4, port: 4, res: 2, wild: 1, base: 1 } as const;
 
 export class World {
@@ -123,6 +145,28 @@ export class World {
   skyFire: ((u: Unit) => boolean) | null = null;
   blast: ((x: number, z: number, R: number, men: number, cars: number, by: Unit | null, bomb: 0 | 1 | 2) => void) | null = null;
   over: { winner: Side | -1; why: string; at: number } | null = null;
+
+  // ---------- tầng chiến lược (gắn trong game.ts) ----------
+  weather!: Weather;
+  supply!: Supply;
+  air!: Air;
+  recon!: Recon;
+  abilities!: Abilities;
+  staff!: Staff;
+  navy: Navy | null = null;
+  diplomacy: Diplomacy | null = null;
+  nukes!: Nukes;
+  script: Script | null = null;
+  readonly brains: [Commander | null, Commander | null] = [null, null];
+  /** đường thắng nào đang bật; sông mất cầu thì có sửa lại được không */
+  readonly rules = { points: true, hq: true, ports: true, fixBridges: true, income: true, raise: true, build: true, recon: true, dip: false };
+  /** sư đoàn đang tập hợp, chưa ra bàn */
+  raising: Raising[] = [];
+  /** công trình đang xây: chỉ số và tổng số giây */
+  building: { i: number; time: number }[] = [];
+  /** ai đang giữ đủ hai phần ba số điểm, từ lúc nào; tương tự với cảng */
+  lead: { side: Side; since: number } | null = null;
+  portLead: { side: Side; since: number } | null = null;
 
   private readonly hash: [Unit[][], Unit[][]];
   private readonly hw: number;
@@ -316,6 +360,10 @@ export class World {
     if (this.t < (this.talk.get(key) ?? -99) + gap) return;
     this.talk.set(key, this.t);
     this.ev.push({ k: "say", id: u.id, side: u.side, text, pri, x: u.x, z: u.z });
+  }
+  /** Tin cho Tư lệnh. side null: cả hai phe đều biết. pri 7 trở lên thì tự bật và nằm lại tới khi đọc. */
+  news(side: Side | null, kind: string, text: string, pri: number, x?: number, z?: number, id?: number): void {
+    this.ev.push({ k: "news", side: side ?? undefined, kind, text, pri, x, z, id });
   }
   signal(u: Unit, k: "point" | "go", x: number, z: number): void {
     if (u.kind === "inf") u.sign = { k, t: 0, x, z };

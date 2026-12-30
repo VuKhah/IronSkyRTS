@@ -177,7 +177,7 @@ export function fireAtStruct(w: World, u: Unit): void {
 /** Lô cốt và pháo bờ bắn quân bộ. */
 function guns(w: World, s: Struct): void {
   const G = GUNS[s.kind]!;
-  s.reload -= 0.5;
+  s.reload -= 0.5 * (w.abilities?.fire(s.side, s.x, s.z) ?? 1);
   const foe = (1 - s.side) as Side;
   let e: Unit | null = null;
   let m = G.range;
