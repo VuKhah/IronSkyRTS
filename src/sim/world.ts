@@ -7,7 +7,7 @@
  */
 import { UNITS, type UnitKind } from "../content/units";
 import { clamp, dist, type P2, Rng } from "./fmath";
-import type { MapDef } from "./mapdef";
+import type { MapDef, StructKind } from "./mapdef";
 import { PathFinder, type Path } from "./path";
 import { COARSE, type Layer, Terrain } from "./terrain";
 import { Battalion, type Division, type Ev, type FireMission, type Intel, type Nation, type Province, type Side, type SideState, type Sky, Unit, type Volley } from "./types";
@@ -160,6 +160,8 @@ export class World {
   readonly brains: [Commander | null, Commander | null] = [null, null];
   /** đường thắng nào đang bật; sông mất cầu thì có sửa lại được không */
   readonly rules = { points: true, hq: true, ports: true, fixBridges: true, income: true, raise: true, build: true, recon: true, dip: false };
+  /** công trình màn này chưa cho xây */
+  readonly noBuild = new Set<StructKind>();
   /** sư đoàn đang tập hợp, chưa ra bàn */
   raising: Raising[] = [];
   /** công trình đang xây: chỉ số và tổng số giây */

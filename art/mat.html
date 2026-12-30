@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>Chân dung và biểu tượng</title><body style="margin:0;background:#1b2123;color:#ddd;font:12px sans-serif"><script type="module">
+import{FACES,portrait}from"/src/ui/portrait.ts";import{ICON}from"/src/ui/icons.ts";import{ic}from"/src/ui/dom.ts";
+const d=document.createElement("div");d.style.cssText="display:grid;grid-template-columns:repeat(8,150px);gap:6px;padding:8px";
+for(const f of FACES){const q=document.createElement("div");q.innerHTML=`<img src="${portrait(f)}" width=150 height=150><br>${f} <img src="${portrait(f)}" width=34 height=34>`;d.append(q)}document.body.append(d);
+const e=document.createElement("div");e.style.cssText="display:flex;flex-wrap:wrap;gap:8px;padding:8px";for(const k in ICON)e.innerHTML+=`<div style="width:54px;text-align:center"><style>.i{width:34px;height:34px;fill:none;stroke:#eee;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>${ic(k)}<br>${k}</div>`;document.body.append(e);window.xong=true;
+</script>

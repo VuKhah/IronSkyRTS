@@ -96,6 +96,10 @@ export class BattleScene {
     this.ground.setOwners(w.provs);
   }
 
+  /** Tấm bản đồ giấy đã vẽ sẵn, để bản đồ con dùng lại. */
+  get paperImage(): HTMLCanvasElement {
+    return ((this.paper.material as THREE.ShaderMaterial).uniforms.t.value as THREE.Texture).image as HTMLCanvasElement;
+  }
   /** Phe ta có đang thấy đơn vị này không. */
   visible(u: Unit): boolean {
     if (this.reveal || u.side === this.me) return true;
@@ -330,10 +334,12 @@ export class BattleScene {
   private pending = new Set<number>();
 
   // ---------- mỗi khung hình ----------
-  render(dt: number, al: number): void {
+  /** run: trận chạy nhanh mấy lần (0 là đang dừng). Máy quay luôn theo thời gian thật. */
+  render(dt: number, al: number, run = 1): void {
     const { w, camera, fx } = this;
     this.frame++;
     camera.update(dt);
+    dt *= run;
     ENV.uTime.value += dt;
     const paper = camera.paper;
     const v = this.view();

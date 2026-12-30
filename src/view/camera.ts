@@ -16,6 +16,10 @@ export class Camera {
   yaw = 0;
   w = 1;
   h = 1;
+  /** bảng che phần dưới màn hình: cho nhìn lùi xuống thêm chừng này đơn vị */
+  low = 0;
+  /** bảng che phần bên trái màn hình (điện thoại) */
+  left = 0;
   /** rung khi có nổ lớn gần chỗ nhìn */
   shake = 0;
   private glide = 0;
@@ -51,10 +55,12 @@ export class Camera {
   }
   private clampAt(): void {
     const s = this.spanTo;
-    const mx = Math.min(this.mw / 2, s * 0.3);
-    const mz = Math.min(this.mh / 2, (s / this.cam.aspect / Math.sin(TILT)) * 0.36);
-    this.atTo.x = Math.max(mx, Math.min(this.mw - mx, this.atTo.x));
-    this.atTo.z = Math.max(mz, Math.min(this.mh - mz, this.atTo.z));
+    // gần thì giữ mép bản đồ ở ngoài màn hình, xa thì nới ra để xem được cả góc bàn
+    const far = Math.min(1, s / this.max);
+    const mx = Math.min(this.mw / 2, s * (0.47 - 0.17 * far));
+    const mz = Math.min(this.mh / 2, (s / this.cam.aspect / Math.sin(TILT)) * (0.44 - 0.1 * far));
+    this.atTo.x = Math.max(mx - this.left, Math.min(this.mw - mx, this.atTo.x));
+    this.atTo.z = Math.max(mz, Math.min(this.mh - mz + this.low, this.atTo.z));
   }
   /** Kéo bản đồ theo tay: (dx, dy) tính bằng điểm ảnh. */
   pan(dx: number, dy: number, soft = false): void {

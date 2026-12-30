@@ -1,0 +1,1092 @@
+/** GIAO DIỆN TRONG TRẬN. Màn hình luôn sạch: bảng điều khiển ẩn sau một tay nắm, tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
+import { ABILITIES, type AbilityId } from "../content/abilities";
+import { DIVISIONS } from "../content/divisions";
+import { GENERALS, PLAN_NAME } from "../content/generals";
+import { nameOf, PEOPLE } from "../content/people";
+import { SEASONS, WAVE_ABOUT, WAVE_NAME } from "../content/seasons";
+import { STRUCTS } from "../content/structures";
+import { UNITS, type UnitKind } from "../content/units";
+import type { Aim as AirAim } from "../sim/air";
+import { freeGenerals } from "../sim/army";
+import type { Pt, StructKind } from "../sim/mapdef";
+import { NUKE } from "../sim/nuke";
+import { whyNotBuild } from "../sim/orders";
+import type { Paper } from "../sim/proposals";
+import { LEAD_TIME, PORT_TIME, repBand, scoreNeed, scoreOf } from "../sim/provinces";
+import { RECON } from "../sim/recon";
+import type { Division, Ev } from "../sim/types";
+import { TILT } from "../view/camera";
+import { type Aim, NATION, type Sel } from "./board";
+import { type Desk, freshness, odds, placeOf, SURE_COLOR } from "./desk";
+import { btn, el, esc, ic, mmss, num } from "./dom";
+import { WAVE_ICON } from "./icons";
+import { panel } from "./panels";
+import { face, hasFace } from "./portrait";
+import { TABS, type TabId } from "./tabs";
+
+interface News {
+  text: string;
+  x?: number;
+  z?: number;
+  heavy: boolean;
+  kind: string;
+  n: number;
+  left: number;
+}
+interface Line {
+  who: string;
+  text: string;
+  x?: number;
+  z?: number;
+}
+export interface Hint {
+  kind: string;
+  id: number;
+  prov: number;
+  x?: number;
+  z?: number;
+}
+const REP_COLOR: Record<string, string> = { "Đồng minh": "#4a90d9", "Phát triển": "#5f9f86", "Trung lập": "#58a06c", "Kẻ ác": "#a8443d", "Độc tài": "#ff3a2a", "Không thể tha thứ": "#ff3a2a" };
+
+export class Hud {
+  readonly root = el("div", "ui");
+  readonly tay = el("button", "tay");
+  readonly dk = el("section", "bang dk");
+  readonly goc = el("div", "goc");
+  readonly viec = el("div", "viec");
+  readonly tin = el("div", "tin-moi");
+  readonly giay = el("div", "giay");
+  readonly sd = el("section", "bang sd");
+  readonly ngam = el("div", "bang ngam");
+  readonly thoai = el("div", "thoai");
+  readonly bao = el("div", "bao");
+  readonly hop = el("div", "hop");
+  open = false;
+  tab: TabId | null = null;
+  split: { d: number; bns: number[] } | null = null;
+  note = -1;
+  thin = false;
+  noDefence = false;
+  /** hạm đội gắn thêm khi có biển */
+  fleetPanel: ((h: Hud, id: number) => { cls: string; nodes: HTMLElement[] } | null) | null = null;
+  paperImg: HTMLCanvasElement | null = null;
+  private paper = -1;
+  private news: News[] = [];
+  private lines: Line[] = [];
+  private line: { l: Line; left: number } | null = null;
+  private stock = -1;
+  private dirty = true;
+  private slowAt = 0;
+  private pressing = false;
+  private toastT = 0;
+  private confirm: { nodes: HTMLElement[]; line?: Pt[]; at?: { x: number; z: number } } | null = null;
+  private goalsOpen = 7;
+  hint: Hint | null = null;
+  /** những chuyện lớn đã xảy ra, để kể lại lúc kết trận */
+  readonly diary: { t: number; text: string }[] = [];
+
+  constructor(readonly d: Desk) {
+    const { root } = this;
+    for (const [e, id] of [[this.viec, "viec"], [this.goc, "goc"], [this.tin, "tin"], [this.thoai, "thoai"], [this.sd, "sd"], [this.giay, "giay"], [this.dk, "dk"], [this.tay, "tay"], [this.ngam, "ngam"], [this.bao, "bao"], [this.hop, "hop"]] as const) {
+      e.id = id;
+      root.append(e);
+    }
+    this.sd.hidden = this.dk.hidden = this.giay.hidden = this.ngam.hidden = this.hop.hidden = this.bao.hidden = this.thoai.hidden = true;
+    this.tin.setAttribute("role", "status");
+    this.tay.dataset.chi = "tay";
+    this.tay.onclick = () => this.openTab(this.tab ?? (this.waiting() ? "ky" : null));
+    root.addEventListener("pointerdown", () => (this.pressing = true), true);
+    for (const e of ["pointerup", "pointercancel"]) window.addEventListener(e, this.release, true);
+    d.board.onSelect = (s) => this.select(s);
+    d.board.onPaper = (id) => this.openPaper(id);
+    d.board.onAlert = (x, z) => this.go(x, z);
+    this.corner();
+  }
+  private readonly release = (): void => {
+    setTimeout(() => (this.pressing = false), 30);
+  };
+  dispose(): void {
+    for (const e of ["pointerup", "pointercancel"]) window.removeEventListener(e, this.release, true);
+    this.root.remove();
+  }
+  /** đang chờ xác nhận một lệnh */
+  get asking(): boolean {
+    return !!this.confirm;
+  }
+  get busy(): boolean {
+    return !this.hop.hidden;
+  }
+
+  // ==================== NHỊP ====================
+  resize(): void {
+    this.thin = window.innerHeight <= 480;
+    this.root.classList.toggle("thap", this.thin);
+    this.dirty = true;
+  }
+  refresh(): void {
+    this.dirty = true;
+  }
+  /** Mỗi khung hình. */
+  frame(dt: number): void {
+    this.slowAt -= dt;
+    if ((this.dirty || this.slowAt <= 0) && !this.pressing) {
+      this.dirty = false;
+      this.slowAt = 0.3;
+      this.slow();
+    }
+    if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.bao.hidden = true;
+    if (!this.d.paused || this.news.some((n) => !n.heavy)) {
+      let gone = false;
+      for (const n of this.news) if (!n.heavy && (n.left -= dt) <= 0) gone = true;
+      if (gone) {
+        this.news = this.news.filter((n) => n.heavy || n.left > 0);
+        this.drawNews();
+      }
+    }
+    if (this.line && (this.line.left -= dt) <= 0) this.nextLine();
+    this.placePaper();
+  }
+  /** Đổi nội dung một bảng chỉ khi thật sự khác, để nút không bị thay dưới ngón tay và thanh cuộn không nhảy. */
+  private swap(box: HTMLElement, nodes: HTMLElement[]): void {
+    const t = el("div");
+    t.append(...nodes);
+    if (box.dataset.html === t.innerHTML && box.childElementCount === t.childElementCount) {
+      const a = box.querySelectorAll("canvas");
+      t.querySelectorAll("canvas").forEach((c, i) => a[i]?.getContext("2d")?.drawImage(c, 0, 0));
+      return;
+    }
+    const old = box.querySelector(".cuon")?.scrollTop ?? box.scrollTop;
+    box.dataset.html = t.innerHTML;
+    box.replaceChildren(...t.childNodes);
+    const c = box.querySelector(".cuon") ?? box;
+    c.scrollTop = old;
+  }
+  private slow(): void {
+    const { board } = this.d;
+    // bảng sư đoàn, công trình...
+    if (board.sel) {
+      const p = panel(this, board.sel);
+      if (!p) this.unselect();
+      else {
+        this.sd.className = `bang ${p.cls}`;
+        this.swap(this.sd, [...p.nodes, this.shut(() => this.unselect())]);
+      }
+    }
+    this.sd.hidden = !board.sel || !!board.aim || !!this.confirm;
+    this.control();
+    this.goals();
+    this.corner();
+    if (this.paper >= 0) this.drawPaper();
+    const C = this.root.classList;
+    C.toggle("dang-ngam", !!board.aim || !!this.confirm);
+    C.toggle("mo-dk", this.open);
+    C.toggle("mo-sd", !this.sd.hidden);
+    C.toggle("mo-giay", this.paper >= 0);
+    this.tay.hidden = this.open || !!board.aim || !!this.confirm;
+    const S = this.sd.hidden ? null : this.sd.getBoundingClientRect();
+    const under = S && !this.thin ? S.height : 0;
+    this.d.cam.low = (under / this.d.cam.px) * 0.9;
+    this.root.style.setProperty("--cao", `${Math.round(under)}px`);
+    const aside = S && this.thin ? S.width : 0;
+    this.d.cam.left = (aside / this.d.cam.px) * 0.6;
+    this.root.style.setProperty("--trai", `${Math.round(aside)}px`);
+    this.root.style.setProperty("--dk", `${this.open ? Math.round(this.dk.offsetHeight) : 0}px`);
+    this.showHint();
+  }
+  private shut(f: () => void): HTMLElement {
+    return btn("×", f, "x", "Đóng");
+  }
+
+  // ==================== TAY NẮM VÀ BẢNG ĐIỀU KHIỂN ====================
+  waiting(): number {
+    const { w, me } = this.d;
+    return w.staff.list(me).length + (w.script?.question ? 1 : 0) + (w.diplomacy?.asks.filter((a) => a.side === me && a.state === "open").length ?? 0);
+  }
+  troubles(): number {
+    const { w, me } = this.d;
+    return w.supply.links.filter((l) => !l.gone && w.structs[l.a].side === me && w.structs[l.b].side === me && !w.supply.linkOk(l)).length;
+  }
+  hasArsenal(): boolean {
+    const { w, me } = this.d;
+    return w.structs.some((s) => s.side === me && s.kind === "arsenal" && !s.gone);
+  }
+  lockedBuild(k: StructKind): boolean {
+    return this.d.w.noBuild.has(k);
+  }
+  openTab(t: TabId | null): void {
+    this.open = true;
+    this.tab = t;
+    this.d.board.sel = null;
+    this.split = null;
+    this.closePaper();
+    this.refresh();
+  }
+  closeAll(): void {
+    this.open = false;
+    this.tab = null;
+    this.closePaper();
+    this.unselect();
+  }
+  /** Phím thoát: đóng từng lớp một. Trả về false khi không còn gì để đóng. */
+  back(): boolean {
+    const { board } = this.d;
+    if (!this.hop.hidden && !this.hop.classList.contains("buoc")) return this.closeModal(), true;
+    if (board.aim) return this.endAim(true), true;
+    if (this.confirm) return this.endConfirm(), true;
+    if (this.paper >= 0) return this.closePaper(), true;
+    if (this.open || board.sel) return this.closeAll(), true;
+    return false;
+  }
+  private control(): void {
+    const { w, me, layer } = this.d;
+    const S = w.sides[me];
+    const band = repBand(S.rep).name;
+    this.root.style.setProperty("--rep", REP_COLOR[band]);
+    const n = this.waiting();
+    const t = `${ic("tuong")}<span>Chỉ huy</span>${n ? `<span class="dem">${n}</span>` : ""}`;
+    if (this.tay.dataset.h !== t) {
+      this.tay.dataset.h = t;
+      this.tay.innerHTML = t;
+      this.tay.setAttribute("aria-label", `Mở bảng điều khiển, ${n} việc chờ`);
+    }
+    this.dk.hidden = !this.open || !!this.d.board.aim || !!this.confirm;
+    if (this.dk.hidden) return;
+    const T = w.sky;
+    const now = w.weather.now();
+    const next = w.weather.next();
+    const bar = el("div", "thanh");
+    const turn = ((T.hour - 12) / 24) * 360;
+    bar.append(el("div", "gio", `<i class="dia" style="transform:rotate(${Math.round(turn)}deg)"></i><div><h3><span class="an-hep">Ngày ${T.day},</span> ${String(Math.floor(T.hour)).padStart(2, "0")}:00</h3><small>${SEASONS[T.season].name}</small></div>`));
+    const W = btn(`${ic(T.night && T.wave === "none" ? "trang" : WAVE_ICON[T.wave])}<span class="toi">→</span>${ic(now ? WAVE_ICON.none : next ? WAVE_ICON[next.wave] : WAVE_ICON.none)}<small>${mmss((now ? now.to : (next?.from ?? w.t)) - w.t)}</small>`, () => this.toast(`${WAVE_NAME[T.wave]}: ${WAVE_ABOUT[T.wave]} ${now ? "Sau đó trời quang." : next ? `Sắp tới: ${WAVE_NAME[next.wave].toLowerCase()}.` : ""}`), "kho", "Thời tiết");
+    bar.append(W);
+    const sum = w.supply.total[me];
+    const tr = w.supply.trend[me];
+    const K: [string, string, number, string][] = [
+      ["Quân phí", "tien", S.income > 0 ? 1 : -1, `${num(S.money)}, thêm ${num(S.income)} mỗi phút`],
+      ["Dầu", "dau", tr[0], `${num(sum[0])} trong kho`],
+      ["Đạn", "dan", tr[1], `${num(sum[1])} trong kho`]
+    ];
+    K.forEach(([name, icon, v, more], i) => {
+      const k = v > 0.05 ? "len" : v < -0.05 ? "xuong" : "deu";
+      const show = this.stock === i || i === 0;
+      bar.append(btn(`${ic(icon)}<span class="ten">${show ? (i === 0 ? num(S.money) : more) : name}</span><b class="${k}">${k === "len" ? "▲" : k === "xuong" ? "▼" : "–"}</b>`, () => {
+        this.stock = this.stock === i ? -1 : i;
+        if (this.thin || i === 0) this.toast(`${name}: ${more}.`);
+        this.refresh();
+      }, "kho", `${name}: ${more}`));
+    });
+    if (w.rules.points) bar.append(el("div", "diem", `<span class="an-nho">Điểm:</span> ta <b class="ta">${scoreOf(w, me)}</b>, địch <b class="dich">${scoreOf(w, me ? 0 : 1)}</b>, cần <b>${scoreNeed(w)}</b>`));
+    const L = el("div", "lop");
+    for (const [k, icon, name] of [["net", "ray", "Giao thông"], ["units", "quan", "Đơn vị"], ["see", "mat", "Tầm nhìn"]] as const) {
+      const b = btn(`${ic(icon)}<span class="an-nho">${name}</span>`, () => (this.d.toggle(k), this.refresh()), "", `Bật tắt lớp ${name.toLowerCase()}`);
+      b.setAttribute("aria-pressed", String(layer[k]));
+      L.append(b);
+    }
+    L.append(btn(ic("goc"), () => this.d.turn(), "", "Đổi góc nhìn"));
+    bar.append(L);
+    const tabs = el("div", "tabs");
+    for (const t of TABS) {
+      if (!t.show(this)) continue;
+      const c = t.count(this);
+      const b = btn(`${ic(t.icon)}${t.name}${c ? `<span class="dem">${c}</span>` : ""}`, () => ((this.tab = this.tab === t.id ? null : t.id), this.refresh()));
+      b.dataset.chi = `tab:${t.id}`;
+      b.setAttribute("aria-pressed", String(this.tab === t.id));
+      tabs.append(b);
+    }
+    const body = el("div", "trong cuon");
+    const cur = TABS.find((q) => q.id === this.tab && q.show(this));
+    if (cur) body.append(...cur.rows(this));
+    else body.hidden = true;
+    this.swap(this.dk, [bar, tabs, body, btn(ic("hong"), () => this.closeAll(), "dong-lai", "Cất bảng điều khiển")]);
+  }
+  private corner(): void {
+    const { d } = this;
+    const S = [1, 2, 4];
+    this.swap(this.goc, [
+      Object.assign(btn(ic(d.paused ? "chay" : "dung"), () => d.pause(!d.paused), d.paused ? "dang" : "", d.paused ? "Chạy tiếp" : "Tạm dừng"), {}),
+      btn(`×${d.speed}`, () => d.pace(S[(S.indexOf(d.speed) + 1) % S.length]), "toc", "Tốc độ"),
+      btn(ic("menu"), () => d.menu(), "", "Trình đơn")
+    ]);
+  }
+
+  // ==================== VIỆC PHẢI LÀM ====================
+  private goals(): void {
+    const { w, me } = this.d;
+    const G = w.script?.goals ?? [];
+    if (this.goalsOpen > 0 && this.goalsOpen < 90) this.goalsOpen -= 0.3;
+    const wide = this.goalsOpen > 0;
+    const one = (g: (typeof G)[number]): string => {
+      const left = g.until !== undefined && g.state === "open" ? g.until - w.t : -1;
+      return `<li class="${g.state} ${g.main ? "chinh" : ""}">${ic(g.state === "done" ? "xong" : g.state === "failed" ? "hong" : g.main ? "sao" : "co")}<span>${esc(g.text)}${g.of ? ` <b>${g.n ?? 0}/${g.of}</b>` : ""}${g.need && g.hold ? `<span class="muc"><i style="width:${Math.round((g.hold / g.need) * 100)}%"></i></span>` : ""}</span>${left >= 0 ? `<time class="${left < 60 ? "gap" : ""}">${mmss(left)}</time>` : ""}</li>`;
+    };
+    const L = wide ? G : G.filter((g) => g.main && g.state === "open").slice(0, 1);
+    let h = L.map(one).join("");
+    for (const [q, long, name] of [[w.lead, LEAD_TIME, "hai phần ba số điểm"], [w.portLead, PORT_TIME, "mọi cảng"]] as const)
+      if (q && !w.over) h += `<li class="dem-nguoc ${q.side === me ? "ta" : "dich"}">${ic("dongho")}<span>${q.side === me ? "Ta" : "Địch"} đang giữ ${name}</span><time>${mmss(long - (w.t - q.since))}</time></li>`;
+    if (this.viec.dataset.html === h) return;
+    this.viec.dataset.html = h;
+    this.viec.innerHTML = h ? `<ul>${h}</ul>` : "";
+    this.viec.hidden = !h;
+    this.viec.querySelectorAll("li").forEach((li, i) => {
+      li.onclick = () => {
+        const g = L[i];
+        if (wide && g?.x !== undefined && g.z !== undefined) this.go(g.x, g.z);
+        this.goalsOpen = wide && this.goalsOpen >= 90 ? 0 : 99;
+        this.refresh();
+      };
+    });
+  }
+
+  // ==================== CHỌN ====================
+  select(s: Sel, go = false): void {
+    const { board, w } = this.d;
+    if (this.confirm) this.endConfirm();
+    if (board.sel?.k !== s.k || board.sel.id !== s.id) {
+      this.note = -1;
+      this.split = null;
+    }
+    board.sel = s;
+    this.open = false;
+    this.tab = null;
+    this.closePaper();
+    this.d.sound("chon");
+    this.dirty = true;
+    if (go) {
+      const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : null;
+      if (p) requestAnimationFrame(() => requestAnimationFrame(() => this.go(p.x, p.z)));
+    }
+  }
+  unselect(): void {
+    this.d.board.sel = null;
+    this.split = null;
+    this.note = -1;
+    this.sd.hidden = true;
+    this.sd.dataset.html = "";
+    this.dirty = true;
+  }
+  /** Đưa máy quay tới một chỗ, chỗ đó nằm giữa phần bàn còn trống chứ không phải dưới bảng. */
+  go(x: number, z: number, span?: number): void {
+    const { cam } = this.d;
+    const s = span ?? Math.min(cam.span, Math.max(300, cam.paperFrom * 0.55));
+    const [dx, dy] = this.offset();
+    const k = s / cam.w;
+    const X = -dx * k;
+    const Z = (-dy * k) / Math.sin(TILT);
+    const c = Math.cos(cam.angle * (Math.PI / 3));
+    const n = Math.sin(cam.angle * (Math.PI / 3));
+    cam.jump(x + X * c + Z * n, z - X * n + Z * c, s);
+  }
+  private offset(): [number, number] {
+    const H = window.innerHeight;
+    let L = 0;
+    let T = 0;
+    let B = 0;
+    if (!this.sd.hidden) this.thin ? (L = this.sd.offsetWidth) : (B = this.sd.offsetHeight);
+    if (!this.dk.hidden) T = this.dk.offsetHeight;
+    return [L / 2, Math.max(-H * 0.3, Math.min(H * 0.3, (T - B) / 2))];
+  }
+
+  // ==================== NGẮM CHỖ TRÊN BÀN ====================
+  startAim(a: Aim): void {
+    this.endConfirm();
+    this.d.board.aim = a;
+    this.d.board.hover = null;
+    this.open = false;
+    this.closePaper();
+    this.ngam.className = "bang ngam";
+    this.ngam.replaceChildren(el("span", "", a.text), btn("Hủy", () => this.endAim(true)));
+    this.ngam.hidden = false;
+    this.dirty = true;
+  }
+  endAim(cancel = false): void {
+    const a = this.d.board.aim;
+    this.d.board.aim = null;
+    this.ngam.hidden = true;
+    this.dirty = true;
+    if (cancel) a?.cancel?.();
+  }
+  /** Bấm lên bàn trong lúc ngắm. */
+  aimTap(px: number, py: number): void {
+    const { cam, board, w } = this.d;
+    const a = board.aim;
+    const at = cam.pick(px, py);
+    if (!a || !at || !w.map.inside(at.x, at.z)) return;
+    const p = w.map.provAt(at.x, at.z);
+    if (a.prov && (p === 255 || !a.prov(p))) {
+      this.toast(p === 255 ? "Chỗ đó là biển." : `Không chọn ${w.provs[p].name} được.`);
+      return;
+    }
+    a.pick(at.x, at.z, p === 255 ? -1 : p);
+  }
+  private ask2(text: string, buttons: HTMLElement[], line?: Pt[], at?: { x: number; z: number }): void {
+    this.d.board.aim = null;
+    this.confirm = { nodes: buttons, line, at };
+    this.d.board.paper = line ? { line, x: 0, z: 0 } : at ? { x: at.x, z: at.z } : null;
+    this.ngam.className = "bang ngam hoi";
+    this.ngam.replaceChildren(el("span", "", text), ...buttons, btn("Hủy", () => this.endConfirm()));
+    this.ngam.hidden = false;
+    this.dirty = true;
+  }
+  endConfirm(): void {
+    if (!this.confirm) return;
+    this.confirm = null;
+    this.d.board.paper = null;
+    this.ngam.hidden = true;
+    this.dirty = true;
+  }
+  /** Đang kéo mũi tên từ một sư đoàn: chữ dưới con trỏ nói thả ra thì thành lệnh gì. */
+  drawAim(d: Division): Aim {
+    const { w, me } = this.d;
+    this.closePaper();
+    this.endConfirm();
+    return {
+      text: "", from: d.c, pick: () => {},
+      label: (x, z, p) => {
+        const P = w.provs[p];
+        if (!P) return "Biển";
+        if (P.owner === me) return Math.hypot(P.x - x, P.z - z) < 34 ? `Giữ ${P.name}` : "Tới đứng ở đây";
+        return `Đánh ${P.name}: ${odds(w, d, P).sure.toLowerCase()}`;
+      }
+    };
+  }
+  aimAttack(d: Division): void {
+    const { w, me } = this.d;
+    this.startAim({
+      text: `Chọn nơi ${d.name} sẽ đánh tới`, from: d.c,
+      prov: (i) => w.provs[i].owner !== me && (!w.peace.has(w.provs[i].nation) || w.provs[i].owner < 0 || !!w.diplomacy),
+      label: (_x, _z, p) => (w.provs[p] && w.provs[p].owner !== me ? `${w.provs[p].name}: ${odds(w, d, w.provs[p]).sure.toLowerCase()}` : ""),
+      pick: (_x, _z, p) => this.confirmAttack(d, p)
+    });
+  }
+  confirmAttack(d: Division, prov: number): void {
+    const { w } = this.d;
+    const P = w.provs[prov];
+    const O = odds(w, d, P);
+    const calm = P.owner >= 0 && w.peace.has(P.nation);
+    const go = (night: boolean) => (): void => {
+      this.endConfirm();
+      this.select({ k: "div", id: d.id });
+      this.d.order({ k: "attack", d: d.id, prov, night });
+      this.d.sound("lenh");
+    };
+    const a = btn(calm ? "Vẫn đánh" : "Đánh ngay", go(false), calm ? "do" : "chinh");
+    a.dataset.chi = "go";
+    const B = [a];
+    if (!w.night && !calm) B.push(btn("Đợi trời tối", go(true), "", "Tới chỗ tập kết nằm im, trời tối mới nổ súng"));
+    const r = O.known ? `, ta ${O.ratio >= 1 ? "gấp" : "bằng"} ${O.ratio.toFixed(1).replace(".", ",")} lần chúng` : "";
+    this.ask2(calm ? `${P.name} là đất nước đang đứng ngoài. Đánh vào là họ thành kẻ thù, danh tiếng rơi xuống Kẻ ác.` : `${d.name} đánh ${P.name}. <b class="${SURE_COLOR[O.sure]}">${O.sure}</b>${r}.`, B, [[d.c.x, d.c.z], [P.x, P.z]]);
+    this.fit([[d.c.x, d.c.z], [P.x, P.z]]);
+  }
+  aimMove(d: Division): void {
+    const { w, me } = this.d;
+    this.startAim({
+      text: `Chọn chỗ ${d.name} tới đứng`, from: d.c,
+      label: (x, z, p) => {
+        const P = w.provs[p];
+        return P && Math.hypot(P.x - x, P.z - z) < 34 ? `Giữ ${P.name}` : P ? `Đứng ở ${P.name}` : "Biển";
+      },
+      pick: (x, z, p) => {
+        const P = w.provs[p];
+        if (!P) return this.toast("Chỗ đó là biển.");
+        this.endAim();
+        if (P.owner === me && Math.hypot(P.x - x, P.z - z) < 34) this.d.order({ k: "hold", d: d.id, prov: p });
+        else this.d.order({ k: "point", d: d.id, x, z });
+        this.d.sound("lenh");
+      }
+    });
+  }
+  aimRetreat(d: Division): void {
+    const { w, me } = this.d;
+    const here = w.map.provAt(d.c.x, d.c.z);
+    if (!w.provs.some((p) => p.owner === me && p.id !== here)) return this.toast("Không còn vùng nào khác để rút về.");
+    this.startAim({
+      text: `Chọn nơi ${d.name} rút về`, from: d.c, prov: (i) => w.provs[i].owner === me && i !== here, label: (_x, _z, p) => (w.provs[p]?.owner === me ? w.provs[p].name : ""),
+      pick: (_x, _z, p) => {
+        this.endAim();
+        this.d.order({ k: "retreat", d: d.id, prov: p });
+        this.d.sound("lenh");
+      }
+    });
+  }
+  stand(d: Division): void {
+    const { w, me } = this.d;
+    const p = w.map.provAt(d.c.x, d.c.z);
+    if (p === 255 || w.provs[p].owner !== me) return this.toast("Phải đứng trên đất của ta mới tử thủ được.");
+    const on = !(d.order.k === "hold" && d.order.stand);
+    this.d.order({ k: "hold", d: d.id, prov: p, stand: on });
+    this.toast(on ? `${d.name} tử thủ ${w.provs[p].name}: không lùi, không tan hàng.` : `${d.name} thôi tử thủ.`);
+    this.d.sound("lenh");
+  }
+  aimSplit(): void {
+    const S = this.split;
+    if (!S) return;
+    if (!S.bns.length) return this.toast("Chưa chọn tiểu đoàn nào.");
+    const { w } = this.d;
+    const d = w.divs[S.d];
+    this.startAim({
+      text: "Biệt đội đi đâu?", from: d.c, label: (_x, _z, p) => w.provs[p]?.name ?? "Biển", cancel: () => (this.split = S),
+      pick: (x, z, p) => {
+        const P = w.provs[p];
+        if (!P) return this.toast("Chỗ đó là biển.");
+        this.endAim();
+        this.split = null;
+        this.d.order(Math.hypot(P.x - x, P.z - z) < 34 ? { k: "split", d: S.d, bns: S.bns, prov: p } : { k: "split", d: S.d, bns: S.bns, x, z });
+        this.d.sound("lenh");
+      }
+    });
+  }
+  canLand(d: Division): boolean {
+    return !!this.d.w.navy?.canLand(d);
+  }
+  aimLand(d: Division): void {
+    const { w, me } = this.d;
+    this.startAim({
+      text: `Chọn bờ ${d.name} đổ bộ`, from: d.c, r: 22, color: "#8fd0ff", label: (x, z) => w.navy!.whyNotLand(me, d.id, x, z) || "Đổ bộ ở đây",
+      pick: (x, z) => {
+        const no = w.navy!.whyNotLand(me, d.id, x, z);
+        if (no) return this.toast(no);
+        this.endAim();
+        this.d.order({ k: "land", d: d.id, x, z });
+        this.d.sound("lenh");
+      }
+    });
+  }
+  // ---------- trên không ----------
+  /** Mục tiêu gần chỗ bấm: công trình đã thấy, cầu, hay đám quân. */
+  private target(x: number, z: number): (AirAim & { d: number }) | null {
+    const { w, me } = this.d;
+    let best: (AirAim & { d: number }) | null = null;
+    const near = Math.max(20, this.d.cam.span * 0.045);
+    const put = (a: AirAim, bias = 0): void => {
+      const d = Math.hypot(a.x - x, a.z - z) + bias;
+      if (d < near && (!best || d < best.d)) best = { ...a, d };
+    };
+    for (const s of w.structs) if (s.side === 1 - me && !w.peace.has(s.nation) && s.hp > 0 && s.seen[me] >= 0) put({ x: s.x, z: s.z, name: s.name, struct: s.i });
+    for (const b of w.map.bridges) if (b.ok) put({ x: b.x, z: b.z, name: b.name, bridge: b.i }, 6);
+    for (const s of w.recon.sights[me].values()) if (w.t - s.t < 9) put({ x: s.x, z: s.z, name: `quân địch gần ${placeOf(w, s.x, s.z)}` }, 4);
+    return best;
+  }
+  aimStrike(id: number): void {
+    const K = this.d.w.air.wings[id];
+    this.startAim({
+      text: `Chọn mục tiêu cho ${K.name}: công trình, cầu, hay quân đang thấy`, from: this.d.w.air.runway(K), color: "#ff9a8c", r: 9, label: (x, z) => this.target(x, z)?.name ?? "",
+      pick: (x, z) => {
+        const t = this.target(x, z);
+        if (!t) return this.toast("Chưa thấy gì ở đó để đánh. Ta không thả bom mò.");
+        this.strike(id, t);
+      }
+    });
+  }
+  strikeAt(id: number, px: number, py: number): void {
+    const at = this.d.cam.pick(px, py);
+    const t = at && this.target(at.x, at.z);
+    if (t) this.strike(id, t);
+    else this.toast("Chưa thấy gì ở đó để đánh.");
+  }
+  strike(id: number, t: AirAim): void {
+    const { w } = this.d;
+    const K = w.air.wings[id];
+    if (K.strike) return this.toast("Đang có một đợt trên trời. Chờ họ về đã.");
+    const P = w.air.plan(K, t, true);
+    const go = (force: boolean) => (): void => {
+      this.endConfirm();
+      this.d.order({ k: "strike", wing: id, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship, force });
+      this.d.sound("lenh");
+    };
+    const lose = P.loss < 0.5 ? "Ít khả năng mất máy bay" : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc`;
+    if (P.ok) this.ask2(`${K.name} đánh ${t.name}: ${P.bombers.length} Valkyrie${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}. <b class="${P.loss / P.n < 0.12 ? "chac" : P.loss / P.n < 0.25 ? "ngang" : "lieu"}">${lose}.</b>`, [btn("Bay", go(false), "chinh")], [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [t.x, t.z]]);
+    else if (P.bombers.length) this.ask2(`${K.general} can: "${P.why}" <b class="lieu">${lose}.</b>`, [btn("Vẫn bay", go(true), "do")], [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [t.x, t.z]]);
+    else this.toast(P.why);
+  }
+  aimCap(id: number): void {
+    const { w } = this.d;
+    const K = w.air.wings[id];
+    this.startAim({ text: `${K.name} canh trời ở đâu?`, from: w.air.runway(K), color: "#a9d7ff", r: 60, label: (x, z) => placeOf(w, x, z), pick: (x, z) => (this.endAim(), this.d.order({ k: "cap", wing: id, x, z }), this.d.sound("lenh")) });
+  }
+  aimCruise(n: number): void {
+    const { w, me } = this.d;
+    const no = w.air.whyNoCruise(me, n);
+    if (no) return this.toast(no);
+    this.startAim({ text: `Chọn mục tiêu cho ${n} tên lửa hành trình`, color: "#ff9a8c", r: 8, label: (x, z) => this.target(x, z)?.name ?? placeOf(w, x, z), pick: (x, z) => this.cruise(n, this.target(x, z) ?? { x, z }) });
+  }
+  cruise(n: number, t: { x: number; z: number; struct?: number; bridge?: number; ship?: number }): void {
+    const { w, me } = this.d;
+    const no = w.air.whyNoCruise(me, n);
+    if (no) return this.toast(no);
+    this.endAim();
+    this.d.order({ k: "cruise", n, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship });
+    this.d.sound("lenh");
+  }
+  // ---------- trinh sát, chiêu, xây ----------
+  aimRecon(k: "scan" | "sweep" | "team" | "sat"): void {
+    const { w } = this.d;
+    const text = { scan: "Máy bay quét soi vùng nào?", sweep: "Trực thăng lùng sục ở đâu?", team: "Đội trinh sát nằm ở đâu?", sat: "Vệ tinh chụp vùng nào?" }[k];
+    this.startAim({ text, r: k === "team" ? RECON.team.r : RECON[k].r, color: "#a9d7ff", label: (x, z) => placeOf(w, x, z), pick: (x, z) => (this.endAim(), this.d.order({ k, x, z }), this.d.sound("lenh")) });
+  }
+  aimScout(id: number): void {
+    const { w } = this.d;
+    this.startAim({ text: "Đội trinh sát chuyển tới đâu?", r: RECON.team.r, color: "#a9d7ff", label: (x, z) => placeOf(w, x, z), pick: (x, z) => (this.endAim(), this.d.order({ k: "scout", id, act: "go", x, z })) });
+  }
+  aimLie(): void {
+    const { w } = this.d;
+    this.startAim({ text: "Muốn chúng tin rằng ta sắp đánh vào đâu?", prov: (i) => w.provs[i].owner !== this.d.me, label: (_x, _z, p) => w.provs[p]?.name ?? "", pick: (_x, _z, p) => (this.endAim(), this.d.order({ k: "counter", prov: p }), this.d.sound("lenh")) });
+  }
+  aimAbility(id: AbilityId): void {
+    const A = ABILITIES[id];
+    this.startAim({ text: `${A.name}: chọn chỗ`, r: A.r, color: id === "emp" ? "#7fc4ff" : id === "surge" ? "#f2c230" : "#9bd6a4", label: (x, z) => placeOf(this.d.w, x, z), pick: (x, z) => (this.endAim(), this.d.order({ k: "ability", id, x, z }), this.d.sound("lenh")) });
+  }
+  aimBuild(kind: StructKind): void {
+    const { w, me } = this.d;
+    const S = STRUCTS[kind];
+    if (w.sides[me].money < S.cost!) return this.toast(`Thiếu quân phí: cần ${S.cost}.`);
+    this.startAim({
+      text: `Chọn chỗ đặt ${S.name}`, r: Math.max(S.w, S.d) * 0.62, r2: kind === "sam" ? 130 : kind === "flak" ? 54 : kind === "radar" ? 200 : kind === "tower" ? 68 : kind === "coast" ? 120 : kind === "depot" || kind === "station" ? 350 : undefined,
+      label: (x, z) => whyNotBuild(w, me, kind, x, z) || "Đặt được", cancel: () => this.openTab("xay"),
+      pick: (x, z) => {
+        const no = whyNotBuild(w, me, kind, x, z);
+        if (no) return this.toast(no);
+        this.endAim();
+        this.d.order({ k: "build", kind, x, z });
+        this.d.sound("lenh");
+      }
+    });
+  }
+  aimNuke(): void {
+    const { w } = this.d;
+    this.startAim({
+      text: "Chọn chỗ rơi", r: NUKE.land.r1, r2: NUKE.land.r2, color: "#ff5a45", label: (x, z) => placeOf(w, x, z),
+      pick: (x, z) => {
+        this.endAim();
+        this.confirmNuke(x, z);
+      }
+    });
+  }
+  private confirmNuke(x: number, z: number): void {
+    const { w } = this.d;
+    const hit = w.provs.filter((p) => Math.hypot(p.x - x, p.z - z) < NUKE.land.r2).map((p) => p.name);
+    const mine = w.divs.filter((d) => d.side === this.d.me && !d.dead && Math.hypot(d.c.x - x, d.c.z - z) < NUKE.land.r2 + 20).map((d) => d.name);
+    const p = el("div", "to hat", `<h2>Lệnh phóng</h2><small>Không ai trình tờ này</small><p>Trong vòng 1,3 km không còn gì. Vết cháy 90 giây không ai vào được.</p><p>${hit.length ? `Nằm trong vòng: <b>${hit.join(", ")}</b>.` : "Không trúng vùng nào."}${mine.length ? ` <b class="lieu">Quân ta cũng ở đó: ${mine.join(", ")}.</b>` : ""}</p><p>Ngay khi phóng, cả thế giới coi ta là Độc tài.</p>`);
+    const b = el("button", "ky", "<i></i><span>Giữ để ký</span>");
+    let t = 0;
+    let on = 0;
+    const run = (): void => {
+      if (!on) return;
+      t += 1 / 60;
+      (b.firstElementChild as HTMLElement).style.width = `${Math.min(100, (t / 2.4) * 100)}%`;
+      if (t >= 2.4) {
+        on = 0;
+        this.d.sound("dau");
+        this.closeModal();
+        this.d.order({ k: "nuke", x, z });
+        return;
+      }
+      on = requestAnimationFrame(run);
+    };
+    const stop = (): void => {
+      cancelAnimationFrame(on);
+      on = 0;
+      t = 0;
+      (b.firstElementChild as HTMLElement).style.width = "0";
+    };
+    b.onpointerdown = () => (on = requestAnimationFrame(run));
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    const n = el("div", "nut");
+    n.append(b, btn("Cất tờ này đi", () => this.closeModal()));
+    p.append(n);
+    this.modal(p);
+  }
+
+  // ==================== TỜ TRÌNH ====================
+  private find(id: number): Paper | undefined {
+    return this.d.w.staff.list(this.d.me).find((p) => p.p.id === id);
+  }
+  openPaper(id: number): void {
+    const p = this.find(id);
+    if (!p) return this.toast("Tờ này đã được rút lại.");
+    this.endConfirm();
+    this.unselect();
+    this.open = false;
+    this.tab = null;
+    this.paper = id;
+    this.giay.dataset.html = "";
+    this.giay.hidden = false;
+    this.d.sound("giay");
+    this.drawPaper();
+    this.d.board.paper = { line: p.p.line, x: p.p.x, z: p.p.z };
+    const u = this.at(p);
+    this.fit(p.p.line ?? [[u.x, u.z], [p.p.x, p.p.z]], true);
+    this.dirty = true;
+  }
+  private at(p: Paper): { x: number; z: number } {
+    return "planes" in p.from ? this.d.w.air.runway(p.from) : p.from.c;
+  }
+  closePaper(): void {
+    if (this.paper < 0) return;
+    this.paper = -1;
+    this.giay.hidden = true;
+    this.d.board.paper = null;
+  }
+  private drawPaper(): void {
+    const p = this.find(this.paper);
+    const { w } = this.d;
+    if (!p) {
+      if (this.giay.dataset.ky) return;
+      this.closePaper();
+      return this.toast("Tình thế đổi, tướng đã rút tờ này lại.");
+    }
+    const q = p.p;
+    const t = el("div", "to", `<div class="dau-to">${face(p.who, 46)}<div><h2>${esc(q.title)}</h2><small>${p.who}, ${p.unit} trình</small></div></div><dl><dt>Làm gì</dt><dd>${esc(q.what)}</dd><dt>Được gì</dt><dd>${esc(q.gain)}</dd><dt>Giá</dt><dd>${esc(q.price)}</dd><dt>Chắc không</dt><dd><b class="${SURE_COLOR[q.sure]}">${q.sure}</b>. ${freshness(w, q.intelAt)}</dd></dl>`);
+    const n = el("div", "nut");
+    const k = btn("Ký", () => this.sign(q.id), "ky");
+    k.dataset.chi = "sign";
+    n.append(k, btn("Để đó", () => (this.d.order({ k: "drop", id: q.id }), this.closePaper())));
+    t.append(n, this.shut(() => this.closePaper()));
+    this.swap(this.giay, [t]);
+  }
+  private sign(id: number): void {
+    const p = this.find(id);
+    if (!p || this.giay.dataset.ky) return;
+    this.giay.dataset.ky = "1";
+    this.giay.firstElementChild?.append(el("div", "dau", "ĐÃ KÝ"));
+    this.d.sound("dau");
+    this.d.order({ k: "sign", id });
+    this.diary.push({ t: this.d.w.t, text: `Ký tờ "${p.p.title}" của ${p.who}.` });
+    setTimeout(() => {
+      delete this.giay.dataset.ky;
+      this.closePaper();
+      this.dirty = true;
+    }, 850);
+  }
+  /** Ký hoặc cất tờ đang mở bằng bàn phím. */
+  key(k: "sign" | "drop"): void {
+    if (this.paper < 0) return;
+    if (k === "sign") this.sign(this.paper);
+    else {
+      this.d.order({ k: "drop", id: this.paper });
+      this.closePaper();
+    }
+  }
+  /** Phóng sao cho thấy trọn mũi tên, chừa chỗ cho tờ giấy. */
+  private fit(L: Pt[], paper = false): void {
+    const { cam } = this.d;
+    const xs = L.map((p) => p[0]);
+    const zs = L.map((p) => p[1]);
+    const W = paper ? this.giay.offsetWidth + 60 : 0;
+    const w = cam.w - W - 120;
+    const h = cam.h - (paper ? 120 : 220);
+    const dx = Math.max(...xs) - Math.min(...xs);
+    const dz = (Math.max(...zs) - Math.min(...zs)) * Math.sin(TILT);
+    const span = Math.max(240, Math.min(cam.max, Math.max((dx / w) * cam.w, (dz / h) * cam.w)));
+    const right = L[L.length - 1][0] >= L[0][0];
+    const k = span / cam.w;
+    cam.jump((Math.max(...xs) + Math.min(...xs)) / 2 + (paper ? (right ? -1 : 1) * (W / 2) * k : 0), (Math.max(...zs) + Math.min(...zs)) / 2 + (paper ? 0 : 30 * k), span);
+  }
+  private placePaper(): void {
+    if (this.paper < 0) return;
+    const { cam, w } = this.d;
+    const p = this.find(this.paper);
+    if (!p) return;
+    const u = this.at(p);
+    const q = cam.screen(u.x, w.map.ground(u.x, u.z), u.z);
+    const W = this.giay.offsetWidth;
+    const H = this.giay.offsetHeight;
+    const x = p.p.x >= u.x ? q.x - W - 78 : q.x + 92;
+    this.giay.style.left = `${Math.round(Math.max(8, Math.min(cam.w - W - 8, x)))}px`;
+    this.giay.style.top = `${Math.round(Math.max(8, Math.min(cam.h - H - 8, q.y - H / 2)))}px`;
+  }
+
+  // ==================== HỘP GIỮA MÀN HÌNH ====================
+  modal(node: HTMLElement, force = false): void {
+    this.hop.className = `hop ${force ? "buoc" : ""}`;
+    this.hop.replaceChildren(node);
+    this.hop.hidden = false;
+    this.hop.onclick = (e) => {
+      if (e.target === this.hop && !force) this.closeModal();
+    };
+  }
+  closeModal(): void {
+    this.hop.hidden = true;
+    this.hop.replaceChildren();
+  }
+  /** Một quyết định của câu chuyện: tạm dừng, đọc, rồi ký một trong các dòng. */
+  ask(): void {
+    const q = this.d.w.script?.question;
+    if (!q) return;
+    const was = this.d.paused;
+    this.d.pause(true);
+    const p = el("div", "to lon", `<div class="dau-to">${face(q.who, 72)}<div><h2>${esc(q.title)}</h2><small>${nameOf(q.who)}</small></div></div><p>${esc(q.text)}</p>`);
+    q.options.forEach((o, i) => {
+      const b = btn(`<b>${esc(o.text)}</b><small>${esc(o.about)}</small>`, () => {
+        this.d.sound("dau");
+        this.d.order({ k: "pick", id: q.id, n: i });
+        this.closeModal();
+        if (!was) this.d.pause(false);
+      }, "chon-1");
+      p.append(b);
+    });
+    this.modal(p, true);
+  }
+  raise(): void {
+    const { w, me } = this.d;
+    let T = "mixed";
+    let G = "";
+    const box = el("div", "hop-to");
+    const draw = (): void => {
+      const free = freeGenerals(w, me).filter((g) => GENERALS[g].branch === "land");
+      if (!free.includes(G)) G = free[0];
+      const cost = DIVISIONS[T].cost + (G === "Duty Officer" ? 30 : 90);
+      const a = el("div", "mau");
+      for (const t of Object.values(DIVISIONS)) {
+        const all: UnitKind[] = [...t.a, ...t.b, ...Array<UnitKind>(t.inf).fill("inf"), ...Array<UnitKind>(t.arty).fill("arty"), ...Array<UnitKind>(t.rocket).fill("rocket"), ...Array<UnitKind>(t.aa).fill("aa"), ...Array<UnitKind>(t.heli).fill("heli")];
+        const n: Record<string, number> = {};
+        for (const k of all) n[UNITS[k].short] = (n[UNITS[k].short] ?? 0) + 1;
+        const b = btn(`<h3>${t.name}<em>${t.cost}</em></h3><small>${t.about}</small><small class="gom">${Object.entries(n).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ")}</small>`, () => ((T = t.id), draw()));
+        b.setAttribute("aria-pressed", String(T === t.id));
+        a.append(b);
+      }
+      const g = el("div", "tuong-ds cuon");
+      for (const id of free) g.append(this.card(id, G === id, () => ((G = id), draw())));
+      const go = btn(`Lập sư đoàn, <b>${cost}</b> quân phí`, () => {
+        if (w.sides[me].money < cost) return this.toast(`Thiếu quân phí: cần ${cost}, đang có ${num(w.sides[me].money)}.`);
+        this.d.order({ k: "raise", template: T, general: G });
+        this.d.sound("dau");
+        this.closeModal();
+      }, `chinh ${w.sides[me].money < cost ? "cho" : ""}`);
+      const f = el("div", "nut");
+      f.append(go, btn("Thôi", () => this.closeModal()));
+      box.replaceChildren(el("h2", "", "Lập sư đoàn mới"), a, el("h3", "", "Ai chỉ huy?"), g, f);
+    };
+    draw();
+    this.modal(box);
+  }
+  private card(id: string, on: boolean, f: () => void): HTMLElement {
+    const g = GENERALS[id];
+    const b = btn(`${face(id, 54)}<span><h3>${id}<em>${g.styleName}</em></h3><small>${g.about}</small></span>`, f, "the-tuong");
+    b.setAttribute("aria-pressed", String(on));
+    return b;
+  }
+  changeGeneral(d: Division): void {
+    const { w, me } = this.d;
+    const box = el("div", "hop-to");
+    const free = freeGenerals(w, me).filter((g) => GENERALS[g].branch === "land" && g !== d.general);
+    const L = el("div", "tuong-ds cuon");
+    for (const id of free) {
+      const c = el("div", "the-doi");
+      c.append(this.card(id, false, () => {}));
+      const cost = id === "Duty Officer" ? 30 : 90;
+      const n = el("div", "nut");
+      n.append(btn(`Làm tướng chính <b>${cost}</b>`, () => {
+        if (w.t - d.lastHitAt < 20) return this.toast("Đang giữa trận, không thay tướng được.");
+        if (w.sides[me].money < cost) return this.toast(`Thiếu quân phí: cần ${cost}.`);
+        this.d.order({ k: "general", d: d.id, general: id });
+        this.closeModal();
+      }));
+      if (id !== d.deputy && id !== "Duty Officer") n.append(btn("Làm phó", () => (this.d.order({ k: "general", d: d.id, general: d.general, deputy: id }), this.closeModal())));
+      c.append(n);
+      L.append(c);
+    }
+    box.append(el("h2", "", `Đổi tướng cho ${d.name}`), el("small", "", `Đang chỉ huy: ${d.general}${d.deputy ? `, phó ${d.deputy}` : ""}. Sư đoàn yếu đi 10% trong một phút sau khi đổi.`), free.length ? L : el("p", "", "Không còn tướng nào rảnh."), btn("Thôi", () => this.closeModal()));
+    this.modal(box);
+  }
+
+  // ==================== TIN, THOẠI ====================
+  toast(t: string): void {
+    this.bao.innerHTML = t;
+    this.bao.hidden = false;
+    this.bao.style.animation = "none";
+    void this.bao.offsetWidth;
+    this.bao.style.animation = "";
+    this.toastT = Math.min(6, 2.2 + t.length * 0.03);
+  }
+  private addNews(e: Ev): void {
+    const pri = e.pri ?? 4;
+    const kind = e.kind ?? "";
+    if (pri >= 6 && kind !== "forecast") this.diary.push({ t: this.d.w.t, text: e.text! });
+    if (pri < 4 && kind !== "weather" && kind !== "raise" && kind !== "ability") return;
+    const same = this.news.find((n) => n.kind === kind && n.text.split(" ")[0] === e.text!.split(" ")[0]);
+    if (same) {
+      same.n++;
+      same.left = 7;
+      same.text = e.text!;
+      same.x = e.x;
+      same.z = e.z;
+    } else this.news.unshift({ text: e.text!, x: e.x, z: e.z, heavy: pri >= 7, kind, n: 1, left: 7 });
+    if (this.news.length > 9) this.news.length = 9;
+    this.drawNews();
+  }
+  private drawNews(): void {
+    const m = this.thin ? 1 : 3;
+    const L = [...this.news].sort((a, b) => Number(b.heavy) - Number(a.heavy));
+    const drop = (n: News): void => {
+      this.news = this.news.filter((q) => q !== n);
+      this.drawNews();
+    };
+    const out = L.slice(0, m).map((n) => {
+      const b = btn(`<span>${esc(n.text)}${n.n > 1 ? ` (${n.n} lần)` : ""}${this.thin && L.length > 1 ? `, còn ${L.length - 1} tin` : ""}</span>${n.x !== undefined ? "<em>Tới xem</em>" : ""}`, () => {
+        drop(n);
+        if (n.x !== undefined) this.go(n.x, n.z!);
+      }, `mot-tin ${n.heavy ? "nang" : ""}`);
+      return b;
+    });
+    if (L.length > m && !this.thin) out.push(btn(`<span>Còn ${L.length - m} tin nữa</span><em>Bỏ qua hết</em>`, () => ((this.news = []), this.drawNews()), "mot-tin"));
+    this.tin.replaceChildren(...out);
+  }
+  private nextLine(): void {
+    const l = this.lines.shift();
+    if (!l) {
+      this.line = null;
+      this.thoai.hidden = true;
+      return;
+    }
+    const P = PEOPLE[l.who];
+    this.line = { l, left: Math.max(3.4, 1.8 + l.text.length * 0.058) };
+    this.thoai.className = `thoai ${P?.side ? "dich" : ""}`;
+    this.thoai.innerHTML = `${hasFace(l.who) ? face(l.who, 72) : ""}<div><b>${nameOf(l.who)}</b><p>${esc(l.text)}</p></div>${this.lines.length ? '<i class="con">▸</i>' : ""}`;
+    this.thoai.hidden = false;
+    this.thoai.onclick = () => {
+      if (l.x !== undefined) this.go(l.x, l.z!);
+      this.nextLine();
+    };
+    this.d.sound(P?.side ? "dien-dich" : "dien");
+  }
+  say(who: string, text: string, x?: number, z?: number): void {
+    this.lines.push({ who, text, x, z });
+    if (!this.line) this.nextLine();
+  }
+
+  // ==================== SỰ KIỆN CỦA LÕI ====================
+  events(L: readonly Ev[]): void {
+    const { me, board, set } = this.d;
+    for (const e of L) {
+      const mine = e.side === undefined || e.side === me;
+      switch (e.k) {
+        case "news":
+          if (!mine || !e.text) break;
+          this.addNews(e);
+          if (e.x !== undefined && (e.pri ?? 0) >= 5) board.alerts.push({ x: e.x, z: e.z!, t: 0, kind: (e.pri ?? 0) >= 7 && !["take", "lead", "broke"].includes(e.kind ?? "") ? "bad" : "spot" });
+          break;
+        case "spot":
+          if (e.side === me && !board.alerts.some((a) => (a.x - e.x!) ** 2 + (a.z - e.z!) ** 2 < 8000)) board.alerts.push({ x: e.x!, z: e.z!, t: 0, kind: "spot" });
+          break;
+        case "talk":
+          this.say(e.who!, e.text!, e.x, e.z);
+          break;
+        case "general":
+          if (e.side === me && set.bubbles && (e.pri ?? 0) >= 4) this.bubble(e.id!, e.text!);
+          break;
+        case "plan":
+          if (e.side === me && set.bubbles && e.id !== undefined && e.id < 1000) this.bubble(e.id, `Kế hoạch: ${(PLAN_NAME[e.kind as keyof typeof PLAN_NAME] ?? e.text ?? "").toLowerCase()}.`);
+          break;
+        case "proposal":
+          if (e.side === me) this.dirty = true;
+          break;
+        case "ask":
+          this.dirty = true;
+          setTimeout(() => this.ask(), 350);
+          break;
+        case "goal":
+          this.goalsOpen = Math.max(this.goalsOpen, 7);
+          if (e.kind === "done") this.toast(`${ic("xong")} Xong: ${esc(e.text!)}`);
+          else if (e.kind === "failed") this.toast(`${ic("hong")} Hỏng: ${esc(e.text!)}`);
+          this.dirty = true;
+          break;
+        case "refuse":
+          if (mine) this.toast(e.text!);
+          break;
+        case "hint":
+          this.hint = e.kind === "none" ? null : { kind: e.kind!, id: e.id ?? -1, prov: e.n ?? -1, x: e.x, z: e.z };
+          this.dirty = true;
+          break;
+        default:
+      }
+    }
+  }
+  private bubble(d: number, text: string): void {
+    const B = this.d.board.bubbles;
+    const old = B.find((b) => b.d === d);
+    if (old) {
+      old.text = text;
+      old.t = Math.min(old.t, 0.2);
+    } else B.push({ d, text, t: 0 });
+  }
+
+  // ==================== CHỈ CHO NGƯỜI MỚI ====================
+  /** Gợi ý theo từng bước: đang ở bước nào của thao tác thì chỉ đúng nút kế tiếp. */
+  private showHint(): void {
+    const { board, w, me } = this.d;
+    this.root.querySelectorAll(".chi").forEach((e) => e.classList.remove("chi"));
+    board.focus = null;
+    const H = this.hint;
+    if (!H) return;
+    const on = (s: string): void => this.root.querySelectorAll(`[data-chi="${s}"]`).forEach((e) => e.classList.add("chi"));
+    if (H.kind === "attack" || H.kind === "move") {
+      const d = w.divs[H.id];
+      if (!d) return;
+      if (this.confirm) on("go");
+      else if (board.aim) board.focus = w.provs[H.prov] ?? null;
+      else if (board.sel?.k === "div" && board.sel.id === H.id) on(H.kind);
+      else board.focus = { x: d.c.x, z: d.c.z };
+    } else if (H.kind === "sign") {
+      if (this.paper >= 0) on("sign");
+      else {
+        const p = w.staff.list(me)[0];
+        if (p) board.focus = this.at(p);
+      }
+    } else if (H.kind === "tab") this.open ? on(`tab:${TABS[H.id]?.id}`) : on("tay");
+    else if (H.kind === "look" && H.x !== undefined) board.focus = { x: H.x, z: H.z! };
+  }
+
+  // ==================== BẢN ĐỒ CON ====================
+  minimap(x: number, z: number): HTMLCanvasElement {
+    const { w, me, board } = this.d;
+    const c = el("canvas", "con");
+    const W = (c.width = this.thin ? 240 : 330);
+    const H = (c.height = this.thin ? 168 : 230);
+    const g = c.getContext("2d")!;
+    const R = 165;
+    const k = W / (R * 2);
+    const h = H / k;
+    const x0 = Math.max(0, Math.min(w.map.w - R * 2, x - R));
+    const z0 = Math.max(0, Math.min(w.map.h - h, z - h / 2));
+    if (this.paperImg) {
+      const s = this.paperImg.width / w.map.w;
+      g.drawImage(this.paperImg, x0 * s, z0 * s, R * 2 * s, h * s, 0, 0, W, H);
+    }
+    for (const P of w.provs) {
+      if (P.owner < 0) continue;
+      g.fillStyle = `${NATION[P.nation]}3a`;
+      for (const L of board.lines[P.id]) {
+        g.beginPath();
+        L.forEach((p, i) => (i ? g.lineTo((p[0] - x0) * k, (p[1] - z0) * k) : g.moveTo((p[0] - x0) * k, (p[1] - z0) * k)));
+        g.fill();
+      }
+    }
+    g.font = '700 15px "IS Chu","Segoe UI",sans-serif';
+    g.textAlign = "center";
+    g.lineWidth = 3.5;
+    g.strokeStyle = "#efe8d3d0";
+    for (const P of w.provs) {
+      const a = (P.x - x0) * k;
+      const b = (P.z - z0) * k;
+      g.strokeText(P.name, a, b - 6);
+      g.fillStyle = "#29261d";
+      g.fillText(P.name, a, b - 6);
+    }
+    const dot = (px: number, pz: number, color: string, big: boolean): void => {
+      g.fillStyle = color;
+      g.strokeStyle = big ? "#fff" : "#10191f";
+      g.lineWidth = big ? 3 : 1.6;
+      g.beginPath();
+      g.rect((px - x0) * k - 9, (pz - z0) * k - 6, 18, 12);
+      g.fill();
+      g.stroke();
+    };
+    for (const s of w.recon.sights[me].values()) dot(s.x, s.z, NATION[w.divs[s.div]?.nation ?? 1], false);
+    for (const d of w.divs) if (d.side === me && !d.dead) dot(d.c.x, d.c.z, NATION[d.nation], Math.hypot(d.c.x - x, d.c.z - z) < 1);
+    c.onclick = (e) => {
+      const r = c.getBoundingClientRect();
+      this.go(x0 + ((e.clientX - r.left) / r.width) * R * 2, z0 + ((e.clientY - r.top) / r.height) * h);
+    };
+    return c;
+  }
+}

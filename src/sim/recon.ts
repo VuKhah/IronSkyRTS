@@ -320,9 +320,9 @@ export class Recon {
     if (o) o.t = l.t;
     else this.looks.push(l);
   }
-  /** Lần cuối phe này soi chỗ đó bằng cách nào đó; -1 là chưa. */
+  /** Lần cuối phe này soi chỗ đó bằng cách nào đó; rất âm là chưa bao giờ (để "mới soi trong 90 giây" không đúng nhầm lúc đầu ván). */
   looked(side: Side, q: P2, kind?: Look["kind"]): number {
-    let t = -1;
+    let t = -999;
     for (const l of this.looks) if (l.side === side && (!kind || l.kind === kind) && dist(l, q) < l.r) t = Math.max(t, l.t);
     return t;
   }

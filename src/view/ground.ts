@@ -389,7 +389,7 @@ export class Ground {
       vertexShader: "varying vec3 vW;varying vec3 vV;void main(){vec4 q=modelMatrix*vec4(position,1.);vW=q.xyz;vV=cameraPosition-q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}",
       fragmentShader: `varying vec3 vW,vV;uniform sampler2D tW,uNoise;uniform float uTime,uNight,uSnow;uniform vec3 uSun,uLight,uSky;
       ${SEE_GLSL}
-      void main(){vec2 p=vW.xz;vec2 uv=(p-uMap.xy)/uMap.zw;vec4 w=texture2D(tW,uv);bool out_=any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)));if(out_)w=vec4(1.);
+      void main(){vec2 p=vW.xz;vec2 uv=(p-uMap.xy)/uMap.zw;vec4 w=texture2D(tW,uv);bool out_=any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)));float land=0.;if(out_){land=1.-step(.5,texture2D(tW,clamp(uv,.003,.997)).g);w=vec4(1.);}
       float t=uTime;vec3 a=texture2D(uNoise,p*.021+vec2(t*.012,t*.006)).rgb,b=texture2D(uNoise,p*.047-vec2(t*.014,-t*.01)).rgb,c=texture2D(uNoise,p*.13+vec2(-t*.03,t*.021)).rgb;
       vec2 g=(a.rg-.5)*.5+(b.gb-.5)*.42+(c.rb-.5)*.3;vec3 N=normalize(vec3(g.x*.55,1.,g.y*.55));vec3 V=normalize(vV);
       float deep=w.r,sea=w.g;vec3 col=mix(vec3(.105,.125,.095),mix(vec3(.05,.078,.075),vec3(.026,.05,.062),smoothstep(.25,1.,deep)),smoothstep(.05,.45,deep)*mix(.6,1.,sea));
@@ -399,7 +399,8 @@ export class Ground {
       vec3 e=texture2D(uNoise,p*.31+vec2(t*.05,-t*.02)).rgb;float cap=smoothstep(.6,.7,a.g*.3+c.r*.35+e.g*.35)*smoothstep(.56,.66,b.b)*smoothstep(.4,.9,deep)*sea;col=mix(col,vec3(.36,.4,.42),cap*.4);
       col*=mix(1.,.2,uNight);col=mix(col,vec3(.55,.6,.66),uSnow*.18*(1.-sea));
       if(out_)col*=smoothstep(140.,0.,max(max(-uv.x,uv.x-1.)*uMap.z,max(-uv.y,uv.y-1.)*uMap.w))*.8+.2;
-      col=seeMix(col,p);gl_FragColor=vec4(col,mix(.72,.97,smoothstep(0.,.35,deep)));
+      col=mix(col,vec3(.021,.0225,.0205)*(.8+a.r*.4),land);
+      col=seeMix(col,p);gl_FragColor=vec4(col,max(land,mix(.72,.97,smoothstep(0.,.35,deep))));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`

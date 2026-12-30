@@ -1,5 +1,5 @@
 /** Khung hải quân (đang dựng). */
-import type { Side } from "./types";
+import type { Division, Side } from "./types";
 import type { World } from "./world";
 
 export interface Ship {
@@ -29,6 +29,12 @@ export class Navy {
   }
   shipOrder(_side: Side, _o: unknown): string {
     return "";
+  }
+  canLand(_d: Division): boolean {
+    return false;
+  }
+  whyNotLand(_side: Side, _d: number, _x: number, _z: number): string {
+    return "Không có tàu đổ bộ.";
   }
   land(_side: Side, _d: number, _x: number, _z: number): string {
     return "";

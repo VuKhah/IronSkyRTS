@@ -54,7 +54,7 @@ export function whyNot(w: World, d: Division | undefined, side: Side, attack: bo
 /** Luật đất xây: công trình chỉ trên đất của ta, không sát địch, không đè lên nhà, nước, đường ray. */
 export function whyNotBuild(w: World, side: Side, kind: StructKind, x: number, z: number): string {
   const S = STRUCTS[kind];
-  if (!w.rules.build || S.cost === undefined) return "Màn này không xây được thứ đó.";
+  if (!w.rules.build || S.cost === undefined || w.noBuild.has(kind)) return "Màn này không xây được thứ đó.";
   if (!w.map.inside(x, z, 10)) return "Ngoài rìa bản đồ.";
   const P = w.provs[w.map.provAt(x, z)];
   if (S.home && P?.owner !== side) return "Chỉ xây được trên đất của ta.";
