@@ -41,6 +41,10 @@ export interface Struct {
   rot: number;
   /** tạm ngừng vì vừa đổi chủ, vì xung điện từ */
   offUntil: number;
+  /** điều phe ta đã biết thêm về nó (kịch bản ghi), hiện dưới ký hiệu và trong bảng */
+  note?: string;
+  /** ban đêm có sáng đèn không */
+  lamp?: boolean;
 }
 /** Trạm và cửa giữ được bao nhiêu hàng mỗi loại. */
 export const STOCK_MAX = 24;
@@ -142,6 +146,8 @@ function siege(w: World): void {
     let best = 1e9;
     for (const s of list) {
       if (s.side === u.side || w.peace.has(s.nation) || w.peace.has(u.nation)) continue;
+      // nhà chưa rõ thật giả thì chỉ phá khi được lệnh đánh đúng vùng đó
+      if (s.kind === "decoy" && (u.bn.div.order.k !== "attack" || u.bn.div.order.prov !== s.prov)) continue;
       const d = len(s.x - u.x, s.z - u.z);
       const rank = d - (STRUCTS[s.kind].gone ? 0 : 20) - (w.marked.has(s.i) ? 30 : 0);
       if (d < R && rank < best && w.map.clear(u.x, u.z, 2.2, s.x, s.z, STRUCTS[s.kind].h + 1.5, 16)) {

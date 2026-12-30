@@ -7,7 +7,9 @@ import type { Pt } from "../../sim/mapdef";
 import { type Convoy, type ConvoyKind, Way } from "../../sim/supply";
 import type { Division, Province, Season, Side } from "../../sim/types";
 import type { World } from "../../sim/world";
+import type { AbilityId } from "../abilities";
 import { orderAttack, orderHold } from "../../sim/general";
+import { addDivision } from "../../sim/spawn";
 
 /** Ai nói, nói gì. */
 export type Talk = [who: string, text: string];
@@ -83,8 +85,22 @@ export const drive = (w: World, d: Division, k: "attack" | "hold", prov: string 
 };
 export const release = (w: World, d: Division): void => void w.brains[d.side]?.hands.delete(d.id);
 /** Khóa bớt để người chơi không phải học mọi thứ một lúc. Thứ bị khóa thì ẩn hẳn. */
-export const only = (w: World, o: { build?: StructKind[]; recon?: string[] }): void => {
+export const only = (w: World, o: { build?: StructKind[]; recon?: string[]; ability?: AbilityId[] }): void => {
+  if (o.ability) for (const k of [...w.abilities.allowed]) if (!o.ability.includes(k)) w.abilities.allowed.delete(k);
   if (o.build) for (const k of ["depot", "station", "radar", "sam", "flak", "tower", "coast", "arsenal", "recon", "tech", "energy", "airbase", "decoy", "fuel"] as StructKind[]) if (!o.build.includes(k)) w.noBuild.add(k);
   if (o.recon) for (const k of ["scan", "team", "sweep", "spy", "counter", "sat"]) if (!o.recon.includes(k)) w.noRecon.add(k);
+};
+/** Một tốp đặc công địch đi đêm tới cầu: tới nơi mà không ai cản trong tám giây thì cầu sập. */
+export const raidBridge = (w: World, o: { name: string; x: number; z: number; bridge: string; at: Pt }): Division => {
+  const d = addDivision(w, { side: 1, template: "raid", name: o.name, general: "Duty Officer", x: o.x, z: o.z });
+  w.brains[1]?.hands.add(d.id);
+  orderHold(w, d, -1, { at: { x: o.at[0], z: o.at[1] } });
+  const b = w.map.bridges.find((q) => q.id === o.bridge)!;
+  const men = (): number => d.all.reduce((s, q) => s + (q.kind === "inf" ? w.alive(q).filter((u) => far(u, b) < 27).length : 0), 0);
+  w.script!.when(() => b.ok && men() >= 3, () => {
+    for (let i = -1; i < 2; i++) w.ev.push({ k: "boom", x: b.x + b.hx * i * 5, z: b.z + b.hz * i * 5, n: 3, kind: "bomb" });
+    w.supply.hurtBridge(b.i, 999);
+  }, 8);
+  return d;
 };
 export const foeSide = (o: Partial<SideSetup> = {}): SideSetup => ({ money: 300, generals: ["Grinder", "Pincer", "Old Fox", "Bulwark", "Alley Cat", "Kestrel", "Canopy"], ...o });

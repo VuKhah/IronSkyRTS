@@ -435,6 +435,13 @@ export class Board {
       this.icons.push({ x: q.x, y: q.y, r: r + 1 });
       const c = s.side < 0 ? NATION[3] : NATION[s.nation];
       const off = !s.ok || w.t < s.offUntil;
+      if (s.lamp && w.night && s.note) {
+        const G = g.createRadialGradient(q.x, q.y, r * 0.6, q.x, q.y, r * 3);
+        G.addColorStop(0, "#ffd98aa8");
+        G.addColorStop(1, "#ffd98a00");
+        g.fillStyle = G;
+        g.fillRect(q.x - r * 3, q.y - r * 3, r * 6, r * 6);
+      }
       g.globalAlpha = off ? 0.75 : 1;
       g.fillStyle = off ? "#3a2a27" : "#232c30";
       g.strokeStyle = picked ? "#fff" : c;
@@ -453,6 +460,7 @@ export class Board {
         g.fillStyle = s.built < 1 ? "#ece5d0" : k < 0.4 ? "#ff6a52" : "#9bd6a4";
         g.fillRect(q.x - r + 0.7, q.y + r + 3.7, (r * 2 - 1.4) * k, 3.1);
       }
+      if (s.note && level !== "far") this.text(s.note, q.x, q.y + r + 12, 12);
       if (picked || (level === "near" && !minor)) this.text(s.built < 1 ? `${s.name}, đang xây` : s.name, q.x, q.y - r - 11, 13);
       if (!this.aim) this.hits.push({ x: q.x, y: q.y, r: r + 8, top: 1, f: () => this.onSelect({ k: "struct", id: s.i }) });
     }

@@ -170,11 +170,17 @@ export function breakUp(w: World, d: Division): void {
       }
   S.cars += Math.floor(cars * 0.6);
   S.men += Math.floor(men * 0.8);
-  if (d.parent < 0) {
-    foe.money += PRIZE;
+  if (d.template === "raid") {
+    foe.money += 40;
+    w.news((1 - d.side) as Side, "broke", `Diệt gọn ${d.name.toLowerCase()}.`, 6, d.c.x, d.c.z, d.id);
+  } else if (d.parent < 0) {
+    // đánh tan một trung đoàn thì thưởng ít hơn đánh tan cả sư đoàn
+    const part = Math.min(1, d.menFull / Math.max(1, d.all.reduce((s, b) => s + UNITS[b.kind].size, 0)));
+    const prize = Math.round((PRIZE * part) / 10) * 10;
+    foe.money += prize;
     for (const g of [d.general, d.deputy]) if (g && g !== "Duty Officer" && !S.fallen.includes(g)) S.fallen.push(g);
     w.news(d.side, "broken", `${d.name} vỡ trận. ${d.general === "Duty Officer" ? "Ban chỉ huy" : d.general} không về.`, 9, d.c.x, d.c.z, d.id);
-    w.news((1 - d.side) as Side, "broke", `Đánh vỡ một sư đoàn địch. Thêm ${PRIZE} quân phí.`, 7, d.c.x, d.c.z, d.id);
+    w.news((1 - d.side) as Side, "broke", `Đánh vỡ một ${part < 0.6 ? "trung đoàn" : "sư đoàn"} địch. Thêm ${prize} quân phí.`, 7, d.c.x, d.c.z, d.id);
   } else w.news(d.side, "broken", `Mất liên lạc với ${d.name}.`, 7, d.c.x, d.c.z, d.id);
   w.ev.push({ k: "broken", id: d.id, side: d.side, x: d.c.x, z: d.c.z });
 }

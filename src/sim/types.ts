@@ -298,6 +298,8 @@ export interface DivOrder {
   /** đợi trời tối mới nổ súng */
   night?: boolean;
   stand?: boolean;
+  /** điểm địch giữ chắn giữa đường: phải lấy trước rồi mới tới đích */
+  via?: number;
   /** ai ra lệnh: người (hoặc Tư lệnh máy) hay tướng tự làm */
   by: "commander" | "general";
 }

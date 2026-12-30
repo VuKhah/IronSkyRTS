@@ -836,7 +836,7 @@ export class Hud {
       if (!free.includes(G)) G = free[0];
       const cost = DIVISIONS[T].cost + (G === "Duty Officer" ? 30 : 90);
       const a = el("div", "mau");
-      for (const t of Object.values(DIVISIONS)) {
+      for (const t of Object.values(DIVISIONS).filter((q) => !q.script)) {
         const all: UnitKind[] = [...t.a, ...t.b, ...Array<UnitKind>(t.inf).fill("inf"), ...Array<UnitKind>(t.arty).fill("arty"), ...Array<UnitKind>(t.rocket).fill("rocket"), ...Array<UnitKind>(t.aa).fill("aa"), ...Array<UnitKind>(t.heli).fill("heli")];
         const n: Record<string, number> = {};
         for (const k of all) n[UNITS[k].short] = (n[UNITS[k].short] ?? 0) + 1;

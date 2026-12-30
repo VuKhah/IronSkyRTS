@@ -33,6 +33,8 @@ export interface Aim {
   struct?: number;
   bridge?: number;
   ship?: number;
+  /** một điểm trên đất (đoạn ray, cây cầu tạm): cứ ném đúng chỗ, không tìm quân ở quanh */
+  spot?: boolean;
   /** số mục tiêu thấy được ở đó */
   n?: number;
 }
@@ -165,6 +167,8 @@ export interface Wing {
   /** Tư lệnh giao canh trời ở đâu, tới lúc nào */
   cap: { x: number; z: number; until: number } | null;
   hold: boolean;
+  /** nằm đất theo kịch bản (sân bay ngập, hết dầu bay...) tới lúc nào, vì sao */
+  wet: { until: number; why: string } | null;
 }
 
 const spec = (K: Wing): GeneralSpec => GENERALS[K.general] ?? GENERALS["Duty Officer"];
@@ -187,7 +191,7 @@ export class Air {
     const K: Wing = {
       id: this.wings.length, side: o.side, nation: o.nation ?? o.side, name: o.name, general: o.general, air: this, base, ship: o.ship ?? -1,
       edge: o.edge ?? { x: o.side ? w.map.w + 70 : -70, z: w.map.h / 2 }, planes: [], reserve: { falcon: o.reserve?.[0] ?? 2, valk: o.reserve?.[1] ?? 2 },
-      strike: null, proposal: null, thinkAt: 14 + o.side * 5, scrambleAt: 0, patrolAt: 20, restAt: 0, refillAt: 0, begAt: 0, lost: 0, dead: false, doing: "Trực chiến", cap: null, hold: false
+      strike: null, proposal: null, thinkAt: 14 + o.side * 5, scrambleAt: 0, patrolAt: 20, restAt: 0, refillAt: 0, begAt: 0, lost: 0, dead: false, doing: "Trực chiến", cap: null, hold: false, wet: null
     };
     this.wings.push(K);
     for (let i = 0; i < o.falcon; i++) this.addPlane(K, "falcon", i);
@@ -342,15 +346,15 @@ export class Air {
     const V = this.ready(K, "valk");
     const F = this.ready(K, "falcon");
     const no = (why: string): StrikePlan => ({ ok: false, why, blind: false, aim, hx: 0, hz: 1, form: aim, ip: aim, out: aim, bombers: [], sead: [], guards: [], loss: 9, n: 1, block: [] });
-    if (!this.baseOk(K)) return no("Sân bay không hoạt động.");
-    if (this.flyK() < 0.2) return no("Thời tiết này không ai cất cánh được.");
+    const stuck = this.stuck(K);
+    if (stuck) return no(stuck);
     if (!V.length) return no("Máy bay ném bom chưa sẵn sàng.");
     const L = this.threatsOf(K);
     const R = this.runway(K);
     const home = { x: R.x, z: R.z };
     const far = dist(home, aim) || 1;
     const form = { x: home.x + ((aim.x - home.x) / far) * Math.min(90, far * 0.3), z: home.z + ((aim.z - home.z) / far) * Math.min(90, far * 0.3) };
-    const soft = aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined;
+    const soft = aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined && !aim.spot;
     const foes = soft ? w.foes(K.side, aim.x, aim.z, 20, 10) : [];
     let best: { d: number; near: number; hx: number; hz: number; ip: P2; out: P2; ex: number[] } | null = null;
     const pad = 60;
@@ -427,7 +431,7 @@ export class Air {
   order(K: Wing, aim: Aim, force = false): string {
     if (K.strike) return "Đang có một đợt trên trời. Chờ họ về đã.";
     let q = aim;
-    if (aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined) {
+    if (aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined && !aim.spot) {
       const m = this.fresh(K.side, aim, 34);
       if (!m) return "Chưa thấy địch ở đó. Ta không thả bom mò.";
       q = { ...m, name: aim.name };
@@ -481,8 +485,16 @@ export class Air {
       k.aim = { x, z, y: this.flak.floor(x, z) + 1, struct: aim.struct, ship: aim.ship };
     }
   }
+  /** Vì sao cả không đoàn không cất cánh được; rỗng là bay được. */
+  stuck(K: Wing): string {
+    if (!this.baseOk(K)) return "Sân bay không hoạt động.";
+    if (this.flyK() < 0.2) return "Thời tiết này không ai cất cánh được.";
+    if (K.wet && this.w.t < K.wet.until) return K.wet.why;
+    return "";
+  }
   patrol(K: Wing, x: number, z: number, long = 180): string {
-    if (!this.baseOk(K) || this.flyK() < 0.2) return "Lúc này không cất cánh được.";
+    const stuck = this.stuck(K);
+    if (stuck) return stuck;
     K.cap = { x, z, until: this.w.t + long };
     K.patrolAt = 0;
     return "";
@@ -554,6 +566,10 @@ export class Air {
       K.doing = "Nằm đất vì thời tiết";
       return;
     }
+    if (K.wet && w.t < K.wet.until) {
+      K.doing = K.wet.why.replace(/\.$/, "");
+      return;
+    }
     if (!K.strike) K.doing = K.cap ? "Canh trời" : "Trực chiến";
     const F = this.ready(K, "falcon");
     const seen = this.flak.seen(f, 2.5).filter((e) => e.kind !== "cruise" && e.kind !== "nuke");
@@ -564,6 +580,12 @@ export class Air {
     void ours;
     const up = K.planes.filter((m) => m.kind === "falcon" && m.ok && (m.job?.k === "chase" || m.job?.k === "patrol"));
     for (const m of up) if (inside.length && m.job!.k === "patrol") m.job = { k: "chase", t: w.t };
+    // đang trên đường về mà địch vào, còn đạn và còn khỏe thì quay lại đánh
+    if (inside.length) for (const m of K.planes) if (m.kind === "falcon" && m.state === "home" && m.stage === 0 && m.shots > 0 && m.hp > PLANES.falcon.hp * 0.5 && len(m.x - R.x, m.z - R.z) > 70) {
+      m.state = "fly";
+      m.job = { k: "chase", t: w.t };
+      up.push(m);
+    }
     if (inside.length && F.length && up.length < Math.min(3, inside.length + 1) && w.t > K.scrambleAt) {
       K.scrambleAt = w.t + 14;
       const n = Math.min(F.length, Math.max(1, Math.min(3, inside.length + 1) - up.length));
@@ -572,7 +594,7 @@ export class Air {
     } else if (K.cap && w.t < K.cap.until && F.length && up.length < 2 && w.t > K.patrolAt) {
       K.patrolAt = w.t + 12;
       const n = Math.min(2 - up.length, F.length);
-      for (let i = 0; i < n; i++) this.send(F[i], i * 1.4, { k: "patrol", x: K.cap.x, z: K.cap.z, until: Math.min(K.cap.until, w.t + 60), s: i ? 1 : -1 });
+      for (let i = 0; i < n; i++) this.send(F[i], i * 1.4, { k: "patrol", x: K.cap.x, z: K.cap.z, until: Math.min(K.cap.until, w.t + (i || up.length ? 66 : 46)), s: i ? 1 : -1 });
     } else if (!K.cap && T.style === "airguard" && !K.strike && w.t > K.patrolAt && F.length >= 2 && !up.length) {
       // Kestrel tự canh trời trên chỗ quân bộ đang đánh
       const d = w.divs.filter((q) => q.side === f && !q.dead && w.t - q.lastHitAt < 20)[0];
@@ -675,7 +697,7 @@ export class Air {
     return true;
   }
   private hard(D: Strike): boolean {
-    return D.aim.struct !== undefined || D.aim.bridge !== undefined || D.aim.ship !== undefined;
+    return D.aim.struct !== undefined || D.aim.bridge !== undefined || D.aim.ship !== undefined || !!D.aim.spot;
   }
 
   private runStrike(K: Wing, D: Strike): void {

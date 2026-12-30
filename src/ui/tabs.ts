@@ -88,6 +88,9 @@ export const TABS: Tab[] = [
         const p = l.way.at(w.t < l.cutUntil ? l.cutS : l.way.len / 2);
         out.push(row({ pic: ic("ray"), cls: "gap", title: `${l.by === "rail" ? "Đường ray" : l.by === "sea" ? "Đường biển" : "Đường bộ"} bị chặn gần ${placeOf(w, p.x, p.z)}`, sub: `${S.linkWhy(l, me)}.${l.cutUntil > w.t && l.cutUntil < 1e8 ? ` Tự sửa xong sau ${mmss(l.cutUntil - w.t)}.` : ""}`, act: [btn("Tới xem", () => h.go(p.x, p.z)), ...(w.abilities.allowed.has("repair") ? [lock(btn("Dồn sức sửa", () => (fix ? h.toast(fix) : h.d.order({ k: "ability", id: "repair", x: p.x, z: p.z }))), fix)] : [])] }));
       }
+      for (const b of w.map.bridges)
+        if (b.ok && b.hp < b.hp0 * 0.75 && w.provs[w.map.provAt(b.x, b.z)]?.owner !== 1 - me)
+          out.push(row({ pic: ic("ray"), cls: "gap", title: `${b.name} hư, còn ${Math.round((b.hp / b.hp0) * 100)}%`, sub: "Thêm bom là sập. Cho tiêm kích canh trời, hoặc dồn thợ vào sửa.", act: [btn("Tới xem", () => h.go(b.x, b.z)), ...(w.abilities.allowed.has("repair") ? [lock(btn("Dồn sức sửa", () => (fix ? h.toast(fix) : h.d.order({ k: "ability", id: "repair", x: b.x, z: b.z }))), fix)] : [])] }));
       for (const b of w.map.bridges) if (!b.ok) out.push(row({ pic: ic("ray"), cls: "gap", title: `${b.name} đã sập`, sub: w.rules.fixBridges ? "Công binh tự sửa khi quanh cầu hết địch." : "Không sửa lại được trong màn này.", act: [btn("Tới xem", () => h.go(b.x, b.z))] }));
       for (const d of w.divs) {
         if (d.side !== me || d.dead) continue;

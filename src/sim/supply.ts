@@ -678,7 +678,7 @@ export class Supply {
       const u = Math.abs((x - b.x) * b.hx + (z - b.z) * b.hz);
       const v = Math.abs(-(x - b.x) * b.hz + (z - b.z) * b.hx);
       if (u > b.half + R * 0.4 || v > b.wide / 2 + R * 0.5) continue;
-      this.hurtBridge(b.i, bomb === 1 ? 46 : bomb === 2 ? 4 : 9);
+      this.hurtBridge(b.i, bomb === 1 ? 27 : bomb === 2 ? 4 : 9);
     }
   }
   private tellCut(l: Link, x: number, z: number): void {
@@ -691,9 +691,13 @@ export class Supply {
     const { w } = this;
     const b = w.map.bridges[i];
     if (!b.ok) return;
+    const half = b.hp > b.hp0 * 0.6;
     b.hp -= dmg;
     b.fix = 0;
-    if (b.hp > 0) return;
+    if (b.hp > 0) {
+      if (half && b.hp <= b.hp0 * 0.6) w.news(null, "bridge", `${b.name} hư nặng. Trúng thêm một loạt nữa là sập.`, 6, b.x, b.z);
+      return;
+    }
     // ai đang ở giữa cầu thì rơi theo: xe mất hẳn, lính ướt sũng nhưng phần lớn sống
     const on = w.units.filter((u) => {
       if (u.hp <= 0 || u.gone || u.alt > 1) return false;
@@ -711,14 +715,14 @@ export class Supply {
     const { w } = this;
     for (const b of w.map.bridges) {
       if (b.ok) {
-        if (b.hp < 100 && ++b.fix > 15) b.hp = Math.min(100, b.hp + 1);
+        if (b.hp < b.hp0 && ++b.fix > 15 && w.rules.fixBridges) b.hp = Math.min(b.hp0, b.hp + b.hp0 * 0.01);
         continue;
       }
       if (!w.rules.fixBridges) continue;
       const near = [w.near(0, b.x, b.z, 45).length > 0, w.near(1, b.x, b.z, 45).length > 0];
-      if (near[0] && near[1]) continue;
-      // vừa dồn thợ sửa gấp nơi khác thì ở đây không có ai
       const own = w.provs[w.map.provAt(b.x, b.z)]?.owner ?? -1;
+      if (own < 0 ? near[0] && near[1] : near[1 - own]) continue;
+      // vừa dồn thợ sửa gấp nơi khác thì ở đây không có ai
       if (own >= 0 && w.t < w.abilities.slowUntil[own as Side] && !w.abilities.zones.some((q) => q.id === "repair" && len(q.x - b.x, q.z - b.z) < q.r + 10)) continue;
       if (++b.fix < 30) continue;
       w.map.setBridge(b, true);

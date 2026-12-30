@@ -132,7 +132,7 @@ export function wing(h: Hud, id: number): HTMLElement[] {
     <div class="may-bay"><span>${ic("bay")}Falcon, tiêm kích</span><b>${fr} sẵn sàng, ${fa} đang bay</b><small>còn ${ft}</small><span>${ic("may")}Valkyrie, ném bom</span><b>${vr} sẵn sàng, ${va} đang bay</b><small>còn ${vt}</small></div>`);
   const lenh = el("div", "m m-lenh");
   if (K.side === me) {
-    const no = !w.air.baseOk(K) ? "Sân bay không hoạt động." : w.air.flyK() < 0.2 ? "Bão, máy bay nằm đất." : "";
+    const no = w.air.stuck(K);
     lenh.append(btn("Không kích", () => (no ? h.toast(no) : K.strike ? h.toast("Đang có một đợt trên trời. Chờ họ về đã.") : h.aimStrike(id)), `chinh ${no || K.strike ? "cho" : ""}`), btn("Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), no ? "cho" : ""));
     if (K.proposal) lenh.append(btn("Đọc tờ trình", () => h.openPaper(K.proposal!.id)));
   }
@@ -148,7 +148,7 @@ export function struct(h: Hud, i: number): HTMLElement[] {
   const S = STRUCTS[s.kind];
   const mine = s.side === me;
   const state = s.gone ? "Đã mất hẳn" : s.built < 1 ? `Đang xây, xong ${Math.round(s.built * 100)}%` : !s.ok ? "Hư, ngừng hoạt động" : w.t < s.offUntil ? "Tạm ngừng" : s.hp < s.hp0 * 0.7 ? "Đang chạy, bị hư nhẹ" : "Đang chạy";
-  const out = [el("div", "m m-hinh", ic(STRUCT_ICON[s.kind], "i to")), el("div", "m m-ten", `<h2>${s.name}</h2><small>${mine ? "Của ta" : s.side < 0 ? "Chưa của ai" : w.peace.has(s.nation) ? "Nước đứng ngoài" : "Của địch"}. ${state}. ${S.about}</small>${mine && (s.kind === "depot" || s.kind === "station" || s.kind === "hq" || s.kind === "port") ? `<div class="ba kho4">${CARGO_ICON.map((c, k) => `<span>${ic(c)}${CARGO_NAME[k]} <b>${num(s.stock[k])}</b></span>`).join("")}</div>` : ""}`)];
+  const out = [el("div", "m m-hinh", ic(STRUCT_ICON[s.kind], "i to")), el("div", "m m-ten", `<h2>${s.name}</h2><small>${mine ? "Của ta" : s.side < 0 ? "Chưa của ai" : w.peace.has(s.nation) ? "Nước đứng ngoài" : "Của địch"}. ${state}. ${S.about}${s.note ? `<br><b>${s.note}</b>` : ""}</small>${mine && (s.kind === "depot" || s.kind === "station" || s.kind === "hq" || s.kind === "port") ? `<div class="ba kho4">${CARGO_ICON.map((c, k) => `<span>${ic(c)}${CARGO_NAME[k]} <b>${num(s.stock[k])}</b></span>`).join("")}</div>` : ""}`)];
   const lenh = el("div", "m m-lenh");
   if (mine) {
     if (s.kind === "hq" && w.rules.raise) lenh.append(btn("Lập sư đoàn", () => h.raise(), "chinh"));

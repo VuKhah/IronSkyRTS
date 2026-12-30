@@ -51,6 +51,7 @@ export interface Bridge extends BridgeDef {
   y: number;
   ramp: [number, number];
   hp: number;
+  hp0: number;
   ok: boolean;
   /** giây còn phải sửa */
   fix: number;
@@ -332,7 +333,7 @@ export class Terrain {
           }
         }
       }
-      const o: Bridge = { ...b, i: this.bridges.length, hx: -fz, hz: fx, half: (river?.w ?? 16) / 2 + 3, wide: b.rail ? 5.4 : 4, y: 0, ramp: [0, 0], hp: 100, ok: true, fix: 0 };
+      const o: Bridge = { ...b, i: this.bridges.length, hx: -fz, hz: fx, half: (river?.w ?? 16) / 2 + 3, wide: b.rail ? 5.4 : 4, y: 0, ramp: [0, 0], hp: b.hp ?? 100, hp0: b.hp ?? 100, ok: true, fix: 0 };
       if (o.hx < 0) {
         o.hx = -o.hx;
         o.hz = -o.hz;
@@ -765,7 +766,7 @@ export class Terrain {
   }
   setBridge(b: Bridge, ok: boolean): void {
     b.ok = ok;
-    b.hp = ok ? 100 : 0;
+    b.hp = ok ? b.hp0 : 0;
     const r = 64;
     this.price(Math.floor((b.x - r) / CELL), Math.floor((b.z - r) / CELL), Math.floor((b.x + r) / CELL), Math.floor((b.z + r) / CELL));
   }

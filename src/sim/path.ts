@@ -12,7 +12,7 @@ export interface Path {
   cost: number;
 }
 
-class Heap {
+export class Heap {
   private k = new Float64Array(4096);
   private v = new Int32Array(4096);
   n = 0;

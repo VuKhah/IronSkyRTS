@@ -294,7 +294,7 @@ export class Staff {
   /** Không kích lớn: căn cứ, ga, trạm, cầu. Riêng tướng không quân kiểu Dọn đường mới hay trình. */
   private bigStrike(k: Wing): Draft | null {
     const { w } = this;
-    if (GENERALS[k.general]?.style === "airguard" || w.air.ready(k, "valk").length < 2 || w.air.flyK() < 0.5) return null;
+    if (GENERALS[k.general]?.style === "airguard" || w.air.ready(k, "valk").length < 2 || w.air.flyK() < 0.5 || w.air.stuck(k)) return null;
     let best: Draft | null = null;
     const offer = (aim: { x: number; z: number; name: string; struct?: number; bridge?: number }, value: number, gain: string): void => {
       if (this.dropped.get(this.key(k, { kind: "bigstrike", prov: w.map.provAt(aim.x, aim.z) }))! > w.t) return;

@@ -43,6 +43,8 @@ export interface BridgeDef {
   z: number;
   /** cầu có đường ray */
   rail?: boolean;
+  /** sức chịu; mặc định 100 (bốn quả bom trúng là sập) */
+  hp?: number;
 }
 
 export type StructKind =

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
 
@@ -44,8 +45,24 @@ function layoutStore(): Plugin {
   };
 }
 
+/** Dấu vân tay của luật chơi. Ván lưu là dãy lệnh chạy lại, nên luật hay số liệu đổi một chữ là ván cũ không chạy lại đúng nữa. */
+function rulesMark(): string {
+  const h = createHash("sha1");
+  const walk = (dir: string): void => {
+    for (const f of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = `${dir}/${f.name}`;
+      if (f.isDirectory()) walk(p);
+      else if (!f.name.endsWith(".test.ts")) h.update(f.name).update(readFileSync(p, "utf8").replace(/\r/g, ""));
+    }
+  };
+  walk("src/sim");
+  walk("src/content");
+  return h.digest("hex").slice(0, 10);
+}
+
 export default defineConfig({
   base: "./",
+  define: { __RULES__: JSON.stringify(rulesMark()) },
   // Three.js chiếm phần lớn dung lượng (~150 KB nén): chấp nhận được, chưa cần tách nhỏ.
   build: {
     chunkSizeWarningLimit: 900,
@@ -60,7 +77,7 @@ export default defineConfig({
   plugins: [
     layoutStore(),
     // PWA: cài game lên màn hình chính điện thoại và chơi được khi mất mạng.
-    // Service worker lưu sẵn mọi file của bản build (game không có tệp âm thanh / mô hình, nên rất nhẹ).
+    // Service worker lưu sẵn mọi file của bản build, kể cả hai kho hình đã nén (khoảng 10 MB); âm thanh do máy tự tạo nên không có tệp.
     // "autoUpdate": có bản mới trên GitHub Pages thì lần mở sau tự dùng bản mới, không hỏi người chơi.
     VitePWA({
       registerType: "autoUpdate",
@@ -85,20 +102,8 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,webp,json}"],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        // Phông chữ Google: lưu lại sau lần tải đầu để chữ tiếng Việt vẫn đúng khi mất mạng.
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com" || url.origin === "https://fonts.gstatic.com",
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts",
-              expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 },
-              cacheableResponse: { statuses: [0, 200] }
-            }
-          }
-        ]
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,json,woff2,gz}"],
+        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024
       }
     })
   ]

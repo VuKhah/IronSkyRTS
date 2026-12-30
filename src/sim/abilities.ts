@@ -94,7 +94,7 @@ export class Abilities {
           w.ev.push({ k: "structup", id: s.i, x: s.x, z: s.z, side: q.side, text: s.name });
         }
       }
-      for (const b of w.map.bridges) if (dist(b, q) < q.r + 10) b.ok ? (b.hp = Math.min(100, b.hp + 2)) : (b.fix += 1);
+      for (const b of w.map.bridges) if (dist(b, q) < q.r + 10) b.ok ? (b.hp = Math.min(b.hp0, b.hp + b.hp0 * 0.02)) : (b.fix += 1);
       for (const l of w.supply.links) if (w.t < l.cutUntil && l.way.near(q.x, q.z).d < q.r) l.cutUntil -= 1;
     }
     this.zones = this.zones.filter((q) => w.t < q.until + (q.id === "surge" ? 30 : 0));

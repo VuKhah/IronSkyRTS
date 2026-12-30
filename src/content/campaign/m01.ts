@@ -1,6 +1,6 @@
 import { addDivision } from "../../sim/spawn";
 import { CANG_SA } from "../maps/cang-sa";
-import { down, drive, foeSide, type Mission, mine, pv, sail, st } from "./kit";
+import { down, drive, foeSide, type Mission, mine, only, pv, sail, st } from "./kit";
 
 const BEN = ["ben1", "ben2", "ben3"];
 const HAN = 660;
@@ -25,14 +25,15 @@ export const M01: Mission = {
     rules: { points: false, hq: false, ports: false, raise: false, build: false, recon: false, income: true },
     sides: [{ money: 160, generals: c.generals, missiles: 0, helis: 1 }, foeSide({ money: 200, brain: { name: "Warhound", temper: "bold", level: 0, mode: "defend", mole: false } })],
     build(w, s) {
+      only(w, { ability: [] });
       const d1 = addDivision(w, { side: 0, template: "mixed", name: "Sư đoàn 1", general: "Sledgehammer", x: 112, z: 286, prov: 0 });
       const d2 = addDivision(w, { side: 0, template: "infantry", name: "Sư đoàn 2", general: "Bulwark", x: 196, z: 344, prov: 1 });
       const k1 = w.air.addWing({ side: 0, name: "Không đoàn 1", general: "Thunderclap", base: "bay", falcon: 4, valk: 3 });
-      const d7 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 7", general: "Bulwark", x: 494, z: 236, prov: pv(w, "cang").id, strength: 0.75 });
+      const d7 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 7", general: "Bulwark", x: 494, z: 236, prov: pv(w, "cang").id, size: 0.75 });
       // sư đoàn giữ cảng không ra cứu hai chốt ngoài: người mới phải được thắng trận đầu tiên của mình
       drive(w, d7, "hold", "cang");
-      addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 21", general: "Duty Officer", x: 334, z: 152, prov: pv(w, "doi").id, strength: 0.4 });
-      addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 22", general: "Duty Officer", x: 372, z: 284, prov: pv(w, "cat").id, strength: 0.4 });
+      addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 21", general: "Duty Officer", x: 334, z: 152, prov: pv(w, "doi").id, size: 0.4 });
+      addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 22", general: "Duty Officer", x: 372, z: 284, prov: pv(w, "cat").id, size: 0.4 });
       d1.proposeAt = d2.proposeAt = 75;
       // tờ không kích đầu tiên để dành tới phút 2, khi người chơi đã quen tay
       w.staff.locked.add("bigstrike");
@@ -74,7 +75,7 @@ export const M01: Mission = {
       // ---------- biến cố ----------
       s.at(95, () => s.say("Warhound", "Ai ngồi vào ghế của Hoài đấy? Bộ Tư lệnh của các anh là một cái hố. Tôi đứng cạnh nó sáng nay."));
       s.at(300, () => {
-        const d = addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 30", general: "Duty Officer", x: 420, z: 18, hx: 0, hz: 1, strength: 0.5 });
+        const d = addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 30", general: "Duty Officer", x: 420, z: 18, hx: 0, hz: 1, size: 0.5 });
         drive(w, d, pv(w, "doi").owner === 0 ? "attack" : "hold", pv(w, "doi").owner === 0 ? "doi" : "cang");
         s.say("Warhound", "Tôi gửi thêm người xuống. Tôi có nhiều người lắm.");
         w.news(0, "ask", "Viện binh Karveth xuống từ phía bắc.", 7, 420, 30);
@@ -113,7 +114,7 @@ export const M01: Mission = {
         const left = BEN.filter((id) => !down(w, id)).length;
         const a = st(w, BEN.find((id) => !down(w, id))!);
         const q = { x: a.x - 34, z: a.z };
-        addDivision(w, { side: 1, template: "mixed", name: "Sư đoàn 9", general: "Grinder", x: q.x, z: q.z, prov: pv(w, "cang").id, strength: Math.min(1, 0.45 + left * 0.2) });
+        addDivision(w, { side: 1, template: "mixed", name: "Sư đoàn 9", general: "Grinder", x: q.x, z: q.z, prov: pv(w, "cang").id, size: Math.min(1, 0.45 + left * 0.2) });
         ben.until = 960;
         ben.text = "Phá nốt các bến trước khi chúng bám chắc";
         s.say("Lam", "Chúng cập rồi. Một sư đoàn nữa. Còn năm phút trước khi chúng bám chắc, vẫn phải phá cho xong.", { x: q.x, z: q.z });

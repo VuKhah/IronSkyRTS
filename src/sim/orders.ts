@@ -1,5 +1,6 @@
 /** HỢP LỆNH: mọi thứ làm đổi thế giới đều đi qua đây, của người chơi hay của máy. Trả về lý do nếu không làm được, rỗng là đã nhận. */
 import type { AbilityId } from "../content/abilities";
+import { DIVISIONS } from "../content/divisions";
 import { STRUCTS } from "../content/structures";
 import { changeGeneral, merge, raise, split } from "./army";
 import { addStruct } from "./bases";
@@ -89,6 +90,7 @@ function shore(w: World, x: number, z: number): boolean {
 }
 
 export function apply(w: World, side: Side, o: Order): string {
+  const shut = (k: string): boolean => side === 0 && w.noRecon.has(k);
   const D = (i: number): Division | undefined => w.divs[i];
   switch (o.k) {
     case "attack": {
@@ -151,6 +153,7 @@ export function apply(w: World, side: Side, o: Order): string {
       return whyNot(w, d, side, false) || changeGeneral(w, d!, o.general, o.deputy);
     }
     case "raise":
+      if (!w.rules.raise || DIVISIONS[o.template]?.script) return "Màn này không lập được sư đoàn đó.";
       return raise(w, side, o.template, o.general, o.prov);
     case "sign":
       return w.staff.sign(side, o.id);
@@ -158,15 +161,15 @@ export function apply(w: World, side: Side, o: Order): string {
       return w.staff.drop(side, o.id);
     case "scan":
     case "sweep":
-      return w.rules.recon ? w.recon.fly(o.k, side, o.x, o.z) : "Màn này chưa dùng được.";
+      return w.rules.recon && !shut(o.k) ? w.recon.fly(o.k, side, o.x, o.z) : "Màn này chưa dùng được.";
     case "team":
-      return w.rules.recon ? w.recon.team(side, o.x, o.z) : "Màn này chưa dùng được.";
+      return w.rules.recon && !shut("team") ? w.recon.team(side, o.x, o.z) : "Màn này chưa dùng được.";
     case "sat":
-      return w.recon.satellite(side, o.x, o.z);
+      return shut("sat") ? "Màn này chưa dùng được." : w.recon.satellite(side, o.x, o.z);
     case "scout":
       return w.recon.order(side, o.id, o.act, o.x, o.z);
     case "spy":
-      return w.recon.spy(side);
+      return shut("spy") ? "Màn này chưa dùng được." : w.recon.spy(side);
     case "counter":
       return w.provs[o.prov] ? w.recon.counter(side, o.prov) : "Chọn một vùng để địch tin.";
     case "strike": {

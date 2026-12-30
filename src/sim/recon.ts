@@ -4,6 +4,7 @@ import { working } from "./bases";
 import { centerOf, clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
 import type { Flyer } from "./flak";
 import type { Pt } from "./mapdef";
+import type { Path } from "./path";
 import type { Side } from "./types";
 import { DT, type World } from "./world";
 
@@ -91,6 +92,9 @@ export interface Scout {
   shown: number;
   /** nằm trong vùng lùng sục được bao lâu */
   swept: number;
+  /** chỗ được giao; bị bắn phải chạy thì xong lại tìm đường khác tới */
+  goal: P2;
+  fled: number;
 }
 export interface Look {
   side: Side;
@@ -181,24 +185,71 @@ export class Recon {
       }
     }
     if (!from) return "Không có chỗ nào để đội trinh sát xuất phát.";
-    const r = w.route(1, side, from, x, z, 9);
+    ({ x, z } = this.perch(side, x, z));
+    const r = this.sneak(side, from, x, z);
     if (!r) return "Không có đường bộ tới đó.";
     const no = this.pay(side, "team", RECON.team.cost, 4);
     if (no) return no;
-    this.scouts.push({ id: ++this.id, side, x: from.x, z: from.z, px: from.x, pz: from.z, a: 0, hp: RECON.team.hp, path: r.pts, i: 0, job: "go", jobT: 0, dead: false, shown: -1, swept: 0 });
+    this.scouts.push({ id: ++this.id, side, x: from.x, z: from.z, px: from.x, pz: from.z, a: 0, hp: RECON.team.hp, path: r.pts, i: 0, job: "go", jobT: 0, dead: false, shown: -1, swept: 0, goal: { x, z }, fled: -99 });
     return "";
+  }
+  /** Đường đi của đội trinh sát: vòng xa mọi điểm địch đang giữ, dù chưa thấy ai ở đó. */
+  private sneak(side: Side, from: P2, x: number, z: number): Path | null {
+    const { w } = this;
+    const { map } = w;
+    const D = w.danger[side].slice();
+    const ring = (q: P2, R: number, k: number): void => {
+      for (let b = Math.max(0, Math.floor((q.z - R) / 8)); b <= Math.min(map.cz - 1, Math.floor((q.z + R) / 8)); b++)
+        for (let a = Math.max(0, Math.floor((q.x - R) / 8)); a <= Math.min(map.cx - 1, Math.floor((q.x + R) / 8)); a++) {
+          const d = len((a + 0.5) * 8 - q.x, (b + 0.5) * 8 - q.z);
+          if (d < R) D[b * map.cx + a] += k * (1.25 - d / R);
+        }
+    };
+    for (const p of w.provs) if (p.owner === 1 - side && !w.peace.has(p.nation)) ring(p, 58, 2);
+    // lính đã thấy tận mắt thì tránh kỹ hơn, đi trong rừng thì gan hơn
+    for (const e of w.foes(side, from.x, from.z, 9999, 60)) if (e.kind === "inf") ring(e, 40, 0.6);
+    for (let b = 0; b < map.cz; b++) for (let a = 0; a < map.cx; a++) if (D[b * map.cx + a] > 0 && map.inForest((a + 0.5) * 8, (b + 0.5) * 8)) D[b * map.cx + a] *= 0.45;
+    return w.paths.find(1, from, x, z, 9, D);
+  }
+  /** Được bảo tới một chỗ có địch thì đội trinh sát không đi vào sân nhà nó: tìm chỗ kín cách đó chừng bốn trăm mét mà vẫn nhìn được. */
+  private perch(side: Side, x: number, z: number): P2 {
+    const { w } = this;
+    const foe = (1 - side) as Side;
+    const hot = w.structs.some((s) => s.side === foe && s.hp > 0 && s.seen[side] >= 0 && dist(s, { x, z }) < 40) || w.foes(side, x, z, 45, 60).length > 0 || w.provs.some((p) => p.owner === foe && dist(p, { x, z }) < 40);
+    if (!hot) return { x, z };
+    const known = w.foes(side, x, z, 120, 90);
+    const mid = w.provs.find((p) => p.owner === foe && dist(p, { x, z }) < 60);
+    let best: P2 = { x, z };
+    let m = -1e9;
+    for (let i = 0; i < 24; i++) {
+      const g = (i * 6.2831853) / 12;
+      const R = i < 12 ? 43 : 50;
+      const q = w.map.snap(1, clamp(x + dsin(g) * R, 6, w.map.w - 6), clamp(z + dcos(g) * R, 6, w.map.h - 6), 12);
+      let s = w.map.inForest(q.x, q.z) ? 24 : 0;
+      if (w.map.town[w.map.cell(q.x, q.z)] > 0) s -= 40;
+      if (w.map.road[w.map.cell(q.x, q.z)] > 0) s -= 14;
+      for (const e of known) s -= Math.max(0, 46 - dist(e, q)) * 1.4;
+      if (mid) s += Math.min(60, dist(mid, q)) * 0.5;
+      s -= Math.abs(dist(q, { x, z }) - 44) * 0.8;
+      if (s > m) {
+        m = s;
+        best = q;
+      }
+    }
+    return best;
   }
   /** Ra lệnh cho một đội đang ngoài thực địa: đi chỗ khác, hoặc đặt mìn ray. */
   order(side: Side, id: number, act: "go" | "mine", x = 0, z = 0): string {
-    const { w } = this;
     const s = this.scouts.find((q) => q.id === id && q.side === side && !q.dead);
     if (!s) return "Không còn đội này.";
     if (act === "go") {
-      const r = w.route(1, side, s, x, z, 9);
+      ({ x, z } = this.perch(side, x, z));
+      const r = this.sneak(side, s, x, z);
       if (!r) return "Không có đường tới đó.";
       s.path = r.pts;
       s.i = 0;
       s.job = "go";
+      s.goal = { x, z };
       return "";
     }
     const l = this.railNear(s);
@@ -299,6 +350,7 @@ export class Recon {
     const R = RECON[f.kind].r * (w.sky.wave === "none" || w.sky.wave === "heat" ? 1 : 0.75) * (w.night && f.kind === "scan" ? 0.8 : 1);
     this.look({ side: f.side, kind: f.kind, x: f.goal.x, z: f.goal.z, r: R, t: w.t });
     for (const u of w.near(foe, f.goal.x, f.goal.z, R)) if (f.kind === "scan" ? u.vehicle : true) w.learn(f.side, u);
+    for (const c of w.supply.convoys) if (c.side === foe && !c.dead && dist(c, f.goal) < R) c.seen[f.side] = w.t;
     this.reveal(f.side, f.goal, R);
     if (f.kind === "sweep")
       for (const s of this.scouts)
@@ -333,7 +385,16 @@ export class Recon {
     if (s.job !== "go") return;
     const p = s.path[s.i];
     if (!p) {
-      s.job = "watch";
+      // vừa chạy thoát thì nằm im một lúc cho chúng bỏ cuộc, rồi vòng đường khác tới chỗ được giao
+      if (dist(s, s.goal) < 12) s.job = "watch";
+      else if (w.t > s.shown && w.t > s.fled + 6) {
+        const r = this.sneak(s.side, s, s.goal.x, s.goal.z);
+        s.fled = w.t;
+        if (r) {
+          s.path = r.pts;
+          s.i = 0;
+        } else s.job = "watch";
+      }
       return;
     }
     const dx = p[0] - s.x;
@@ -354,9 +415,10 @@ export class Recon {
     const { w } = this;
     const foe = (1 - s.side) as Side;
     const R = RECON.team.r * Math.max(0.6, w.sightK);
-    this.look({ side: s.side, kind: "team", x: s.x, z: s.z, r: 34, t: w.t });
+    this.look({ side: s.side, kind: "team", x: s.x, z: s.z, r: 56, t: w.t });
     for (const u of w.near(foe, s.x, s.z, R)) if (w.sees(s.x, s.z, 1.6, u.x, u.z, u.vehicle ? 2.1 : 1.4, 14)) w.learn(s.side, u);
-    this.reveal(s.side, s, 40);
+    for (const c of w.supply.convoys) if (c.side === foe && !c.dead && dist(c, s) < R) c.seen[s.side] = w.t;
+    this.reveal(s.side, s, 52);
     if (s.job === "mine") {
       const l = this.railNear(s);
       s.shown = w.t + 3;
@@ -368,8 +430,10 @@ export class Recon {
         w.news(s.side, "mine", "Đội trinh sát đã đặt mìn dưới đường ray.", 4, s.x, s.z);
       }
     }
-    // lộ: bộ binh địch ở gần, hoặc đi vào phố địch
-    const near = w.near(foe, s.x, s.z, 30).filter((u) => u.kind === "inf");
+    // lộ: bộ binh địch ở gần, hoặc đi vào phố địch. Nằm yên trong rừng, ban đêm thì phải tới sát mới thấy
+    const wood = w.map.inForest(s.x, s.z);
+    const hide = (wood ? 0.55 : 1) * (s.job === "go" ? 1 : 0.75) * (w.night ? 0.8 : 1);
+    const near = w.near(foe, s.x, s.z, 30 * hide).filter((u) => u.kind === "inf");
     const P = w.provs[w.map.provAt(s.x, s.z)];
     const town = w.map.town[w.map.cell(s.x, s.z)] > 0 && P?.owner === foe;
     if (near.length || (town && w.rng.next() < 0.2)) s.shown = w.t + 5;
@@ -379,14 +443,33 @@ export class Recon {
     }
     const guns = w.near(foe, s.x, s.z, 42).filter((u) => u.kind === "inf" || u.kind === "ifv").length;
     if (guns) {
-      s.hp -= 6 * Math.min(6, guns);
+      s.hp -= (wood ? 2.5 : 5) * Math.min(5, guns);
       const u = w.near(foe, s.x, s.z, 42)[0];
       if (u) w.ev.push({ k: "mg", id: u.id, x: s.x + w.rand(-1, 1), z: s.z + w.rand(-1, 1) });
       if (s.hp <= 0) this.kill(s, "bị bộ binh địch phát hiện");
-      else if (s.job === "watch" && w.tick % 40 === 6) {
-        // tự lùi ra chỗ khuất
-        const a = datan2(s.x - near[0]?.x || 1, s.z - near[0]?.z || 0);
-        const r = w.route(1, s.side, s, clamp(s.x + dsin(a) * 45, 5, w.map.w - 5), clamp(s.z + dcos(a) * 45, 5, w.map.h - 5), 9);
+      else if (s.job !== "mine" && w.t > s.fled + 7) {
+        // bị bắn thì chạy trước: ra xa chỗ địch đông, ưu tiên chỗ có cây
+        s.fled = w.t;
+        const them = w.near(foe, s.x, s.z, 42);
+        let cx = 0;
+        let cz = 0;
+        for (const e of them) {
+          cx += e.x / them.length;
+          cz += e.z / them.length;
+        }
+        const a0 = datan2(s.x - cx, s.z - cz);
+        let best: P2 | null = null;
+        let m = -1e9;
+        for (let i = -2; i <= 2; i++) {
+          const a = a0 + i * 0.5;
+          const q = w.map.snap(1, clamp(s.x + dsin(a) * 48, 5, w.map.w - 5), clamp(s.z + dcos(a) * 48, 5, w.map.h - 5), 14);
+          const v = (w.map.inForest(q.x, q.z) ? 30 : 0) + len(q.x - cx, q.z - cz);
+          if (v > m) {
+            m = v;
+            best = q;
+          }
+        }
+        const r = best && w.route(1, s.side, s, best.x, best.z, 5);
         if (r) {
           s.path = r.pts;
           s.i = 0;
@@ -441,6 +524,14 @@ export class Recon {
     this.tips.push(tip);
     w.news(side, "spy", `Thám báo: ${text}`, 6, P.x, P.z, tip.id);
     return tip;
+  }
+
+  /** Lời đồn, tin từ phòng cơ yếu: kịch bản đưa vào, có thể sai. */
+  rumor(side: Side, prov: number, text: string, trust: number, real: boolean): void {
+    const { w } = this;
+    const P = w.provs[prov];
+    this.tips.push({ id: ++this.id, side, t: w.t, text, prov, who: "", trust, real });
+    w.news(side, "spy", text, 6, P.x, P.z);
   }
 
   /** Gom địch đã thấy thành từng sư đoàn. */

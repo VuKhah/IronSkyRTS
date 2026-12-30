@@ -19,7 +19,9 @@ export interface DivisionSetup {
   hx?: number;
   hz?: number;
   prov?: number;
-  /** phần quân có mặt, 0..1 */
+  /** đơn vị này đủ quân thì cỡ bao nhiêu so với mẫu: trung đoàn khoảng 0,4. Bù quân cũng chỉ bù tới mức đó */
+  size?: number;
+  /** phần quân có mặt lúc đầu, 0..1; phần thiếu sẽ được bù dần */
   strength?: number;
   tags?: string[];
 }
@@ -38,7 +40,7 @@ export function addDivision(w: World, o: DivisionSetup): Division {
     const x = clamp(o.x - hx * back - hz * off, 10, w.map.w - 10);
     const z = clamp(o.z - hz * back + hx * off, 10, w.map.h - 10);
     const p = w.map.snap(kind === "inf" ? 1 : 0, x, z);
-    const b = w.addBattalion(d, kind, only ? NAMES[kind]! : `${NAMES[kind]} ${n}`, p.x, p.z, hx);
+    const b = w.addBattalion(d, kind, only ? NAMES[kind]! : `${NAMES[kind]} ${n}`, p.x, p.z, hx, Math.max(1, Math.round(UNITS[kind].size * (o.size ?? 1))));
     b.task.hz = hz;
     const full = Math.max(1, Math.round(b.full * (o.strength ?? 1)));
     for (let i = 0; i < full; i++) {

@@ -4,10 +4,10 @@
  */
 import { GENERALS, type GeneralSpec, PLAN_NAME, type PlanKind } from "../content/generals";
 import { UNITS } from "../content/units";
-import { centerOf, clamp, dcos, dist, dsin, headingTo, type P2 } from "./fmath";
+import { centerOf, clamp, dcos, dist, dsin, headingTo, len, type P2 } from "./fmath";
 import { seenWorks } from "./engineer";
 import type { Pt } from "./mapdef";
-import type { Battalion, Division, Intel, Phase, Plan, PlanLine, Side, Task, TaskKind, Unit } from "./types";
+import type { Battalion, Division, Intel, Phase, Plan, PlanLine, Province, Side, Task, TaskKind, Unit } from "./types";
 import { driveTo } from "./vehicles";
 import type { World } from "./world";
 
@@ -22,7 +22,8 @@ const FORM_UP = 98;
 const spec = (d: Division): GeneralSpec => GENERALS[d.general] ?? GENERALS["Duty Officer"];
 const K = (w: World, x: number, z: number): P2 => ({ x: clamp(x, 8, w.map.w - 8), z: clamp(z, 8, w.map.h - 8) });
 export const goalOf = (w: World, d: Division): Goal => {
-  const p = d.order.prov >= 0 ? w.provs[d.order.prov] : null;
+  const at = d.order.via ?? d.order.prov;
+  const p = at >= 0 ? w.provs[at] : null;
   return p ? { x: p.x, z: p.z, name: p.name, prov: p.id } : { x: d.order.x, z: d.order.z, name: "điểm hẹn", prov: -1 };
 };
 export const tell = (w: World, d: Division, text: string, pri = 5): void => {
@@ -284,7 +285,39 @@ function next(w: World, d: Division): void {
   p?.enter();
 }
 
+/** Cứ điểm địch nằm chắn trên đường tới đích mà ta biết là có quân giữ. */
+function gate(w: World, d: Division, pts: readonly Pt[], P: P2): Province | null {
+  if (d.order.k !== "attack" || d.order.via !== undefined || d.parent >= 0) return null;
+  let best: Province | null = null;
+  let m = dist(d.c, P) - 40;
+  for (const p of w.provs) {
+    if (p.owner !== 1 - d.side || w.peace.has(p.nation) || p.id === d.order.prov) continue;
+    const far = dist(p, d.c);
+    if (far > m) continue;
+    let near = 1e9;
+    let a: P2 = d.c;
+    for (const q of pts) {
+      const b = { x: q[0], z: q[1] };
+      const L = dist(a, b) || 1;
+      const k = clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (L * L), 0, 1);
+      near = Math.min(near, len(a.x + (b.x - a.x) * k - p.x, a.z + (b.z - a.z) * k - p.z));
+      a = b;
+    }
+    if (near > 52 || w.power(w.foes(d.side, p.x, p.z, 62, 120)) < d.power * 0.2) continue;
+    m = far;
+    best = p;
+  }
+  return best;
+}
+function takeFirst(w: World, d: Division, p: Province): void {
+  d.order.via = p.id;
+  d.failed = "";
+  tell(w, d, `${p.name} nằm chắn giữa đường. Lấy nó trước đã.`, 7);
+  planAttack(w, d);
+}
+
 export function planAttack(w: World, d: Division, force?: PlanKind): void {
+  if (d.order.via !== undefined && w.provs[d.order.via].owner !== 1 - d.side) d.order.via = undefined;
   const P = goalOf(w, d);
   const F = fighters(w, d);
   d.c = F.length ? centerOf(F) : { x: d.hq.x, z: d.hq.z };
@@ -596,6 +629,8 @@ function planApproach(w: World, d: Division, P: Goal, then: () => void): void {
   const from = d.c;
   const r = w.route(cars ? 0 : 1, d.side, from, P.x, P.z, 1.5);
   const pts: Pt[] = r?.pts ?? [[P.x, P.z]];
+  const shut = gate(w, d, pts, P);
+  if (shut) return takeFirst(w, d, shut);
   let S: P2 = { x: from.x, z: from.z };
   let prev: P2 = from;
   for (const p of pts) {
@@ -698,11 +733,14 @@ export function planHold(w: World, d: Division): void {
   h.phase = stand ? "Không lùi một bước" : fox ? "Nấp kín, giữ lửa" : alive(w, B).length ? `${alive(w, B)[0].name} làm dự bị` : "Giữ vị trí";
 }
 
-function planRegroup(w: World, d: Division, h: Plan): void {
+function planRegroup(w: World, d: Division, h: Plan, foe?: P2): void {
   const g = spec(d);
   d.failed = h.k;
-  const q = K(w, h.P.x - h.a.x * 80, h.P.z - h.a.z * 80);
-  const H = { hx: h.a.x, hz: h.a.z };
+  // đang trên đường mà bị chặn thì lùi khỏi đám chặn đường, không phải lùi khỏi cái đích còn ở xa
+  const L0 = foe ? dist(foe, d.c) || 1 : 1;
+  const a = foe ? { x: (foe.x - d.c.x) / L0, z: (foe.z - d.c.z) / L0 } : h.a;
+  const q = foe ? K(w, d.c.x - a.x * 64, d.c.z - a.z * 64) : K(w, h.P.x - h.a.x * 80, h.P.z - h.a.z * 80);
+  const H = { hx: a.x, hz: a.z };
   for (const [L, s] of [[d.a, 15], [d.b, -15], [d.inf, 0]] as const)
     alive(w, L).forEach((b, i) => {
       b.loud = true;
@@ -815,9 +853,16 @@ export function thinkGeneral(w: World, d: Division): void {
     if (w.t - h.t0 > (h.wait ?? 26) || !alive(w, [...d.a, ...d.b, ...d.inf]).some((b) => b.task.k === "fallback")) planHold(w, d);
     return;
   }
-  if (d.order.prov >= 0 && w.provs[d.order.prov].owner === d.side && !foes.some((e) => dist(e, P) < 36)) {
+  const at = d.order.via ?? d.order.prov;
+  if (at >= 0 && w.provs[at].owner === d.side && !foes.some((e) => dist(e, P) < 36)) {
     if (++d.doneFor > 4) {
       d.doneFor = 0;
+      if (d.order.via !== undefined) {
+        d.order.via = undefined;
+        tell(w, d, `Lấy xong ${P.name}, đường đã thông. Đi tiếp!`, 6);
+        planAttack(w, d);
+        return;
+      }
       tell(w, d, `Đã chiếm ${P.name}. Chuyển sang giữ.`, 6);
       d.order = { ...d.order, k: "hold", t: w.t };
       planHold(w, d);
@@ -869,11 +914,18 @@ function onMarch(w: World, d: Division, h: Plan, P: Goal, foes: Intel[]): void {
   // chạm địch giữa đường: đám nhỏ thì tiểu đoàn tự lo, đông thì cả sư đoàn dừng lại đánh
   const close = foes.filter((e) => dist(e, d.c) < 78);
   const E = w.power(close);
+  if (h.counterAt !== undefined && close.length && d.power < h.power0 * (1 - spec(d).risk)) return planRegroup(w, d, h, centerOf(close));
   if (E > d.power * 0.3 || E > 7) {
     h.wait = (h.wait ?? 0) + 1;
     if (h.wait > 3 && w.t - (h.counterAt ?? -99) > 25) {
-      h.counterAt = w.t;
       const q = centerOf(close);
+      const G = d.order.k === "attack" && d.order.via === undefined && d.parent < 0 ? w.provs.find((p) => p.owner === 1 - d.side && !w.peace.has(p.nation) && p.id !== d.order.prov && dist(p, q) < 74) : undefined;
+      if (G) return takeFirst(w, d, G);
+      h.counterAt = w.t;
+      if (E > d.power * 0.95) {
+        tell(w, d, "Chúng đông hơn ta. Lùi ra, đừng húc vào!", 7);
+        return planRegroup(w, d, h, q);
+      }
       const a = { x: (q.x - d.c.x) / (dist(q, d.c) || 1), z: (q.z - d.c.z) / (dist(q, d.c) || 1) };
       const t = kit(w, d, { ...q, name: "địch chặn đường", prov: -1 }, a, []);
       t.set(d.a, { k: "pin", ...t.at(34, 12), ...t.H });
