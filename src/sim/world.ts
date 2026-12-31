@@ -12,7 +12,7 @@ import { PathFinder, type Path } from "./path";
 import { COARSE, type Layer, Terrain } from "./terrain";
 import { Battalion, type Division, type Ev, type FireMission, type Intel, type Nation, type Province, type Side, type SideState, type Sky, Unit, type Volley } from "./types";
 import { updateShots } from "./combat";
-import { thinkArmor, runVehicle, separate } from "./vehicles";
+import { clearLanes, thinkArmor, runVehicle, separate } from "./vehicles";
 import { thinkInfantry, runSoldier } from "./infantry";
 import { thinkGuns } from "./artillery";
 import { type Work, tickWorks } from "./engineer";
@@ -256,8 +256,12 @@ export class World {
   }
 
   // ---------- ai ở gần ----------
+  /** người đang nằm bị thương */
+  readonly fallen: Unit[] = [];
   private rehash(): void {
     for (const s of this.hash) for (const c of s) c.length = 0;
+    this.fallen.length = 0;
+    for (const u of this.units) if (u.act.k === "down" && u.hp > 0 && u.ride < 0) this.fallen.push(u);
     for (const u of this.units) if (u.up && u.ride < 0) this.hash[u.side][clamp(Math.floor(u.z / HASH), 0, this.hh - 1) * this.hw + clamp(Math.floor(u.x / HASH), 0, this.hw - 1)].push(u);
   }
   near(side: Side, x: number, z: number, r: number): Unit[] {
@@ -422,6 +426,7 @@ export class World {
         else if (b.kind === "inf") thinkInfantry(this, b, us);
         else if (b.kind === "arty" || b.kind === "rocket" || b.kind === "aa") thinkGuns(this, b, us);
       }
+    clearLanes(this);
     for (const u of this.units) if (u.hp > 0 && u.ride < 0) u.vehicle ? runVehicle(this, u) : runSoldier(this, u);
     separate(this);
     if (T % 10 === 0) tickWorks(this);

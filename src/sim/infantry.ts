@@ -400,6 +400,7 @@ export function runSoldier(w: World, s: Unit): void {
     if (v.t > 1.25) duck(s, 0.5);
     return;
   }
+  if (s.lane && giveWay(w, s)) return;
   if (v.k === "drag" || v.k === "treat") return rescue(w, s);
   if (v.k === "dig") return digStep(w, s);
   // cứu người: cứu thương đi trước, không có thì người gần nhất
@@ -526,6 +527,31 @@ function rifle(w: World, s: Unit, k: number, E?: Unit): void {
   s.shotAt = w.t;
   w.ev.push({ k: "rifle", id: s.id, x: E.x + w.rand(-0.6, 0.6), z: E.z + w.rand(-0.6, 0.6), ok: mg });
   strafe(w, E, s, 0.1 * k * (w.night ? 0.8 : 1), 34, mg ? 0.13 : 0.075);
+}
+
+/** Xe lao tới thì bước ngang ra khỏi vệt bánh. Đang bị ghìm chặt, hoặc đang dìu người, thì không né nổi. */
+function giveWay(w: World, s: Unit): boolean {
+  const L = s.lane!;
+  const v = s.act;
+  if (s.sup > 0.7 || v.k === "drag" || v.k === "treat") return false;
+  const m = Math.min(L.need, 5.2 * DT);
+  for (const q of [1, -1]) {
+    const x = s.x + L.x * m * q;
+    const z = s.z + L.z * m * q;
+    if (!w.map.open(1, x, z)) continue;
+    // đang nấp hay đứng yên thì phải rời chỗ thật; đang chạy thì giữ nguyên đường, chỉ lách
+    if (v.k !== "move") {
+      leaveCover(s);
+      s.act = { k: "move", t: 0, path: [[s.x + L.x * (L.need + 0.4) * q, s.z + L.z * (L.need + 0.4) * q]], i: 0, speed: 5.2 };
+    }
+    s.x = x;
+    s.z = z;
+    s.v = 5.2;
+    s.stand = 1;
+    s.a = wrap(s.a + clamp(wrap(datan2(L.x * q, L.z * q) - s.a), -7 * DT, 7 * DT));
+    return true;
+  }
+  return false;
 }
 
 function walk(w: World, s: Unit): void {

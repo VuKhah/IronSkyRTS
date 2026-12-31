@@ -5,7 +5,7 @@
  */
 import { UNITS } from "../content/units";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
-import { shoot, strafe } from "./combat";
+import { die, leaveCover, shoot, strafe } from "./combat";
 import { keepBerm } from "./engineer";
 import { runGun, runRocket } from "./artillery";
 import { runAA } from "./antiair";
@@ -633,6 +633,24 @@ export function steer(w: World, u: Unit, tx: number, tz: number, vmax: number, r
       if (f < 5) vmax *= 0.6;
     }
   }
+  // quân mình đi bộ ngay trước mũi xe: rà phanh chờ họ bước sang; người nằm bị thương thì vòng qua
+  const near = reverse ? -1 : 1;
+  for (const a of w.near(u.side, u.x, u.z, 8)) if (!a.vehicle && a.alt < 1 && !dugIn(a)) mind(a, false);
+  for (const a of w.fallen) if (a.side === u.side && Math.abs(a.x - u.x) < 11 && Math.abs(a.z - u.z) < 11) mind(a, true);
+  function mind(a: Unit, down: boolean): void {
+    const hx = dsin(u.a) * near;
+    const hz = dcos(u.a) * near;
+    const dx = a.x - u.x;
+    const dz = a.z - u.z;
+    const f = dx * hx + dz * hz;
+    const l = dx * hz - dz * hx;
+    if (f < 0 || f > (down ? 11 : 7.5) || Math.abs(l) > HALF_W + (down ? 0.9 : 0.3)) return;
+    if (down) {
+      const s = dx * fz - dz * fx;
+      g += (s >= 0 ? -1 : 1) * 0.5;
+      vmax = Math.min(vmax, 3.5);
+    } else vmax = Math.min(vmax, Math.max(0.8, (f - HALF_L - 0.6) * 1.6));
+  }
   const k = w.map.cost[0][w.map.cell(u.x, u.z)];
   const wet = w.map.water[w.map.cell(u.x, u.z)] === 2;
   if (wet) vmax = Math.min(vmax, k < 3 ? 4 : k < 6 ? 1.9 : 0.55);
@@ -658,7 +676,84 @@ export function steer(w: World, u: Unit, tx: number, tz: number, vmax: number, r
   }
 }
 
-/** Xe không đè lên nhau, không đè lên lính, ủi được xác xe chắn đường. */
+/** nửa bề ngang, nửa chiều dài thân xe, đã cộng vai người */
+const HALF_W = 1.75;
+const HALF_L = 2.9;
+/** Từ tốc độ này xe cán được người. */
+const CRUSH = 2.2;
+/** Dưới hào, dưới hố thì xe chạy qua trên đầu. */
+const dugIn = (s: Unit): boolean => !!s.cover && (!!s.cover.hole || s.cover.work !== undefined) && s.act.k === "cover";
+
+/** Trước mỗi nhịp: xe nào đang lao tới ai thì báo người đó biết phải bước sang bên nào. */
+export function clearLanes(w: World): void {
+  for (const s of w.units) if (s.lane) s.lane = null;
+  const soon = new Map<number, number>();
+  for (const c of w.units) {
+    if (!c.vehicle || c.hp <= 0 || c.alt > 1 || c.ride >= 0 || Math.abs(c.v) < 0.7) continue;
+    const m = c.v > 0 ? 1 : -1;
+    const fx = dsin(c.a) * m;
+    const fz = dcos(c.a) * m;
+    const v = Math.abs(c.v);
+    const far = HALF_L + 2 + v * 1.1;
+    for (const side of [0, 1] as const)
+      for (const s of w.near(side, c.x + (fx * far) / 2, c.z + (fz * far) / 2, far / 2 + 3)) {
+        if (s.vehicle || s.alt > 0.1 || s.ride !== -1 || dugIn(s)) continue;
+        const dx = s.x - c.x;
+        const dz = s.z - c.z;
+        const f = dx * fx + dz * fz;
+        const l = dx * fz - dz * fx;
+        const need = HALF_W + 0.55 - Math.abs(l);
+        if (f < -HALF_L || f > far || need <= 0) continue;
+        const t = Math.max(0, f - HALF_L) / v;
+        if (t >= (soon.get(s.id) ?? 99)) continue;
+        soon.set(s.id, t);
+        const q = l >= 0 ? 1 : -1;
+        s.lane = { x: fz * q, z: -fx * q, need };
+      }
+  }
+}
+
+/** Thân xe chạm người: đẩy sang hai bên hông, không bao giờ đẩy theo hướng chạy. Xe địch đang lao thì cán. */
+function bump(w: World, c: Unit, s: Unit): void {
+  if (dugIn(s)) return;
+  const fx = dsin(c.a);
+  const fz = dcos(c.a);
+  const dx = s.x - c.x;
+  const dz = s.z - c.z;
+  const f = dx * fx + dz * fz;
+  const l = dx * fz - dz * fx;
+  const out = HALF_W - Math.abs(l);
+  if (out <= 0 || Math.abs(f) >= HALF_L) return;
+  // bị cán khi trúng phần giữa mũi xe; sượt mép thì chỉ bị hất sang bên
+  if (Math.abs(c.v) > CRUSH && s.ride === -1 && w.hostile(c, s) && f * c.v > 0 && (out > 0.5 || s.act.k === "down")) {
+    leaveCover(s);
+    s.hitAt = w.t;
+    c.kills++;
+    die(w, s);
+    return;
+  }
+  if (s.act.k === "down") return;
+  // đuôi hoặc mũi xe gần như đứng yên: lùi ra theo chiều dọc nếu gần hơn
+  if (Math.abs(c.v) < 0.7 && HALF_L - Math.abs(f) < out) {
+    const k = Math.min(0.35, HALF_L - Math.abs(f)) * (f >= 0 ? 1 : -1);
+    if (w.map.open(1, s.x + fx * k, s.z + fz * k)) {
+      s.x += fx * k;
+      s.z += fz * k;
+    }
+    return;
+  }
+  for (const q of l >= 0 ? [1, -1] : [-1, 1]) {
+    const k = (HALF_W - l * q + 0.02) * q;
+    const x = s.x + fz * k;
+    const z = s.z - fx * k;
+    if (!w.map.open(1, x, z)) continue;
+    s.x = x;
+    s.z = z;
+    return;
+  }
+}
+
+/** Xe không đè lên nhau, chạm lính thì gạt sang bên hoặc cán, ủi được xác xe chắn đường. */
 export function separate(w: World): void {
   const { map } = w;
   for (const a of w.units) {
@@ -666,6 +761,10 @@ export function separate(w: World): void {
     for (const s of [0, 1] as const)
       for (const b of w.near(s, a.x, a.z, 5)) {
         if (b.id === a.id || b.alt > 1) continue;
+        if (!b.vehicle) {
+          bump(w, a, b);
+          continue;
+        }
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const q = dx * dx + dz * dz;
@@ -674,19 +773,15 @@ export function separate(w: World): void {
           continue;
         }
         const d = Math.sqrt(q);
-        if (b.vehicle) {
-          if (b.id < a.id) continue;
-          const l = (5 - d) * (d > 3.1 && (w.t < a.ghost || w.t < b.ghost) ? 0.12 : 0.4);
-          const ka = a.path ? 0.6 : 0.4;
-          a.x -= (dx / d) * l * ka;
-          a.z -= (dz / d) * l * ka;
-          b.x += (dx / d) * l * (1 - ka);
-          b.z += (dz / d) * l * (1 - ka);
-        } else if (d < 2.7) {
-          b.x += (dx / d) * (2.7 - d) * 0.5;
-          b.z += (dz / d) * (2.7 - d) * 0.5;
-        }
+        if (b.id < a.id) continue;
+        const l = (5 - d) * (d > 3.1 && (w.t < a.ghost || w.t < b.ghost) ? 0.12 : 0.4);
+        const ka = a.path ? 0.6 : 0.4;
+        a.x -= (dx / d) * l * ka;
+        a.z -= (dz / d) * l * ka;
+        b.x += (dx / d) * l * (1 - ka);
+        b.z += (dz / d) * l * (1 - ka);
       }
+    for (const s of w.fallen) if (s.hp > 0 && s.side !== a.side && Math.abs(s.x - a.x) < 5 && Math.abs(s.z - a.z) < 5) bump(w, a, s);
     for (const c of w.wrecks) {
       const dx = a.x - c.x;
       const dz = a.z - c.z;

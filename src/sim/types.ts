@@ -113,6 +113,8 @@ export class Unit {
   bleed = 0;
   downed = false;
   dodge = -1;
+  /** xe đang lao tới: bước sang (x, z) bao xa thì thoát; tính lại mỗi nhịp */
+  lane: { x: number; z: number; need: number } | null = null;
   lookAt = 0;
   burst = 0;
   work = -1;
