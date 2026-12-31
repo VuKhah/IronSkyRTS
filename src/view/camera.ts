@@ -97,6 +97,10 @@ export class Camera {
     this.clampAt();
     this.glide = 1;
   }
+  /** Chỗ đang nhìn, để sau này quay lại. */
+  view(): { x: number; z: number; span: number; angle: 0 | 1 } {
+    return { x: this.atTo.x, z: this.atTo.z, span: this.spanTo, angle: this.angle };
+  }
   snap(): void {
     this.at.copy(this.atTo);
     this.span = this.spanTo;

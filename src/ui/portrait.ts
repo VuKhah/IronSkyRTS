@@ -69,7 +69,7 @@ let uid = 0;
 
 /** Vẽ góc 3/4. Bên dưới mặt quay sang trái rồi lật cả hình, nên thành phẩm nhìn sang phải, về phía chữ nằm cạnh ảnh.
  *  Tọa độ ngang tính theo nửa bề ngang đầu: -0.9 là gò má xa, -0.45 là sống mũi, 0 là mắt gần, 0.74 là tai, 1.15 là gáy. */
-export function portraitSvg(name: string): string {
+export function portraitSvg(name: string, whole = false): string {
   const f = F[name] ?? F["Duty Officer"];
   const id = `m${++uid}`;
   const { w, jaw: j } = f;
@@ -87,7 +87,8 @@ export function portraitSvg(name: string): string {
   const H1 = tone(H, 0.2);
   const head = q(`M-.84,37C-.9,40 -.95,42 -.89,45C-.85,47 -.92,49 -.95,52C-.95,56 -.86,60 ${-0.8 - j * 0.04},64C${-0.78 - j * 0.05},70 -.68,${chin} -.45,${chin}C-.1,${chin} ${0.26 + j * 0.16},${67 + j * 2.5} ${0.52 + j * 0.14},${60 + j * 2.5}L.74,50C1.24,46 1.24,16 .2,16.500C-.5,17 -.88,24 -.84,37Z`);
   const C = f.coat;
-  let o = `<defs><radialGradient id="${id}b" cx=".3" cy=".3" r=".95"><stop offset="0" stop-color="${tone(f.back, 0.12)}"/><stop offset=".6" stop-color="${tone(f.back, -0.42)}"/><stop offset="1" stop-color="${tone(f.back, -0.74)}"/></radialGradient><linearGradient id="${id}s" x1="0" x2="1"><stop offset=".42" stop-color="#0a0c10" stop-opacity="0"/><stop offset=".85" stop-color="#0a0c10" stop-opacity=".5"/></linearGradient><clipPath id="${id}h"><path d="${head}"/></clipPath></defs><rect width="100" height="100" fill="url(#${id}b)"/>`;
+  let o = `<defs><radialGradient id="${id}b" cx=".3" cy=".3" r=".95"><stop offset="0" stop-color="${tone(f.back, 0.12)}"/><stop offset=".6" stop-color="${tone(f.back, -0.42)}"/><stop offset="1" stop-color="${tone(f.back, -0.74)}"/></radialGradient><linearGradient id="${id}s" x1="0" x2="1"><stop offset=".42" stop-color="#0a0c10" stop-opacity="0"/><stop offset=".85" stop-color="#0a0c10" stop-opacity=".5"/></linearGradient><clipPath id="${id}h"><path d="${head}"/></clipPath></defs>${whole ? "" : `<rect width="100" height="100" fill="url(#${id}b)"/>`}`;
+  if (whole) o += torso(f, C, name);
   // tóc phía sau
   if (f.hair === "bob") o += p("M.2,15C1.5,14 1.62,42 1.42,64C1.2,70 .7,70 .4,64Z", H2) + p("M-.8,30C-1.08,40 -1.08,54 -.96,62L-.8,60Z", H2);
   if (f.hair === "bun") o += `<circle cx="${at(1.3)}" cy="31" r="7" fill="${H2}"/><path d="M${at(1.1)} 29q5-4 9 0" fill="none" stroke="${H1}" stroke-width=".8"/>`;
@@ -155,9 +156,39 @@ export function portraitSvg(name: string): string {
   // tai
   if (!["pilot", "leather", "fur", "phones"].includes(f.hat) && f.hair !== "bob") o += `<ellipse cx="${at(0.74)}" cy="49.500" rx="3.300" ry="5.400" fill="${tone(S, -0.1)}" transform="rotate(8 ${at(0.74)} 49.500)"/>` + L(`M${at(0.74) + 1.6} 46.500q-3-1.500-3.200 1.500t1.800 4.500M${at(0.74) + 0.8} 48.500q-1.500 1.500-.2 3`, S3, 0.7);
   o += hat(f, p, l, at, chin);
+  if (whole) {
+    // bóng nửa người: chỉ phủ lên người, nên lấy chính hình người làm khuôn
+    return `<svg viewBox="-12 5 124 147" aria-hidden="true"><g transform="matrix(-1 0 0 1 100 0)"><defs><filter id="${id}w"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter><g id="${id}g">${o}</g><mask id="${id}k" maskUnits="userSpaceOnUse" x="-20" y="0" width="140" height="160"><use href="#${id}g" filter="url(#${id}w)"/></mask></defs><use href="#${id}g"/><path d="M30 0H120V160H30Z" fill="url(#${id}s)" mask="url(#${id}k)"/></g></svg>`.replace(/(\d)(\.\d)00(?=\D)/g, "$1$2");
+  }
   o += `<path d="M30 0H100V100H30Z" fill="url(#${id}s)"/>`;
   if (f.ribbon) o += P("M66 101L101 66V80L80 101Z", "#0f1113");
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="matrix(-1 0 0 1 100 0)">${o}</g></svg>`.replace(/(\d)(\.\d)00(?=\D)/g, "$1$2");
+}
+/** Vai, tay, ngực áo từ cổ xuống thắt lưng. Hệ tọa độ chưa lật: vai gần ở bên phải. */
+function torso(f: Face, C: string, name: string): string {
+  const lo = tone(C, -0.34);
+  const hi = tone(C, 0.16);
+  const brass = f.coat === IRON || name === "Ashgrave" ? "#b8653f" : "#c0a55c";
+  let o = P("M20 90C10 97 4 112 1 160H30L34 108Z", tone(C, 0.06)) + P("M81 85C97 88 106 99 109 118L113 160H82L78 110Z", tone(C, -0.1));
+  o += P("M30 85C20 90 17 100 20 160H93C96 128 95 102 84 86L60 78Z", C);
+  // nếp tay áo, đường ngực, thắt lưng
+  o += L("M24 104C22 120 22 138 24 154M88 102C91 118 92 138 91 154", lo, 1.2) + L("M7 120Q14 124 21 121M95 122Q103 126 110 121M5 138Q14 142 22 138M94 140Q104 144 112 138", lo, 0.8, 'opacity=".7"');
+  o += L("M49 99C48 116 47 134 47 160", lo, 1.3) + L("M50.6 99C49.600 116 48.600 134 48.600 160", hi, 0.6);
+  for (const y of [106, 117, 128]) o += `<circle cx="53.500" cy="${y}" r="1.700" fill="${brass}"/><circle cx="53" cy="${y - 0.5}" r=".6" fill="#fff" opacity=".5"/>`;
+  o += P("M20 137Q56 144 94.500 136L95 145Q56 153 20 146Z", "#2a251f") + P("M42 139.500h13v10h-13z", brass) + P("M45 142h7v5h-7z", "#2a251f");
+  if (f.collar === "suit") return o + P("M66 107l13-2.500.6 3-13 2.500z", hi);
+  // túi ngực và cuống huân chương
+  o += P("M62 114L83 110.500L84 128L64 131Z", tone(C, -0.08)) + P("M61 113L84 109L84.500 114.500L73 119L62 118Z", lo) + `<circle cx="73" cy="115.500" r="1.200" fill="${brass}"/>`;
+  o += P("M26 115L41 116.500L41 130L26 129Z", tone(C, -0.08)) + P("M25.500 114L41.500 115.500L41 120L34 122L26 119.500Z", lo);
+  const R = ["#9c3a2f", "#c9b46a", "#3f6a8c", "#5d7a4a", "#d8d2c2"];
+  const n = f.old ? 6 : 3;
+  for (let i = 0; i < n; i++) {
+    const x = 63 + (i % 3) * 6.6;
+    const y = 106 - (i % 3) * 1.15 - Math.floor(i / 3) * 4;
+    const c = R[(name.length + i * 2) % 5];
+    o += P(`M${x} ${y}l6-1.050.4 3-6 1.050z`, c) + P(`M${x + 2.4} ${(y - 0.42).toFixed(2)}l1.200-.2.4 3-1.200.2z`, "#efe9da", 'opacity=".75"');
+  }
+  return o;
 }
 type Draw = (d: string, c: string, more?: string) => string;
 function hat(f: Face, p: Draw, l: (d: string, c: string, t: number, more?: string) => string, at: (k: number) => number, chin: number): string {
@@ -206,6 +237,15 @@ export function portrait(name: string): string {
   return s;
 }
 export const face = (name: string, size: number, c = ""): string => `<img class="mat ${c}" src="${portrait(name)}" width="${size}" height="${size}" alt="${name}">`;
+const busts = new Map<string, string>();
+/** Tướng đứng tới thắt lưng, nền trong: để nhô ra khỏi khung. */
+export function bust(name: string): string {
+  let s = busts.get(name);
+  if (!s) busts.set(name, (s = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(portraitSvg(name, true).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="496" height="588" '))}`));
+  return `<img class="nguoi" src="${s}" alt="${name}">`;
+}
+/** Màu nền riêng của mỗi nhân vật. */
+export const backOf = (name: string): string => (F[name] ?? F["Duty Officer"]).back;
 const imgs = new Map<string, HTMLImageElement>();
 /** Ảnh để vẽ lên canvas; null khi chưa nạp xong. */
 export function faceImage(name: string): HTMLImageElement | null {

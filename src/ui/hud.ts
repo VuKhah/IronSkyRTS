@@ -149,8 +149,8 @@ export class Hud {
         this.drawNews();
       }
     }
-    if (this.line && (this.line.left -= dt) <= 0) this.nextLine();
-    this.placePaper();
+    // màn hình thấp không đủ chỗ cho cả hai người cùng nói: đọc tờ trình xong mới nghe tiếp
+    if (this.line && !(this.thin && this.paper >= 0) && (this.line.left -= dt) <= 0) this.nextLine();
   }
   /** Đổi nội dung một bảng: chỗ nào khác mới thay chỗ đó, để ảnh không nháy và thanh cuộn không nhảy. */
   private swap(box: HTMLElement, nodes: HTMLElement[]): void {
@@ -179,10 +179,10 @@ export class Hud {
     // bảng sư đoàn, công trình...
     if (board.sel) {
       const p = panel(this, board.sel);
-      if (!p) this.unselect();
+      if (!p) this.closeAll();
       else {
         this.sd.className = `bang ${p.cls}`;
-        this.swap(this.sd, [...p.nodes, this.shut(() => this.unselect())]);
+        this.swap(this.sd, [...p.nodes, this.shut(() => this.closeAll())]);
       }
     }
     this.sd.hidden = !board.sel || !!board.aim || !!this.confirm;
@@ -196,11 +196,17 @@ export class Hud {
     C.toggle("mo-giay", this.paper >= 0);
     C.toggle("co-diem", !!this.d.w.rules.points);
     const S = this.sd.hidden ? null : this.sd.getBoundingClientRect();
-    const under = S && !this.thin ? S.height : 0;
+    // khung có tướng luôn nằm ở đáy, kể cả trên điện thoại
+    const tall = !!S && this.sd.classList.contains("khung-tuong");
+    C.toggle("mo-tuong", tall);
+    // khung với tới cột ô bên phải thì cột đó co lên, không thì để nguyên
+    C.toggle("cham-phai", tall && S!.right > window.innerWidth - 322);
+    const side = this.thin && !tall;
+    const under = S && !side ? S.height : 0;
     this.d.cam.low = (under / this.d.cam.px) * 0.9;
     // lời thoại và dòng báo nhường chỗ cho bảng ở đáy, kể cả thanh đang hỏi
     this.root.style.setProperty("--cao", `${Math.round(this.ngam.hidden ? under : this.ngam.offsetHeight + 14)}px`);
-    const aside = S && this.thin ? S.width : 0;
+    const aside = S && side ? S.width : 0;
     this.d.cam.left = (aside / this.d.cam.px) * 0.6;
     this.root.style.setProperty("--trai", `${Math.round(aside)}px`);
     this.root.style.setProperty("--phai", `${!this.ngam.hidden ? 0 : Math.round(this.aside())}px`);
@@ -387,8 +393,19 @@ export class Hud {
   }
 
   // ==================== CHỌN ====================
-  select(s: Sel, go = false): void {
-    const { board, w } = this.d;
+  /** Chỗ đang nhìn trước khi mở khung tướng, để tắt khung thì trả về đúng đó. */
+  private home: { x: number; z: number; span: number; angle: 0 | 1 } | null = null;
+  /** khung tướng do tờ trình mở ra: cất tờ thì cất luôn khung */
+  private byPaper = false;
+  /** Chọn một thứ. Thứ có tướng chỉ huy thì máy quay tự kéo tới đó; `go` là false khi không muốn dời máy quay. */
+  select(s: Sel, go?: boolean): void {
+    const { board, w, cam } = this.d;
+    const led = s.k === "div" || s.k === "wing" || s.k === "fleet";
+    const fresh = board.sel?.k !== s.k || board.sel.id !== s.id;
+    if (led && go !== false && !this.home) this.home = cam.view();
+    if (!led && go) this.home = null;
+    if (led && go === undefined) go = fresh;
+    this.byPaper = false;
     if (this.confirm) this.endConfirm();
     if (board.sel?.k !== s.k || board.sel.id !== s.id) {
       this.note = -1;
@@ -403,7 +420,7 @@ export class Hud {
     this.dirty = true;
     if (go) {
       const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : s.k === "fleet" ? w.navy!.fleets[s.id].c : s.k === "hull" ? w.navy!.known[this.d.me].get(s.id) : null;
-      if (p) requestAnimationFrame(() => requestAnimationFrame(() => this.go(p.x, p.z)));
+      if (p) requestAnimationFrame(() => (this.slow(), this.to(p.x, p.z)));
     }
   }
   unselect(): void {
@@ -412,9 +429,21 @@ export class Hud {
     this.note = -1;
     this.sd.hidden = true;
     this.dirty = true;
+    const H = this.home;
+    this.home = null;
+    if (!H) return;
+    const { cam } = this.d;
+    cam.low = cam.left = 0;
+    cam.setAngle(H.angle);
+    cam.jump(H.x, H.z, H.span);
+  }
+  /** Người chơi tự đi tới một chỗ (bấm tin, bấm việc phải làm): khỏi trả máy quay về chỗ cũ nữa. */
+  go(x: number, z: number, span?: number): void {
+    this.home = null;
+    this.to(x, z, span);
   }
   /** Đưa máy quay tới một chỗ, chỗ đó nằm giữa phần bàn còn trống chứ không phải dưới bảng. */
-  go(x: number, z: number, span?: number): void {
+  to(x: number, z: number, span?: number): void {
     const { cam } = this.d;
     const s = span ?? Math.min(cam.span, Math.max(300, cam.paperFrom * 0.55));
     const [dx, dy] = this.offset();
@@ -429,20 +458,26 @@ export class Hud {
     const H = window.innerHeight;
     let L = 0;
     let B = 0;
-    if (!this.sd.hidden) this.thin ? (L = this.sd.offsetWidth) : (B = this.sd.offsetHeight);
+    if (!this.sd.hidden) this.thin && !this.sd.classList.contains("khung-tuong") ? (L = this.sd.offsetWidth) : (B = this.sd.offsetHeight);
     return [(L - this.aside()) / 2, Math.max(-H * 0.3, -B / 2)];
   }
 
   // ==================== NGẮM CHỖ TRÊN BÀN ====================
   startAim(a: Aim): void {
     this.endConfirm();
+    this.byPaper = false;
     this.d.board.aim = a;
     this.d.board.hover = null;
     this.closePaper();
     this.ngam.className = "bang ngam";
     this.ngam.replaceChildren(el("span", "", a.text), btn("Hủy", () => this.endAim(true)));
     this.ngam.hidden = false;
+    this.sd.hidden = true;
     this.dirty = true;
+    // đang nhìn gần vào quân thì lùi ra để thấy chỗ cần chọn
+    const { cam } = this.d;
+    const far = Math.min(480, cam.paperFrom * 0.85);
+    if (a.from && this.home && cam.span < far) this.to(a.from.x, a.from.z, far);
   }
   endAim(cancel = false): void {
     const a = this.d.board.aim;
@@ -483,6 +518,7 @@ export class Hud {
   /** Đang kéo mũi tên từ một sư đoàn: chữ dưới con trỏ nói thả ra thì thành lệnh gì. */
   drawAim(d: Division): Aim {
     const { w, me } = this.d;
+    this.byPaper = false;
     this.closePaper();
     this.endConfirm();
     return {
@@ -511,7 +547,7 @@ export class Hud {
     const calm = P.owner >= 0 && w.peace.has(P.nation);
     const go = (night: boolean) => (): void => {
       this.endConfirm();
-      this.select({ k: "div", id: d.id });
+      this.select({ k: "div", id: d.id }, false);
       this.d.order({ k: "attack", d: d.id, prov, night });
       this.d.sound("lenh");
     };
@@ -754,8 +790,12 @@ export class Hud {
     const p = this.find(id);
     if (!p) return this.toast("Tờ này đã được rút lại.");
     this.endConfirm();
-    this.unselect();
-    if (this.thin) this.wins = [];
+    // người trình đứng ra nói: mở khung của họ, lời trình nằm trong bong bóng cạnh đầu
+    const who: Sel = "planes" in p.from ? { k: "wing", id: this.d.w.air.wings.indexOf(p.from) } : { k: "div", id: p.from.id };
+    const open = this.d.board.sel?.k === who.k && this.d.board.sel.id === who.id;
+    this.home ??= this.d.cam.view();
+    this.select(who, false);
+    this.byPaper = !open;
     this.paper = id;
     this.giay.replaceChildren();
     this.giay.hidden = false;
@@ -763,8 +803,17 @@ export class Hud {
     this.drawPaper();
     this.d.board.paper = { line: p.p.line, x: p.p.x, z: p.p.z };
     const u = this.at(p);
-    this.fit(p.p.line ?? [[u.x, u.z], [p.p.x, p.p.z]], true);
+    requestAnimationFrame(() => {
+      if (this.paper !== id) return;
+      this.slow();
+      this.fit(p.p.line ?? [[u.x, u.z], [p.p.x, p.p.z]], true);
+    });
     this.dirty = true;
+  }
+  /** Tướng đang chọn có tờ chờ ký thì hiện bong bóng nhỏ cạnh đầu, bấm vào là nghe trình. */
+  call(from: Paper["from"]): HTMLElement[] {
+    const p = this.paper < 0 ? this.d.w.staff.list(this.d.me).find((q) => q.from === from) : undefined;
+    return p ? [btn(`${ic("ky")}<span>${esc(p.p.title)}</span>`, () => this.openPaper(p.p.id), "goi-trinh", mota("Có việc xin ký", "Bấm để nghe tướng trình."))] : [];
   }
   private at(p: Paper): { x: number; z: number } {
     return "planes" in p.from ? this.d.w.air.runway(p.from) : p.from.c;
@@ -774,6 +823,11 @@ export class Hud {
     this.paper = -1;
     this.giay.hidden = true;
     this.d.board.paper = null;
+    this.dirty = true;
+    if (this.byPaper) {
+      this.byPaper = false;
+      this.unselect();
+    }
   }
   private drawPaper(): void {
     const p = this.find(this.paper);
@@ -784,7 +838,7 @@ export class Hud {
       return this.toast("Tình thế đổi, tướng đã rút tờ này lại.");
     }
     const q = p.p;
-    const t = el("div", "to", `<div class="dau-to">${face(p.who, 46)}<div><h2>${esc(q.title)}</h2><small>${p.who}, ${p.unit} trình</small></div></div><dl><dt>Làm gì</dt><dd>${esc(q.what)}</dd><dt>Được gì</dt><dd>${esc(q.gain)}</dd><dt>Giá</dt><dd>${esc(q.price)}</dd><dt>Chắc không</dt><dd><b class="${SURE_COLOR[q.sure]}">${q.sure}</b>. ${freshness(w, q.intelAt)}</dd></dl>`);
+    const t = el("div", "to", `<h2>${esc(q.title)}</h2><dl><dt>Làm gì</dt><dd>${esc(q.what)}</dd><dt>Được gì</dt><dd>${esc(q.gain)}</dd><dt>Giá</dt><dd>${esc(q.price)}</dd><dt>Chắc không</dt><dd><b class="${SURE_COLOR[q.sure]}">${q.sure}</b>. ${freshness(w, q.intelAt)}</dd></dl>`);
     const n = el("div", "nut");
     const k = btn("Ký", () => this.sign(q.id), "ky");
     k.dataset.chi = "sign";
@@ -815,39 +869,30 @@ export class Hud {
       this.closePaper();
     }
   }
-  /** Phóng sao cho thấy trọn mũi tên, chừa chỗ cho tờ giấy. */
+  /** Phóng sao cho mũi tên nằm trọn trong phần bàn còn trống. */
   private fit(L: Pt[], paper = false): void {
     const { cam } = this.d;
-    const xs = L.map((p) => p[0]);
-    const zs = L.map((p) => p[1]);
-    const W = paper ? this.giay.offsetWidth + 60 : 0;
-    // mũi tên phải nằm trọn trong phần bàn không bị các ô che
-    const R = this.ngam.hidden ? this.aside() : 0;
-    const w = cam.w - W - R - 120;
-    const h = cam.h - (paper ? 120 : 220);
+    const a = cam.angle * (Math.PI / 3);
+    const c = Math.cos(a);
+    const n = Math.sin(a);
+    // đổi sang trục của màn hình rồi mới đo
+    const xs = L.map((p) => p[0] * c - p[1] * n);
+    const zs = L.map((p) => p[0] * n + p[1] * c);
+    const mid = (v: number[]): number => (Math.max(...v) + Math.min(...v)) / 2;
+    const r = this.ngam.hidden ? Math.max(this.thin ? 0 : 66, this.aside()) : 0;
+    const top = 60;
+    const low = paper ? cam.h - this.giay.getBoundingClientRect().top : 100;
+    const w = cam.w - r - 120;
+    const h = Math.max(80, cam.h - top - low - 50);
     const dx = Math.max(...xs) - Math.min(...xs);
     const dz = (Math.max(...zs) - Math.min(...zs)) * Math.sin(TILT);
     const span = Math.max(240, Math.min(cam.max, Math.max((dx / w) * cam.w, (dz / h) * cam.w)));
-    const right = L[L.length - 1][0] >= L[0][0];
     const k = span / cam.w;
-    cam.jump((Math.max(...xs) + Math.min(...xs)) / 2 + (paper ? (right ? -1 : 1) * (W / 2) * k : 0) + (R / 2) * k, (Math.max(...zs) + Math.min(...zs)) / 2 + (paper ? 0 : 30 * k), span);
-  }
-  private placePaper(): void {
-    if (this.paper < 0) return;
-    const { cam, w } = this.d;
-    const p = this.find(this.paper);
-    if (!p) return;
-    const u = this.at(p);
-    const q = cam.screen(u.x, w.map.ground(u.x, u.z), u.z);
-    const W = this.giay.offsetWidth;
-    const H = this.giay.offsetHeight;
-    const x = p.p.x >= u.x ? q.x - W - 78 : q.x + 92;
-    const left = Math.max(8, Math.min(cam.w - W - Math.max(68, this.aside() + 8), x));
-    // lời thoại đang nói thì tờ giấy nằm trên nó, còn chỗ thì mới nhường được
-    const L = this.thoai.hidden ? null : this.thoai.getBoundingClientRect();
-    const low = L && left < L.right && left + W > L.left ? Math.max(H + 8, L.top - 8) : cam.h - 8;
-    this.giay.style.left = `${Math.round(left)}px`;
-    this.giay.style.top = `${Math.round(Math.max(8, Math.min(low - H, q.y - H / 2)))}px`;
+    const X = mid(xs) + (r / 2) * k;
+    const Z = mid(zs) + (((low - top) / 2) * k) / Math.sin(TILT);
+    // bàn được phép lùi thêm đúng phần bị che
+    cam.low = Math.max(cam.low, ((low - top) / 2) * k * 1.4);
+    cam.jump(X * c + Z * n, -X * n + Z * c, span);
   }
 
   // ==================== HỘP GIỮA MÀN HÌNH ====================
@@ -1107,8 +1152,8 @@ export class Hud {
   minimap(x: number, z: number): HTMLCanvasElement {
     const { w, me, board } = this.d;
     const c = el("canvas", "con");
-    const W = (c.width = this.thin ? 240 : 330);
-    const H = (c.height = this.thin ? 168 : 230);
+    const W = (c.width = this.thin ? 300 : 460);
+    const H = (c.height = this.thin ? 210 : 320);
     const g = c.getContext("2d")!;
     const R = 165;
     const k = W / (R * 2);
@@ -1128,23 +1173,25 @@ export class Hud {
         g.fill();
       }
     }
-    g.font = '700 15px "IS Chu","Segoe UI",sans-serif';
+    const u = W / 330;
+    g.font = `700 ${this.thin ? 25 : 27}px "IS Chu","Segoe UI",sans-serif`;
     g.textAlign = "center";
-    g.lineWidth = 3.5;
+    g.lineJoin = "round";
+    g.lineWidth = 5;
     g.strokeStyle = "#efe8d3d0";
     for (const P of w.provs) {
       const a = (P.x - x0) * k;
       const b = (P.z - z0) * k;
-      g.strokeText(P.name, a, b - 6);
+      g.strokeText(P.name, a, b - 13 * u);
       g.fillStyle = "#29261d";
-      g.fillText(P.name, a, b - 6);
+      g.fillText(P.name, a, b - 13 * u);
     }
     const dot = (px: number, pz: number, color: string, big: boolean): void => {
       g.fillStyle = color;
       g.strokeStyle = big ? "#fff" : "#10191f";
       g.lineWidth = big ? 3 : 1.6;
       g.beginPath();
-      g.rect((px - x0) * k - 9, (pz - z0) * k - 6, 18, 12);
+      g.rect((px - x0) * k - 12 * u, (pz - z0) * k - 8 * u, 24 * u, 16 * u);
       g.fill();
       g.stroke();
     };
@@ -1152,7 +1199,7 @@ export class Hud {
     for (const d of w.divs) if (d.side === me && !d.dead) dot(d.c.x, d.c.z, NATION[d.nation], Math.hypot(d.c.x - x, d.c.z - z) < 1);
     c.onclick = (e) => {
       const r = c.getBoundingClientRect();
-      this.go(x0 + ((e.clientX - r.left) / r.width) * R * 2, z0 + ((e.clientY - r.top) / r.height) * h);
+      this.to(x0 + ((e.clientX - r.left) / r.width) * R * 2, z0 + ((e.clientY - r.top) / r.height) * h);
     };
     return c;
   }

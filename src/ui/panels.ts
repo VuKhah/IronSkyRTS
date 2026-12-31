@@ -13,7 +13,7 @@ import { fleetPanel, hullPanel } from "./fleet";
 import type { Hud } from "./hud";
 import { CARGO_ICON } from "./icons";
 import { pic } from "./pics";
-import { face } from "./portrait";
+import { backOf, bust, face } from "./portrait";
 import { planOf, shortName } from "./tabs";
 
 /** Tiểu đoàn hiện thành ô: phần lính đi cùng xe không tính ô riêng. */
@@ -41,8 +41,8 @@ function notes(h: Hud, d: Division): HTMLElement {
   return e;
 }
 /** Ảnh tướng, thanh sức quân dưới ảnh, phó tướng nép ở góc. */
-function head(who: string, k: number, deputy = ""): HTMLElement {
-  const t = el("div", "m m-tuong", `${face(who, 78)}${deputy ? face(deputy, 34) : ""}<span class="muc ${k < 0.5 ? "do" : ""}"><i style="width:${Math.round(k * 100)}%"></i></span>`);
+export function head(who: string, k: number, deputy = ""): HTMLElement {
+  const t = el("div", "m m-tuong", `<i class="quang" style="--mau:${backOf(who)}"></i>${bust(who)}${deputy ? face(deputy, 40) : ""}<span class="bien-ten"><b>${who}</b><span class="muc ${k < 0.5 ? "do" : ""}"><i style="width:${Math.round(k * 100)}%"></i></span></span>`);
   const G = GENERALS[who];
   t.dataset.mo = mota(who, G ? `${G.styleName}. ${G.about}` : "", { no: deputy ? `Phó tướng: ${deputy}.` : "" });
   return t;
@@ -68,7 +68,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
     e.dataset.mo = mota(CARGO_NAME[i], `Còn ${Math.round(v * 100)}% dự trữ mang theo.`, { no: d.feeder < 0 ? "Đang ở ngoài tầm tiếp tế." : "" });
     return [e];
   }));
-  const tin = col("m m-tin", [ten, tru, notes(h, d)]);
+  ten.append(notes(h, d));
 
   const L = cells(d);
   const splitting = h.split?.d === d.id;
@@ -80,7 +80,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
       pic: pic(b.kind), c: `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""}`, on: splitting ? h.split!.bns.includes(b.id) : undefined,
       mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.`),
       f: () => {
-        if (h.split?.d !== d.id) return n ? h.go(b.c.x, b.c.z) : undefined;
+        if (h.split?.d !== d.id) return n ? h.to(b.c.x, b.c.z) : undefined;
         const S = h.split.bns;
         const q = S.indexOf(b.id);
         q >= 0 ? S.splice(q, 1) : S.length < 3 && n > 0 && S.push(b.id);
@@ -111,7 +111,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
       if (h.canLand(d)) lenh.append(land());
     }
   }
-  return [head(d.general, d.strength, d.deputy ?? ""), tin, quan, lenh, col("m m-con", [h.minimap(d.c.x, d.c.z)])];
+  return [head(d.general, d.strength, d.deputy ?? ""), ...h.call(d), ten, tru, quan, lenh, col("m m-con", [h.minimap(d.c.x, d.c.z)])];
 }
 
 export function wing(h: Hud, id: number): HTMLElement[] {
@@ -132,10 +132,9 @@ export function wing(h: Hud, id: number): HTMLElement[] {
     const no = w.air.stuck(K) || "";
     const no1 = no || (K.strike ? "Đang có một đợt trên trời. Chờ họ về đã." : "");
     lenh.append(cmd("danh", "Không kích", () => (no1 ? h.toast(no1) : h.aimStrike(id)), { c: "chinh", no: no1, mo: "Chọn công trình, cầu, hay quân đang thấy." }), cmd("bay", "Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), { no, mo: "Tiêm kích bay vòng che một vùng." }));
-    if (K.proposal) lenh.append(cmd("ky", "Tờ trình", () => h.openPaper(K.proposal!.id), { mo: "Tướng có đề xuất đang chờ ký." }));
   }
   const R = w.air.runway(K);
-  return [head(K.general, all), ten, col("m doi-may", [craft("falcon", "Falcon", "Tiêm kích, dập phòng không."), craft("valk", "Valkyrie", "Ném bom.")]), lenh, col("m m-con", [h.minimap(R.x, R.z)])];
+  return [head(K.general, all), ...h.call(K), ten, col("m doi-may", [craft("falcon", "Falcon", "Tiêm kích, dập phòng không."), craft("valk", "Valkyrie", "Ném bom.")]), lenh, col("m m-con", [h.minimap(R.x, R.z)])];
 }
 
 export function struct(h: Hud, i: number): HTMLElement[] {
@@ -213,8 +212,8 @@ export function foe(h: Hud, id: number): HTMLElement[] {
 /** Bảng nào cho thứ đang chọn; null là thứ đó không còn. */
 export function panel(h: Hud, s: Sel): { cls: string; nodes: HTMLElement[] } | null {
   const { w } = h.d;
-  if (s.k === "div") return w.divs[s.id] && !w.divs[s.id].dead ? { cls: "sd", nodes: division(h, w.divs[s.id]) } : null;
-  if (s.k === "wing") return w.air.wings[s.id]?.dead ? null : { cls: "sd kd", nodes: wing(h, s.id) };
+  if (s.k === "div") return w.divs[s.id] && !w.divs[s.id].dead ? { cls: "sd khung-tuong", nodes: division(h, w.divs[s.id]) } : null;
+  if (s.k === "wing") return w.air.wings[s.id]?.dead ? null : { cls: "sd kd khung-tuong", nodes: wing(h, s.id) };
   if (s.k === "struct") return w.structs[s.id]?.gone ? null : { cls: "nho", nodes: struct(h, s.id) };
   if (s.k === "prov") return { cls: "nho vung", nodes: province(h, s.id) };
   if (s.k === "foe") return { cls: "nho", nodes: foe(h, s.id) };

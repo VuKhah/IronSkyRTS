@@ -5,6 +5,7 @@ import type { Aim } from "./board";
 import { placeOf } from "./desk";
 import { cmd, el, mmss, mota, tile } from "./dom";
 import type { Hud } from "./hud";
+import { head } from "./panels";
 import { pic } from "./pics";
 import { face } from "./portrait";
 import { shortName } from "./tabs";
@@ -63,7 +64,7 @@ export function fleetPanel(h: Hud, id: number): { cls: string; nodes: HTMLElemen
   const foe = O.ship >= 0 ? w.navy!.ships[O.ship] : null;
   const what = `${ACT[O.act]} ${foe ? (foe.side === me ? `cùng ${foe.name}` : foe.H.short) : placeOf(w, O.x, O.z)}`;
   const part = up.reduce((a, q) => a + q.hp / q.hp0, 0) / L.length;
-  const tuong = el("div", "m m-tuong", `${face(f.general, 78)}<span class="muc ${part < 0.5 ? "do" : ""}"><i style="width:${Math.round(part * 100)}%"></i></span>`);
+  const tuong = head(f.general, part);
   tuong.dataset.mo = mota(f.general, `Chỉ huy ${f.name}. Còn ${up.length}/${L.length} tàu.`);
   const doing = one ? (one.own ? { go: "Đi riêng", attack: "Đánh mục tiêu riêng", fire: "Bắn vào chỗ được chỉ", stop: "Dừng máy", port: "Về cảng" }[one.own.act] : one.H.dives ? { go: "Đang đi", lurk: "Nằm im rình", flee: "Lẩn đi", load: "Nạp ngư lôi" }[one.mood] : "Theo đội") : "";
   const ten = el("div", "m m-ten", one ? `<h2>${one.name}</h2><small>${one.H.name}. ${doing}</small>` : `<h2>${f.name}</h2><small>${what}</small>`);
@@ -106,7 +107,7 @@ export function fleetPanel(h: Hud, id: number): { cls: string; nodes: HTMLElemen
   }
   const con = el("div", "m m-con");
   con.append(h.minimap(f.c.x, f.c.z));
-  return { cls: "sd hd", nodes: [tuong, ten, quan, lenh, con] };
+  return { cls: "sd hd khung-tuong", nodes: [tuong, ten, quan, lenh, con] };
 }
 
 /** Bảng một tàu địch đã thấy. */
