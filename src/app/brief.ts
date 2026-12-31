@@ -110,7 +110,7 @@ export function brief(m: Mission, c: Ctx, a: BriefDoes): HTMLElement {
   setTimeout(async () => {
     await Promise.all(["700 17px", "600 14px"].map((f) => document.fonts.load(`${f} "IS Chu"`, "Ỏ"))).catch(() => {});
     game = new Game(m.setup(c));
-    pic.replaceChildren(sketch(game, innerHeight <= 480 ? 820 : 1400));
+    pic.replaceChildren(sketch(game, innerHeight <= 480 ? 600 : 1400));
     go.disabled = false;
   }, 60);
   return root;

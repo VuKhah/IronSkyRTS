@@ -51,7 +51,7 @@ export function freePage(a: { back(): void; go(o: FreeOptions, g: Game): void })
     wait = window.setTimeout(() => {
       if (!root.isConnected) return;
       game = new Game(freeSetup({ ...o, generals: [...o.generals] }));
-      pic.replaceChildren(sketch(game, innerHeight <= 480 ? 820 : 1300));
+      pic.replaceChildren(sketch(game, innerHeight <= 480 ? 600 : 1300));
       go.disabled = false;
     }, 260);
   };
@@ -101,10 +101,15 @@ export function freePage(a: { back(): void; go(o: FreeOptions, g: Game): void })
     }
     people.append(t);
   };
+  /** Bản đồ không có biển thì tướng hải quân không chiếm chỗ. */
+  const dropSea = (): void => {
+    if (!FREE_MAPS[o.map].map.sea) o.generals = o.generals.filter((g) => GENERALS[g].branch !== "sea");
+  };
+  dropSea();
   drawPeople();
   body.append(
     el("small", "", "Không kịch bản. Giữ hai phần ba số điểm, hoặc chiếm Tòa Tư Lệnh."), el("h1", "", "Trận tự do"),
-    row("Chiến trường", FREE_MAPS.map((m, i) => [i, m.map.name] as [number, string]), () => o.map, (v) => { o.map = v; drawPeople(); }, () => FREE_MAPS[o.map].about),
+    row("Chiến trường", FREE_MAPS.map((m, i) => [i, m.map.name] as [number, string]), () => o.map, (v) => { o.map = v; dropSea(); drawPeople(); }, () => FREE_MAPS[o.map].about),
     row("Gói khởi đầu", (Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => [k, PACKS[k].name] as [keyof typeof PACKS, string]), () => o.pack, (v) => (o.pack = v), () => `${PACKS[o.pack].about} ${PACKS[o.pack].perk}`),
     people,
     row("Mùa", (Object.keys(SEASONS) as Season[]).map((k) => [k, SEASONS[k].name] as [Season, string]), () => o.season, (v) => (o.season = v), () => SEASONS[o.season].about),

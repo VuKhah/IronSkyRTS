@@ -180,7 +180,9 @@
 .chon-tuong button { display: flex; gap: 8px; align-items: center; text-align: left; padding: 4px 8px 4px 4px; min-height: 46px; }
 .chon-tuong button .mat { width: 38px; height: 38px; background: #cfc5a8; }
 .chon-tuong b { display: block; font-size: 15px; line-height: 1.15; }
-.chon-tuong button small { opacity: .75; font-size: 13px; }
+.chon-tuong button small { color: inherit; opacity: .78; font-size: 13px; }
+.chon-tuong button span { min-width: 0; }
+.chon-tuong b { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- đoạn kết ---------- */
 .doan-ket .bao-cao { width: min(720px, 100%); padding: 34px 44px 26px; font-size: 19px; line-height: 1.55; }
@@ -192,7 +194,9 @@
 .doan-ket .nut small { color: #6a5f48; }
 @media (max-height: 480px) {
   .muc-chon button { min-height: 36px; padding: 3px 10px; font-size: 14.5px; }
-  .chon-tuong { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+  .chon-tuong { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .chon-tuong b { font-size: 13.5px; }
+  .chon-tuong button { gap: 6px; padding-right: 4px; }
   .chon-tuong button .mat { width: 32px; height: 32px; }
   .doan-ket .bao-cao { padding: 14px 22px; font-size: 15.5px; line-height: 1.4; }
   .doan-ket .bao-cao h1 { margin-bottom: 8px; }

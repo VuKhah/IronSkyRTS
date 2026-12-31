@@ -63,6 +63,7 @@ export class Battle implements Desk {
   private frames = 0;
   private warm = 0;
   private ratio: number;
+  private sized = false;
   private readonly keys = new Set<string>();
   private readonly off: () => void;
   private readonly bag: Ev[] = [];
@@ -96,9 +97,10 @@ export class Battle implements Desk {
   }
   /** Gắn vào trang và bắt đầu chạy. */
   start(): void {
-    this.resize();
+    this.fit();
     const L = this.o.look;
-    const own = this.w.divs.find((d) => d.side === this.me && !d.dead);
+    // không có quân bộ thì nhìn vào hạm đội; biển rộng nên đứng cao hơn một chút
+    const own = this.w.divs.find((d) => d.side === this.me && !d.dead && !d.away) ?? this.w.navy?.fleets.find((f) => f.side === this.me && !f.dead);
     const p = L ?? (own ? { x: own.c.x, z: own.c.z } : { x: this.w.map.w / 2, z: this.w.map.h / 2 });
     this.cam.jump(p.x, p.z, L?.span ?? Math.min(420, this.cam.paperFrom * 0.8));
     this.cam.snap();
@@ -128,6 +130,7 @@ export class Battle implements Desk {
     }
     const ev = this.w.ev;
     if (ev.length) this.bag.push(...ev);
+    if (!this.sized) this.fit();
     this.scene.render(dt, this.al, run);
     this.board.net = this.layer.net;
     this.board.units = this.layer.units;
@@ -182,7 +185,10 @@ export class Battle implements Desk {
     } else if (this.scene.q.shadow) this.scene.q.shadow = false;
     this.warm = 30;
   }
-  readonly resize = (): void => {
+  /** Đổi cỡ làm khung vẽ bị xóa trắng, nên chờ tới ngay trước lúc vẽ mới đổi. */
+  readonly resize = (): void => void (this.sized = false);
+  private fit(): void {
+    this.sized = true;
     const W = window.innerWidth;
     const H = window.innerHeight;
     this.r.setPixelRatio(this.ratio);
@@ -190,7 +196,7 @@ export class Battle implements Desk {
     this.scene.resize(W, H);
     this.board.resize(W, H);
     this.hud.resize();
-  };
+  }
 
   // ==================== VIỆC CỦA BÀN ====================
   order(o: Order): void {

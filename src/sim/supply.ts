@@ -326,7 +326,7 @@ export class Supply {
       const s = w.structs[c.toStruct];
       if (s.side === c.side && s.hp > 0) for (const k of [0, 1, 2, 3]) s.stock[k] = Math.min(STOCK_MAX, s.stock[k] + c.load[k] * r);
       c.dead = true;
-      if (c.kind === "plane" || c.kind === "container") w.sides[c.side].missiles += 2 * r;
+      if (c.kind === "plane" || c.kind === "container") w.sides[c.side].missiles = Math.min(12, w.sides[c.side].missiles + 2 * r);
       return;
     }
     const d = w.divs[c.toDiv];

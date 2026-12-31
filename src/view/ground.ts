@@ -279,8 +279,13 @@ export class Ground {
       // các lớp vân: 0 cỏ khô, 1 cỏ xanh, 2 đất rừng, 3 đất, 4 bê tông, 5 lá rụng, 6 cỏ khô thưa, 7 gạch vụn
       fragmentShader: `precision highp float;precision highp sampler2DArray;varying vec2 u;uniform sampler2D tA,tB,tC,uN;uniform sampler2DArray tG;uniform vec2 uS;
       float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      vec3 G(float l,vec2 p){return texture(tG,vec3(p,l)).rgb;}
-      void main(){vec2 p=u*uS;vec2 q=mat2(.8,-.6,.6,.8)*p;vec3 n1=texture2D(uN,p*.0045).rgb,n2=texture2D(uN,q*.031).rgb,n3=texture2D(uN,p*.19).rgb;
+      // mỗi mảng đất lệch vân đi một quãng khác nhau, để nhìn xa không thấy ô gạch lặp lại
+      vec2 H(float i){return fract(sin(vec2(i*127.1,i*311.7))*43.7);}
+      vec3 G(float l,vec2 p){float k=texture2D(uN,u*uS*.011).r*13.;float i=floor(k);vec2 dx=dFdx(p),dy=dFdy(p);
+       return mix(textureGrad(tG,vec3(p+H(i),l),dx,dy).rgb,textureGrad(tG,vec3(p+H(i+1.),l),dx,dy).rgb,smoothstep(.15,.85,k-i));}
+      vec3 N(vec2 p){float k=texture2D(uN,u*uS*.0137+.37).g*13.;float i=floor(k);vec2 dx=dFdx(p),dy=dFdy(p);
+       return mix(textureGrad(uN,p+H(i),dx,dy).rgb,textureGrad(uN,p+H(i+1.),dx,dy).rgb,smoothstep(.15,.85,k-i));}
+      void main(){vec2 p=u*uS;vec2 q=mat2(.8,-.6,.6,.8)*p;vec3 n1=texture2D(uN,p*.0045).rgb,n2=texture2D(uN,q*.031).rgb,n3=N(p*.19);
       vec2 w=u+(n3.rg-.5)*vec2(3.2)/uS+(n2.gb-.5)*vec2(3.)/uS;vec4 A=texture2D(tA,w),B=texture2D(tB,w),C=texture2D(tC,w);
       float lum=dot(mix(G(0.,p*.16),G(0.,q*.061),.45),vec3(.33))*2.3;
       vec3 kho=mix(vec3(.175,.152,.085),vec3(.215,.185,.108),smoothstep(.4,.62,n2.r)),dam=mix(vec3(.078,.092,.038),vec3(.112,.122,.052),n2.g);
@@ -466,11 +471,13 @@ export class Ground {
     this.pass(this.shade, s, true);
     this.shadeDirty = false;
   }
-  setOwners(P: readonly Province[]): boolean {
+  /** Đất của nước đang đứng ngoài thì không tô: tô đỏ là mời người chơi đánh nhầm. */
+  setOwners(P: readonly Province[], peace: ReadonlySet<number>): boolean {
     let change = false;
     P.forEach((p, i) => {
-      if (this.own[i] !== p.owner) {
-        this.own[i] = p.owner;
+      const o = p.owner >= 0 && peace.has(p.nation) ? -1 : p.owner;
+      if (this.own[i] !== o) {
+        this.own[i] = o;
         change = true;
       }
     });

@@ -93,7 +93,7 @@ export class BattleScene {
     this.see.magFilter = this.see.minFilter = THREE.LinearFilter;
     this.see.needsUpdate = true;
     ENV.uSee.value = this.see;
-    this.ground.setOwners(w.provs);
+    this.ground.setOwners(w.provs, w.peace);
   }
 
   /** Tấm bản đồ giấy đã vẽ sẵn, để bản đồ con dùng lại. */
@@ -352,7 +352,7 @@ export class BattleScene {
     if (w.t >= this.seeAt || this.frame < 3) {
       this.seeAt = w.t + 0.7;
       if (ENV.uSeeOn.value > 0) this.updateSee();
-      if (this.ground.setOwners(w.provs)) this.statics.dirty = true;
+      if (this.ground.setOwners(w.provs, w.peace)) this.statics.dirty = true;
     }
     if (this.pending.size && this.frame - this.groundAt > 18) {
       this.groundAt = this.frame;
