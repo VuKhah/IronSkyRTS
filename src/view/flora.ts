@@ -12,7 +12,7 @@ export type Leaf = "mild" | "autumn" | "winter";
 export class Flora {
   readonly group = new THREE.Group();
   readonly shadeScene = new THREE.Scene();
-  private readonly mat: THREE.ShaderMaterial;
+  readonly mat: THREE.ShaderMaterial;
   private readonly attr: { a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; idx: number[]; mesh: THREE.Mesh }[] = [];
   private readonly where = new Map<Tree, [number, number]>();
   private readonly shadeMesh: THREE.InstancedMesh;
@@ -27,7 +27,7 @@ export class Flora {
     const S = A.trees;
     const cells = S.loai.map((l) => new THREE.Vector4(l.w, l.y0, l.y1, l.h));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...ENV, tC: { value: A.treeColor }, tL: { value: A.treeLight }, uCell: { value: cells }, uGrid: { value: new THREE.Vector2(S.cot, S.hang) }, uSunC: { value: new THREE.Color(5, 4.05, 3.05) }, uSkyC: { value: new THREE.Color(0.62, 0.69, 0.77) }, uYaw: { value: new THREE.Vector2(1, 0) }, uFar: { value: 0 } },
+      uniforms: { ...ENV, tC: { value: A.treeColor }, tL: { value: A.treeLight }, uCell: { value: cells }, uGrid: { value: new THREE.Vector2(S.cot, S.hang) }, uSunC: { value: new THREE.Color(5, 4.05, 3.05) }, uSkyC: { value: new THREE.Color(0.62, 0.69, 0.77) }, uYaw: { value: new THREE.Vector2(1, 0) }, uFar: { value: 0 }, uCut: { value: 0.08 } },
       defines: { TILT_C: Math.cos(TILT).toFixed(5), TILT_S: Math.sin(TILT).toFixed(5) },
       vertexShader: `attribute vec4 aP;attribute vec4 aQ;uniform vec4 uCell[12];uniform vec2 uGrid,uYaw;uniform float uTime;varying vec2 vU;varying vec3 vT;varying vec3 vW;varying float vH;
       void main(){int k=int(aQ.x+.5);vec4 c=uCell[k];vec2 q=position.xy;float s=aP.w;float lx=q.x*c.x*s,ly=mix(c.y,c.z,q.y)*s;
@@ -37,9 +37,9 @@ export class Flora {
       // kéo tấm hình về phía máy quay một chút theo chiều cao để ngọn cây không chìm vào sườn đồi phía sau
       vec4 v=viewMatrix*vec4(w,1.);v.z+=max(0.,ly)*.35;
       vU=(vec2(mod(float(k),uGrid.x),floor(float(k)/uGrid.x))+vec2(aQ.w>.5?1.-(q.x+.5):q.x+.5,1.-q.y))/uGrid;vT=vec3(aQ.y,aQ.z,float(k));vW=aP.xyz;vH=q.y;gl_Position=projectionMatrix*v;}`,
-      fragmentShader: `varying vec2 vU;varying vec3 vT;varying vec3 vW;varying float vH;uniform sampler2D tC,tL,uNoise;uniform vec3 uSunC,uSkyC;uniform float uSnow,uNight,uWet;
+      fragmentShader: `varying vec2 vU;varying vec3 vT;varying vec3 vW;varying float vH;uniform sampler2D tC,tL,uNoise;uniform vec3 uSunC,uSkyC;uniform float uSnow,uNight,uWet,uCut;
       ${SEE_GLSL}
-      void main(){vec3 l=texture2D(tL,vU).rgb;float a=l.b;float fw=fwidth(a);a=clamp((a-.42)/max(fw,.02)+.5,0.,1.);if(a<.08)discard;
+      void main(){vec3 l=texture2D(tL,vU).rgb;float a=l.b;float fw=fwidth(a);a=clamp((a-.42)/max(fw,.02)+.5,0.,1.);if(a<uCut)discard;
       vec3 c=texture2D(tC,vU).rgb;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.62)*vec3(.86,.84,.8);c*=vec3(1.+vT.y*.22,1.+vT.x*.18,1.-vT.y*.12)*(.92+vT.x*.22);
       float sn=min(1.,uSnow)*smoothstep(.35,.8,l.g+(texture2D(uNoise,vU*5.).r-.5)*.3)*.85;c=mix(c,vec3(.72,.76,.82),sn);c*=1.-uWet*.25;
       vec3 o=c*(uSunC*l.r*(.55+.45*vH)*.318*2.1+uSkyC*(l.g*.75+.12));o=seeMix(o,vW.xz);gl_FragColor=vec4(o,a);

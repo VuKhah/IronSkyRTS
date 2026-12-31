@@ -65,6 +65,8 @@ export class BattleScene {
     this.ground = new Ground(r, A, map, q.small ? 2048 : 4096);
     const S = w.sky.season;
     this.flora = new Flora(A, map, S === "cold" || S === "bitter" ? "winter" : S === "cool" ? "autumn" : "mild");
+    // không khử răng cưa thì mép lá cắt ở giữa, kẻo tán cây phình ra
+    if (!r.getContextAttributes()?.antialias) this.flora.mat.uniforms.uCut.value = 0.5;
     this.statics = new Statics(A, w);
     this.cars = new Vehicles(A, q.shadow);
     this.men = new Soldiers(A.soldiers, A, q.shadow);
@@ -136,6 +138,8 @@ export class BattleScene {
   }
   private readonly sunC = new THREE.Color();
   private readonly skyC = new THREE.Color();
+  /** Bóng đổ vẽ lại sau mỗi mấy hình. */
+  shadowEvery = 2;
   private shadows(): void {
     const c = this.camera;
     const near = c.span < 480 && this.w.sky.light > 0.25 && this.q.shadow;
@@ -157,7 +161,7 @@ export class BattleScene {
       s.far = 760;
       s.updateProjectionMatrix();
     }
-    this.r.shadowMap.needsUpdate = near && (this.frame % 2 === 0 || c.span < 150);
+    this.r.shadowMap.needsUpdate = near && (this.frame % this.shadowEvery === 0 || c.span < 150);
   }
 
   // ---------- tầm nhìn ----------

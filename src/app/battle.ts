@@ -23,6 +23,15 @@ export interface Ears {
   frame(b: Battle, ev: readonly Ev[], dt: number): void;
   hush(): void;
 }
+/** Chip hình liền máy tính xách tay: vẽ được, nhưng không dư sức. */
+function weakGpu(): boolean {
+  const g = document.createElement("canvas").getContext("webgl2");
+  const e = g?.getExtension("WEBGL_debug_renderer_info");
+  const name = g && e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : "";
+  g?.getExtension("WEBGL_lose_context")?.loseContext();
+  return /Intel(?!.*Arc)|SwiftShader|Basic Render|Mali|Adreno|PowerVR|Radeon\(?T?M?\)? (?:Vega|Graphics)/i.test(name);
+}
+
 export interface BattleOptions {
   game: Game;
   assets: Assets;
@@ -62,7 +71,10 @@ export class Battle implements Desk {
   private slow = 0;
   private frames = 0;
   private warm = 0;
-  private ratio: number;
+  private late = 0;
+  /** trần điểm ảnh, và phần còn giữ lại khi máy chậm */
+  private readonly cap: number;
+  private keep = 1;
   private sized = false;
   private readonly keys = new Set<string>();
   private readonly off: () => void;
@@ -74,8 +86,9 @@ export class Battle implements Desk {
     this.set = o.set;
     const high = o.set.quality === "high";
     const low = o.set.quality === "low";
-    this.r = new THREE.WebGLRenderer({ antialias: !low, stencil: true, powerPreference: "high-performance" });
-    this.ratio = Math.min(window.devicePixelRatio || 1, low ? 0.8 : o.small ? 1.25 : high ? 2 : 1.5);
+    // khử răng cưa ngốn hơn một phần ba thời gian vẽ trên chip hình liền máy: chỗ đó để dành cho độ nét
+    this.r = new THREE.WebGLRenderer({ antialias: high || (!low && !o.small && !weakGpu()), stencil: true, powerPreference: "high-performance" });
+    this.cap = low ? 0.8 : o.small ? 1.75 : 2;
     this.scene = new BattleScene(this.r, o.assets, this.w, { small: o.small || low, shadow: !low });
     this.sky = new SkyView(this.scene);
     if (this.w.navy) new ShipView(this.scene);
@@ -167,7 +180,8 @@ export class Battle implements Desk {
       this.cam.shake = Math.min(k > 10 ? 14 : 3, this.cam.shake + k * Math.max(0, 1 - d / (this.cam.span * (k > 10 ? 3 : 0.8))));
     }
   }
-  /** Máy chậm thì giảm độ nét từng nấc, rồi tới bóng đổ. Chỉ giảm, không tự tăng lại để hình khỏi nhấp nháy. */
+  /** Máy chậm thì bớt theo thứ tự mắt ít thấy nhất: bóng cập nhật thưa hơn, độ nét còn 85%, rồi mới tắt bóng.
+   *  Không bao giờ xuống dưới 85% (điện thoại 70%): hình nhòe khó chịu hơn hình hơi chậm. */
   private adapt(dt: number): void {
     if (this.set.quality !== "auto" || this.paused || document.hidden) return;
     if (this.warm < 90) {
@@ -178,11 +192,16 @@ export class Battle implements Desk {
     if (++this.frames < 90) return;
     const avg = this.slow / this.frames;
     this.slow = this.frames = 0;
-    if (avg < 1 / 38) return;
-    if (this.ratio > 0.72) {
-      this.ratio = Math.max(0.7, this.ratio * (avg > 1 / 22 ? 0.72 : 0.85));
+    // phải chậm hai đợt liền, để lúc nạp hình hay một vụ nổ lớn không bị tính nhầm
+    if (avg < 1 / 24) return void (this.late = 0);
+    if (++this.late < 2) return;
+    this.late = 0;
+    const least = this.o.small ? 0.7 : 0.85;
+    if (this.scene.q.shadow && this.scene.shadowEvery < 4) this.scene.shadowEvery = 4;
+    else if (this.keep > least) {
+      this.keep = Math.max(least, this.keep - 0.15);
       this.resize();
-    } else if (this.scene.q.shadow) this.scene.q.shadow = false;
+    } else if (avg > 1 / 18) this.scene.q.shadow = false;
     this.warm = 30;
   }
   /** Đổi cỡ làm khung vẽ bị xóa trắng, nên chờ tới ngay trước lúc vẽ mới đổi. */
@@ -191,8 +210,13 @@ export class Battle implements Desk {
     this.sized = true;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    this.r.setPixelRatio(this.ratio);
-    this.r.setSize(W, H, false);
+    // tính lại mỗi lần đổi cỡ, vì phóng to thu nhỏ trang web cũng đổi số điểm ảnh thật
+    const k = Math.min(window.devicePixelRatio || 1, this.cap) * this.keep;
+    // khung vẽ phải khớp từng điểm ảnh của màn hình, lệch một điểm là cả hình bị kéo giãn
+    const R = this.r.domElement.getBoundingClientRect();
+    const px = (n: number): number => (Math.round(n * k) + 0.01) / k;
+    this.r.setPixelRatio(k);
+    this.r.setSize(px(R.width || W), px(R.height || H), false);
     this.scene.resize(W, H);
     this.board.resize(W, H);
     this.hud.resize();
