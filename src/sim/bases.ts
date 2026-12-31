@@ -196,6 +196,18 @@ function guns(w: World, s: Struct): void {
     }
   }
   s.target = e ? e.id : -1;
+  // pháo bờ: tàu trong tầm thì bắn tàu trước
+  const ship = s.kind === "coast" ? w.navy?.coastTarget(s, 190) : null;
+  if (ship) {
+    s.target = -1;
+    const g = headingTo(s, ship);
+    s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -0.55, 0.55));
+    if (s.reload > 0 || Math.abs(wrap(g - s.ta)) > 0.1) return;
+    s.reload = G.reload;
+    w.navy!.coastShot(s, s.side as Side, ship, s.ta);
+    w.ev.push({ k: "coastgun", id: s.i, x: s.x, z: s.z, side: s.side as Side, tx: ship.x, tz: ship.z });
+    return;
+  }
   if (!e) return;
   const g = headingTo(s, e);
   s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -0.55, 0.55));

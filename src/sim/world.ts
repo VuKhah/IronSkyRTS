@@ -413,7 +413,7 @@ export class World {
     for (const d of this.divs) if (!d.dead && (T + d.id * 3) % 10 === 0) thinkGeneral(this, d);
     if (T % 10 === 4) for (const b of this.bns) weigh(this, b);
     for (const b of this.bns)
-      if ((T + b.id) % 5 === 0) {
+      if ((T + b.id) % 5 === 0 && !b.div.away) {
         const us = this.alive(b);
         if (!us.length) continue;
         if (b.kind === "tank" || b.kind === "ifv") thinkArmor(this, b, us);
@@ -437,6 +437,7 @@ export class World {
       f(u.z);
       f(u.hp);
     }
+    this.navy?.hash(f);
     f(this.rng.s);
     return h >>> 0;
   }

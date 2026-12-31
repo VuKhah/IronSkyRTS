@@ -19,13 +19,15 @@ export const PLANES: Record<PlaneKind | "heli", PlaneSpec> = {
   valk: { name: "Ném bom Valkyrie", short: "Valkyrie", hp: 230, speed: 46, turn: 1.4, high: 23, flares: 4, shots: 7, refit: 26, cost: 70 },
   heli: { name: "Trực thăng", short: "Trực thăng", hp: 60, speed: 24, turn: 2.4, high: 5, flares: 3, shots: 6, refit: 18, cost: 45 }
 };
-export type MissileKind = "aam" | "sam" | "arm" | "agm" | "cruise" | "nuke";
+export type MissileKind = "aam" | "sam" | "arm" | "agm" | "cruise" | "swarm" | "nuke";
 /** v tốc độ, turn độ ngoặt, burn cháy mấy giây, dmg sát thương. Ngoặt có hạn nên máy bay lượn gấp thì tên lửa trượt thật. */
 export const MISSILES: Record<MissileKind, { v: number; turn: number; burn: number; dmg: number; hp: number }> = {
   aam: { v: 140, turn: 4.2, burn: 1.25, dmg: 62, hp: 1 },
   sam: { v: 128, turn: 3.7, burn: 1.5, dmg: 50, hp: 1 },
   arm: { v: 125, turn: 3.2, burn: 1.9, dmg: 75, hp: 1 },
   agm: { v: 80, turn: 4.2, burn: 1.7, dmg: 0, hp: 1 },
+  /** quả rẻ của tàu tên lửa: bay thành bầy, dụ mồi */
+  swarm: { v: 70, turn: 2.4, burn: 12, dmg: 0, hp: 7 },
   cruise: { v: 58, turn: 1.6, burn: 60, dmg: 0, hp: 22 },
   nuke: { v: 60, turn: 1, burn: 60, dmg: 0, hp: 60 }
 };

@@ -35,7 +35,7 @@ export type Order =
   | { k: "treaty"; nation: number; t: Treaty }
   | { k: "reply"; id: number; yes: boolean }
   | { k: "nuke"; x: number; z: number; sub?: number }
-  | { k: "fleet"; f: number; act: "go" | "attack" | "guard" | "port" | "netAir" | "hunt"; x: number; z: number; ship?: number }
+  | { k: "fleet"; f: number; act: "go" | "attack" | "guard" | "port" | "netAir" | "hunt" | "fire"; x: number; z: number; ship?: number }
   | { k: "ship"; id: number; act: string; x?: number; z?: number; ship?: number }
   | { k: "land"; d: number; x: number; z: number }
   | { k: "pick"; id: string; n: number };
