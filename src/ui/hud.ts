@@ -19,7 +19,7 @@ import { TILT } from "../view/camera";
 import { type Aim, NATION, type Sel } from "./board";
 import { type Desk, freshness, odds, placeOf, SURE_COLOR } from "./desk";
 import { btn, el, esc, ic, mmss, mota, num } from "./dom";
-import { dial } from "./dial";
+import { dial, GOC, RES } from "./dial";
 import { WAVE_ICON } from "./icons";
 import { panel } from "./panels";
 import { pic } from "./pics";
@@ -276,12 +276,12 @@ export class Hud {
   }
   layers(): HTMLElement[] {
     const { d } = this;
-    const L = ([["net", "ray", "Giao thông", "Đường ray, đường bộ, tuyến tiếp tế.", "G"], ["units", "quan", "Đơn vị", "Ký hiệu quân ta và quân địch đã thấy.", "U"], ["see", "mat", "Tầm nhìn", "Chỗ nào ta đang thấy thì sáng.", "V"]] as const).map(([k, icon, name, about, key]) => {
+    const L = ([["net", "duong", "Giao thông", "Đường ray, đường bộ, tuyến tiếp tế.", "G"], ["units", "quan", "Đơn vị", "Ký hiệu quân ta và quân địch đã thấy.", "U"], ["see", "mat", "Tầm nhìn", "Chỗ nào ta đang thấy thì sáng.", "V"]] as const).map(([k, icon, name, about, key]) => {
       const b = btn(ic(icon), () => (d.toggle(k), this.refresh()), "vuong", mota(name, `${about} Phím ${key}.`));
       b.setAttribute("aria-pressed", String(d.layer[k]));
       return b;
     });
-    return [...L, btn(ic("goc"), () => d.turn(), "vuong", mota("Đổi góc nhìn", "Phím F."))];
+    return [...L, btn(ic("khoi"), () => d.turn(), "vuong", mota("Đổi góc nhìn", "Phím F."))];
   }
   private control(): void {
     const { w, me } = this.d;
@@ -295,8 +295,8 @@ export class Hud {
       e.dataset.mo = mo;
       return e;
     };
-    const G = el("div", "dong-ho", `${dial(T.hour, T.wave, T.winter)}<b>${String(Math.floor(T.hour)).padStart(2, "0")}:00</b>`);
-    G.dataset.mo = mota(`Ngày ${T.day}`, `${SEASONS[T.season].name}. ${T.night ? "Đang là ban đêm." : "Đang là ban ngày."}`, { no: "" });
+    const G = el("div", "dong-ho", `${dial(T.hour, T.wave, T.winter, S.rep)}<b>${String(Math.floor(T.hour)).padStart(2, "0")}:00</b>`);
+    G.dataset.mo = mota(`Ngày ${T.day}`, `${SEASONS[T.season].name}. ${T.night ? "Đang là ban đêm." : "Đang là ban ngày."} Thanh màu: danh tiếng ${Math.round(S.rep)}/100, ${repBand(S.rep).name.toLowerCase()}.`, { no: "" });
     const L: HTMLElement[] = [];
     const R = [
       say("troi", `${ic(T.night && T.wave === "none" ? "trang" : WAVE_ICON[T.wave])}<span class="toi">›</span>${ic(now ? WAVE_ICON.none : next ? WAVE_ICON[next.wave] : WAVE_ICON.none)}<b>${mmss((now ? now.to : (next?.from ?? w.t)) - w.t)}</b>`, mota(WAVE_NAME[T.wave], `${WAVE_ABOUT[T.wave]} ${now ? "Sau đó trời quang." : next ? `Sắp tới: ${WAVE_NAME[next.wave].toLowerCase()}.` : ""}`))
@@ -309,7 +309,7 @@ export class Hud {
       ["Đạn", "dan", tr[1], sum[1], "Trong mọi kho của ta."]
     ] as const) {
       const k = v > 0.05 ? "len" : v < -0.05 ? "xuong" : "deu";
-      L.push(say(`cua-cai ${k}`, `${ic(icon)}<b>${num(n)}</b><i></i>`, mota(name, `${more} ${k === "len" ? "Đang tăng." : k === "xuong" ? "Đang giảm." : "Đang ổn."}`)));
+      L.push(say(`cua-cai ${k}`, `${RES[icon]}<b>${num(n)}</b><i></i>`, mota(name, `${more} ${k === "len" ? "Đang tăng." : k === "xuong" ? "Đang giảm." : "Đang ổn."}`)));
     }
     if (!this.thin) {
       const g = el("div", "lop");
@@ -319,7 +319,7 @@ export class Hud {
     const foe: Side = me ? 0 : 1;
     const need = scoreNeed(w);
     const wing = (c: string, side: Side, X: HTMLElement[]): HTMLElement => {
-      const e = el("div", `canh ${c}`);
+      const e = el("div", `canh ${c}`, GOC);
       e.append(...X);
       if (w.rules.points) {
         const v = scoreOf(w, side);

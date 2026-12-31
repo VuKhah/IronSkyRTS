@@ -244,7 +244,7 @@ export const TABS: Tab[] = [
     }
   },
   {
-    id: "tin", icon: "chuong", name: "Tin đã báo", short: "Tin", about: "Những tin vừa trôi qua. Bấm để tới chỗ đó.", show: () => true, count: () => 0,
+    id: "tin", icon: "thu", name: "Tin đã báo", short: "Tin", about: "Những tin vừa trôi qua. Bấm để tới chỗ đó.", show: () => true, count: () => 0,
     body: (h) => {
       const L = h.past.slice(0, 14).map((n) => line({ pic: `<time>${mmss(n.t)}</time>`, c: n.heavy ? "gap" : "", text: esc(n.text), f: () => n.x !== undefined && h.go(n.x, n.z!) }));
       return L.length ? L : [none("Chưa có tin nào")];

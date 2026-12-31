@@ -4,6 +4,9 @@ import type { Wave } from "../sim/types";
 
 const ring = (x: number, y: number, r: number): string => `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0-${r * 2} 0`;
 export const ICON: Record<string, string> = {
+  duong: "M9 3C9 10 6 14 3 21M16 3c0 7 3 11 6 18M12.5 4v3M12.500 10.500v3M12.500 17v3.500",
+  khoi: "M4 7.500l8-4.500 8 4.500v9L12 21l-8-4.500zM4 7.500l8 4.500 8-4.500M12 12v9",
+  thu: "M3 6h18v12H3zM3 6.500l9 7 9-7",
   ray: "M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10",
   quan: "M3 6h18v12H3zM3 6l18 12M21 6L3 18",
   mat: `M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z${ring(12, 12, 3)}`,
