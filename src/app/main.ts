@@ -9,6 +9,7 @@ import { type FreeOptions, freeSetup, RIVALS } from "../content/free";
 import { FREE_MAPS } from "../content/maps/tu-do";
 import { Game } from "../sim/game";
 import { btn, el, esc, onEveryClick } from "../ui/dom";
+import { tips } from "../ui/tip";
 import { Sound } from "../sound/ears";
 import { type Assets, loadAssets } from "../view/assets";
 import { Battle } from "./battle";
@@ -24,6 +25,7 @@ const app = document.getElementById("app")!;
 const touch = matchMedia("(pointer: coarse)").matches;
 const small = settings.quality === "low" || (settings.quality === "auto" && touch && Math.min(screen.width, screen.height) <= 820);
 let battle: Battle | null = null;
+tips();
 const ears = new Sound(settings);
 
 function show(...n: HTMLElement[]): void {
@@ -180,7 +182,7 @@ function menu(b: Battle, meta: Omit<Saved, "v" | "log" | "tick" | "at">): void {
   b.hud.modal(p);
 }
 function keys(close: () => void): HTMLElement {
-  const p = el("div", "hop-to phim", `<h2>Phím tắt</h2><dl>${([["Bấm ký hiệu", "Mở bảng của sư đoàn, công trình, vùng đất"], ["Kéo từ ký hiệu", "Vẽ mũi tên: thả ở đất địch là đánh, đất ta là tới đứng"], ["Chuột phải, chạm giữ", "Ra lệnh nhanh cho thứ đang chọn"], ["Cuộn, chụm hai ngón", "Phóng to, thu nhỏ"], ["Phím cách", "Tạm dừng. Vẫn ra lệnh được"], ["1, 2, 3", "Tốc độ"], ["C", "Bảng điều khiển"], ["Tab", "Sư đoàn kế tiếp"], ["Enter", "Ký tờ đang mở"], ["G, U, V", "Bật tắt giao thông, đơn vị, tầm nhìn"], ["F", "Đổi góc nhìn"]] as [string, string][]).map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl>`);
+  const p = el("div", "hop-to phim", `<h2>Phím tắt</h2><dl>${([["Bấm ký hiệu", "Mở bảng của sư đoàn, công trình, vùng đất"], ["Kéo từ ký hiệu", "Vẽ mũi tên: thả ở đất địch là đánh, đất ta là tới đứng"], ["Chuột phải, chạm giữ", "Ra lệnh nhanh cho thứ đang chọn"], ["Cuộn, chụm hai ngón", "Phóng to, thu nhỏ"], ["Phím cách", "Tạm dừng. Vẫn ra lệnh được"], ["1, 2, 3", "Tốc độ"], ["Chuột phải lên nút", "Đọc xem nó làm gì. Trên điện thoại thì chạm giữ"], ["C", "Cất hoặc bày lại các ô"], ["Tab", "Sư đoàn kế tiếp"], ["Enter", "Ký tờ đang mở"], ["G, U, V", "Bật tắt giao thông, đơn vị, tầm nhìn"], ["F", "Đổi góc nhìn"]] as [string, string][]).map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl>`);
   p.append(btn("Xong", close, "chinh"));
   return p;
 }
@@ -220,6 +222,11 @@ function over(b: Battle, meta: Omit<Saved, "v" | "log" | "tick" | "at">): void {
 
 // ==================== MỞ TRANG ====================
 onEveryClick(() => ears.play("nut"));
+// Chờ phông rồi mới hiện chữ: phông thay chưa kịp đổi thì dấu tiếng Việt rời khỏi chữ. Mạng chậm thì chờ tối đa 2 giây.
+await Promise.race([
+  Promise.all(["500 16px 'IS Chu'", "600 16px 'IS Chu'", "700 16px 'IS Chu'", "500 16px 'IS Giay'", "700 16px 'IS Giay'", "italic 500 16px 'IS Giay'"].map((f) => document.fonts.load(f, "aỎế"))).catch(() => {}),
+  new Promise((r) => setTimeout(r, 2000))
+]);
 const q = new URLSearchParams(location.search);
 if (q.has("man")) {
   // chỉ để thử: ?man=3 vào thẳng màn 3

@@ -50,7 +50,7 @@ export const M02: Mission = {
       s.at(68, () => w.air.order(bom, { x: 352, z: 254, name: "đường ray", spot: true }, true));
       s.when(() => w.supply.links.some((l) => l.cutUntil > w.t), () => {
         s.say("Quartermaster", "Chúng ném trúng ray. Thợ của tôi đang ra. Nếu gấp thì ký cho họ Dồn sức sửa, ở tab Chiêu thức.");
-        s.hint("tab", {});
+        s.hint("tab", { id: 4 });
         s.at(w.t + 14, () => s.hint("none"));
       });
       let probe: Division | null = null;

@@ -68,6 +68,13 @@ export const ICON: Record<string, string> = {
   thoat: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4",
   lai: "M4 12a8 8 0 1 0 3-6M4 4v5h5",
   cai: `${ring(12, 12, 3)}M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2`,
+  danh: `${ring(12, 12, 6)}M12 2v7M12 15v7M2 12h7M15 12h7`,
+  toi: "M4 20L18 6M9 5h10v10",
+  rut: "M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3",
+  chuong: "M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4M12 3v2",
+  lop: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+  cong: "M12 4v16M4 12h16",
+  linh: `${ring(12, 6, 3.4)}M5 21c0-9 14-9 14 0`,
   dongho: `${ring(12, 12, 9)}M12 6v6l4 3`
 };
 export const STRUCT_ICON: Record<StructKind, string> = {

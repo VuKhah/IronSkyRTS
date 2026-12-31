@@ -122,7 +122,7 @@ export const M03: Mission = {
       s.at(3, () => {
         s.say("Lam", "Mở tab Tình báo. Đội trinh sát đi bộ, chậm mà thấy hết. Máy bay quét nhanh nhưng mưa che mất nửa mắt.");
         s.at(w.t + 9, () => s.say("Thunderclap", "Đường băng ngập tới mắt cá. Mưa tạnh tôi mới cất cánh được. Trước đó phải nhờ lính bộ."));
-        s.hint("tab", {});
+        s.hint("tab", { id: 3 });
         s.at(w.t + 16, () => s.hint("none"));
       });
       for (const q of L) st(w, `nha${q.i}`).seen[0] = 0;

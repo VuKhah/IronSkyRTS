@@ -1,4 +1,4 @@
-/** GIAO DIỆN TRONG TRẬN. Màn hình luôn sạch: bảng điều khiển ẩn sau một tay nắm, tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
+/** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
 import { GENERALS, PLAN_NAME } from "../content/generals";
@@ -18,9 +18,10 @@ import type { Division, Ev } from "../sim/types";
 import { TILT } from "../view/camera";
 import { type Aim, NATION, type Sel } from "./board";
 import { type Desk, freshness, odds, placeOf, SURE_COLOR } from "./desk";
-import { btn, el, esc, ic, mmss, num } from "./dom";
+import { btn, el, esc, ic, mmss, mota, num } from "./dom";
 import { WAVE_ICON } from "./icons";
 import { panel } from "./panels";
+import { pic } from "./pics";
 import { face, hasFace } from "./portrait";
 import { TABS, type TabId } from "./tabs";
 
@@ -32,7 +33,10 @@ interface News {
   kind: string;
   n: number;
   left: number;
+  t: number;
 }
+/** tin lớn nhưng là tin mừng: không tô đỏ */
+const GOOD = ["take", "lead", "broke"];
 interface Line {
   who: string;
   text: string;
@@ -50,8 +54,9 @@ const REP_COLOR: Record<string, string> = { "Đồng minh": "#4a90d9", "Phát tr
 
 export class Hud {
   readonly root = el("div", "ui");
-  readonly tay = el("button", "tay");
-  readonly dk = el("section", "bang dk");
+  readonly thanh = el("div", "bang thanh");
+  readonly ben = el("nav", "ben");
+  readonly cua = el("div", "cua");
   readonly goc = el("div", "goc");
   readonly viec = el("div", "viec");
   readonly tin = el("div", "tin-moi");
@@ -61,8 +66,12 @@ export class Hud {
   readonly thoai = el("div", "thoai");
   readonly bao = el("div", "bao");
   readonly hop = el("div", "hop");
-  open = false;
-  tab: TabId | null = null;
+  /** các ô đang mở, ô mở trước đứng trước */
+  wins: TabId[] = [];
+  private kept: TabId[] = ["quan"];
+  private readonly frames = new Map<TabId, { box: HTMLElement; body: HTMLElement; n: HTMLElement }>();
+  /** tin đã báo, mới nhất đứng đầu */
+  readonly past: News[] = [];
   split: { d: number; bns: number[] } | null = null;
   note = -1;
   thin = false;
@@ -73,7 +82,6 @@ export class Hud {
   private news: News[] = [];
   private lines: Line[] = [];
   private line: { l: Line; left: number } | null = null;
-  private stock = -1;
   private dirty = true;
   private slowAt = 0;
   private pressing = false;
@@ -86,20 +94,19 @@ export class Hud {
 
   constructor(readonly d: Desk) {
     const { root } = this;
-    for (const [e, id] of [[this.viec, "viec"], [this.goc, "goc"], [this.tin, "tin"], [this.thoai, "thoai"], [this.sd, "sd"], [this.giay, "giay"], [this.dk, "dk"], [this.tay, "tay"], [this.ngam, "ngam"], [this.bao, "bao"], [this.hop, "hop"]] as const) {
+    for (const [e, id] of [[this.viec, "viec"], [this.goc, "goc"], [this.tin, "tin"], [this.thoai, "thoai"], [this.sd, "sd"], [this.giay, "giay"], [this.cua, "cua"], [this.ben, "ben"], [this.thanh, "thanh"], [this.ngam, "ngam"], [this.bao, "bao"], [this.hop, "hop"]] as const) {
       e.id = id;
       root.append(e);
     }
-    this.sd.hidden = this.dk.hidden = this.giay.hidden = this.ngam.hidden = this.hop.hidden = this.bao.hidden = this.thoai.hidden = true;
+    this.sd.hidden = this.giay.hidden = this.ngam.hidden = this.hop.hidden = this.bao.hidden = this.thoai.hidden = true;
     this.tin.setAttribute("role", "status");
-    this.tay.dataset.chi = "tay";
-    this.tay.onclick = () => this.openTab(this.tab ?? (this.waiting() ? "ky" : null));
     root.addEventListener("pointerdown", () => (this.pressing = true), true);
     for (const e of ["pointerup", "pointercancel"]) window.addEventListener(e, this.release, true);
     d.board.onSelect = (s) => this.select(s);
     d.board.onPaper = (id) => this.openPaper(id);
     d.board.onAlert = (x, z) => this.go(x, z);
     this.corner();
+    if (window.innerHeight > 480) this.wins = ["quan"];
   }
   private readonly release = (): void => {
     setTimeout(() => (this.pressing = false), 30);
@@ -134,31 +141,38 @@ export class Hud {
       this.slow();
     }
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.bao.hidden = true;
-    if (!this.d.paused || this.news.some((n) => !n.heavy)) {
+    {
       let gone = false;
-      for (const n of this.news) if (!n.heavy && (n.left -= dt) <= 0) gone = true;
+      for (const n of this.news) if ((!n.heavy || !this.d.paused) && (n.left -= dt) <= 0) gone = true;
       if (gone) {
-        this.news = this.news.filter((n) => n.heavy || n.left > 0);
+        this.news = this.news.filter((n) => n.left > 0);
         this.drawNews();
       }
     }
     if (this.line && (this.line.left -= dt) <= 0) this.nextLine();
     this.placePaper();
   }
-  /** Đổi nội dung một bảng chỉ khi thật sự khác, để nút không bị thay dưới ngón tay và thanh cuộn không nhảy. */
+  /** Đổi nội dung một bảng: chỗ nào khác mới thay chỗ đó, để ảnh không nháy và thanh cuộn không nhảy. */
   private swap(box: HTMLElement, nodes: HTMLElement[]): void {
     const t = el("div");
     t.append(...nodes);
-    if (box.dataset.html === t.innerHTML && box.childElementCount === t.childElementCount) {
-      const a = box.querySelectorAll("canvas");
-      t.querySelectorAll("canvas").forEach((c, i) => a[i]?.getContext("2d")?.drawImage(c, 0, 0));
-      return;
-    }
-    const old = box.querySelector(".cuon")?.scrollTop ?? box.scrollTop;
-    box.dataset.html = t.innerHTML;
-    box.replaceChildren(...t.childNodes);
-    const c = box.querySelector(".cuon") ?? box;
-    c.scrollTop = old;
+    this.patch(box, t);
+  }
+  private patch(a: Element, b: Element): void {
+    // viền nhấp nháy của lời chỉ dẫn gắn sau, không tính là khác
+    const plain = (e: Element): string => e.outerHTML.replace(/ class="chi"| chi(?=")/g, "");
+    const A = [...a.children];
+    const B = [...b.children];
+    if (A.length !== B.length) return a.replaceChildren(...b.childNodes);
+    A.forEach((x, i) => {
+      const y = B[i];
+      if (y.tagName === "CANVAS") return x.replaceWith(y);
+      if (plain(x) === y.outerHTML && !y.querySelector("canvas")) return;
+      const box = x.tagName === "DIV" && y.tagName === "DIV" && y.children.length > 0 && y.childNodes.length === y.children.length;
+      if (!box) return x.replaceWith(y);
+      if (x.className !== y.className) x.className = y.className;
+      this.patch(x, y);
+    });
   }
   private slow(): void {
     const { board } = this.d;
@@ -178,25 +192,25 @@ export class Hud {
     if (this.paper >= 0) this.drawPaper();
     const C = this.root.classList;
     C.toggle("dang-ngam", !!board.aim || !!this.confirm);
-    C.toggle("mo-dk", this.open);
     C.toggle("mo-sd", !this.sd.hidden);
     C.toggle("mo-giay", this.paper >= 0);
-    this.tay.hidden = this.open || !!board.aim || !!this.confirm;
+    C.toggle("co-diem", !!this.d.w.rules.points);
     const S = this.sd.hidden ? null : this.sd.getBoundingClientRect();
     const under = S && !this.thin ? S.height : 0;
     this.d.cam.low = (under / this.d.cam.px) * 0.9;
-    this.root.style.setProperty("--cao", `${Math.round(under)}px`);
+    // lời thoại và dòng báo nhường chỗ cho bảng ở đáy, kể cả thanh đang hỏi
+    this.root.style.setProperty("--cao", `${Math.round(this.ngam.hidden ? under : this.ngam.offsetHeight + 14)}px`);
     const aside = S && this.thin ? S.width : 0;
     this.d.cam.left = (aside / this.d.cam.px) * 0.6;
     this.root.style.setProperty("--trai", `${Math.round(aside)}px`);
-    this.root.style.setProperty("--dk", `${this.open ? Math.round(this.dk.offsetHeight) : 0}px`);
+    this.root.style.setProperty("--phai", `${!this.ngam.hidden ? 0 : Math.round(this.aside())}px`);
     this.showHint();
   }
   private shut(f: () => void): HTMLElement {
     return btn("×", f, "x", "Đóng");
   }
 
-  // ==================== TAY NẮM VÀ BẢNG ĐIỀU KHIỂN ====================
+  // ==================== THANH TÌNH HÌNH, CỘT MỤC, CÁC Ô ====================
   waiting(): number {
     const { w, me } = this.d;
     return w.staff.list(me).length + (w.script?.question ? 1 : 0) + (w.diplomacy?.asks.filter((a) => a.side === me && a.state === "open").length ?? 0);
@@ -212,17 +226,27 @@ export class Hud {
   lockedBuild(k: StructKind): boolean {
     return this.d.w.noBuild.has(k);
   }
-  openTab(t: TabId | null): void {
-    this.open = true;
-    this.tab = t;
-    this.d.board.sel = null;
-    this.split = null;
-    this.closePaper();
+  /** Mở một ô. Màn hình hẹp thì ô mở trước nhường chỗ. */
+  openTab(t: TabId): void {
+    if (this.wins.includes(t)) return;
+    this.wins.push(t);
+    const most = !this.thin ? 9 : window.innerWidth >= 800 && this.sd.hidden ? 2 : 1;
+    while (this.wins.length > most) this.wins.shift();
+    this.refresh();
+  }
+  closeTab(t: TabId): void {
+    this.wins = this.wins.filter((q) => q !== t);
+    this.refresh();
+  }
+  /** Cất hết các ô, hoặc bày lại đúng những ô vừa cất. */
+  flip(): void {
+    if (this.wins.length) {
+      this.kept = this.wins;
+      this.wins = [];
+    } else this.wins = [...this.kept];
     this.refresh();
   }
   closeAll(): void {
-    this.open = false;
-    this.tab = null;
     this.closePaper();
     this.unselect();
   }
@@ -233,70 +257,96 @@ export class Hud {
     if (board.aim) return this.endAim(true), true;
     if (this.confirm) return this.endConfirm(), true;
     if (this.paper >= 0) return this.closePaper(), true;
-    if (this.open || board.sel) return this.closeAll(), true;
+    if (board.sel) return this.closeAll(), true;
+    if (this.wins.length) return this.flip(), true;
     return false;
   }
+  layers(): HTMLElement[] {
+    const { d } = this;
+    const L = ([["net", "ray", "Giao thông", "Đường ray, đường bộ, tuyến tiếp tế.", "G"], ["units", "quan", "Đơn vị", "Ký hiệu quân ta và quân địch đã thấy.", "U"], ["see", "mat", "Tầm nhìn", "Chỗ nào ta đang thấy thì sáng.", "V"]] as const).map(([k, icon, name, about, key]) => {
+      const b = btn(ic(icon), () => (d.toggle(k), this.refresh()), "vuong", mota(name, `${about} Phím ${key}.`));
+      b.setAttribute("aria-pressed", String(d.layer[k]));
+      return b;
+    });
+    return [...L, btn(ic("goc"), () => d.turn(), "vuong", mota("Đổi góc nhìn", "Phím F."))];
+  }
   private control(): void {
-    const { w, me, layer } = this.d;
+    const { w, me } = this.d;
     const S = w.sides[me];
-    const band = repBand(S.rep).name;
-    this.root.style.setProperty("--rep", REP_COLOR[band]);
-    const n = this.waiting();
-    const t = `${ic("tuong")}<span>Chỉ huy</span>${n ? `<span class="dem">${n}</span>` : ""}`;
-    if (this.tay.dataset.h !== t) {
-      this.tay.dataset.h = t;
-      this.tay.innerHTML = t;
-      this.tay.setAttribute("aria-label", `Mở bảng điều khiển, ${n} việc chờ`);
-    }
-    this.dk.hidden = !this.open || !!this.d.board.aim || !!this.confirm;
-    if (this.dk.hidden) return;
+    this.root.style.setProperty("--rep", REP_COLOR[repBand(S.rep).name]);
     const T = w.sky;
     const now = w.weather.now();
     const next = w.weather.next();
-    const bar = el("div", "thanh");
+    const say = (c: string, h: string, mo: string): HTMLElement => {
+      const e = el("div", c, h);
+      e.dataset.mo = mo;
+      return e;
+    };
     const turn = ((T.hour - 12) / 24) * 360;
-    bar.append(el("div", "gio", `<i class="dia" style="transform:rotate(${Math.round(turn)}deg)"></i><div><h3><span class="an-hep">Ngày ${T.day},</span> ${String(Math.floor(T.hour)).padStart(2, "0")}:00</h3><small>${SEASONS[T.season].name}</small></div>`));
-    const W = btn(`${ic(T.night && T.wave === "none" ? "trang" : WAVE_ICON[T.wave])}<span class="toi">→</span>${ic(now ? WAVE_ICON.none : next ? WAVE_ICON[next.wave] : WAVE_ICON.none)}<small>${mmss((now ? now.to : (next?.from ?? w.t)) - w.t)}</small>`, () => this.toast(`${WAVE_NAME[T.wave]}: ${WAVE_ABOUT[T.wave]} ${now ? "Sau đó trời quang." : next ? `Sắp tới: ${WAVE_NAME[next.wave].toLowerCase()}.` : ""}`), "kho", "Thời tiết");
-    bar.append(W);
+    const L = [
+      say("gio", `<i class="dia" style="transform:rotate(${Math.round(turn)}deg)"></i><b>${String(Math.floor(T.hour)).padStart(2, "0")}:00</b>`, mota(`Ngày ${T.day}`, `${SEASONS[T.season].name}. ${T.night ? "Đang là ban đêm." : "Đang là ban ngày."}`)),
+      say("troi", `${ic(T.night && T.wave === "none" ? "trang" : WAVE_ICON[T.wave])}<span class="toi">›</span>${ic(now ? WAVE_ICON.none : next ? WAVE_ICON[next.wave] : WAVE_ICON.none)}<b>${mmss((now ? now.to : (next?.from ?? w.t)) - w.t)}</b>`, mota(WAVE_NAME[T.wave], `${WAVE_ABOUT[T.wave]} ${now ? "Sau đó trời quang." : next ? `Sắp tới: ${WAVE_NAME[next.wave].toLowerCase()}.` : ""}`))
+    ];
     const sum = w.supply.total[me];
     const tr = w.supply.trend[me];
-    const K: [string, string, number, string][] = [
-      ["Quân phí", "tien", S.income > 0 ? 1 : -1, `${num(S.money)}, thêm ${num(S.income)} mỗi phút`],
-      ["Dầu", "dau", tr[0], `${num(sum[0])} trong kho`],
-      ["Đạn", "dan", tr[1], `${num(sum[1])} trong kho`]
-    ];
-    K.forEach(([name, icon, v, more], i) => {
+    for (const [name, icon, v, n, more] of [
+      ["Quân phí", "tien", S.income > 0 ? 1 : -1, S.money, `Thêm ${num(S.income)} mỗi phút.`],
+      ["Dầu", "dau", tr[0], sum[0], "Trong mọi kho của ta."],
+      ["Đạn", "dan", tr[1], sum[1], "Trong mọi kho của ta."]
+    ] as const) {
       const k = v > 0.05 ? "len" : v < -0.05 ? "xuong" : "deu";
-      const show = this.stock === i || i === 0;
-      bar.append(btn(`${ic(icon)}<span class="ten">${show ? (i === 0 ? num(S.money) : more) : name}</span><b class="${k}">${k === "len" ? "▲" : k === "xuong" ? "▼" : "–"}</b>`, () => {
-        this.stock = this.stock === i ? -1 : i;
-        if (this.thin || i === 0) this.toast(`${name}: ${more}.`);
-        this.refresh();
-      }, "kho", `${name}: ${more}`));
-    });
-    if (w.rules.points) bar.append(el("div", "diem", `<span class="an-nho">Điểm:</span> ta <b class="ta">${scoreOf(w, me)}</b>, địch <b class="dich">${scoreOf(w, me ? 0 : 1)}</b>, cần <b>${scoreNeed(w)}</b>`));
-    const L = el("div", "lop");
-    for (const [k, icon, name] of [["net", "ray", "Giao thông"], ["units", "quan", "Đơn vị"], ["see", "mat", "Tầm nhìn"]] as const) {
-      const b = btn(`${ic(icon)}<span class="an-nho">${name}</span>`, () => (this.d.toggle(k), this.refresh()), "", `Bật tắt lớp ${name.toLowerCase()}`);
-      b.setAttribute("aria-pressed", String(layer[k]));
-      L.append(b);
+      L.push(say(`cua-cai ${k}`, `${ic(icon)}<b>${num(n)}</b><i></i>`, mota(name, `${more} ${k === "len" ? "Đang tăng." : k === "xuong" ? "Đang giảm." : "Đang ổn."}`)));
     }
-    L.append(btn(ic("goc"), () => this.d.turn(), "", "Đổi góc nhìn"));
-    bar.append(L);
-    const tabs = el("div", "tabs");
+    if (w.rules.points) L.push(say("diem", `<b class="ta">${scoreOf(w, me)}</b><span class="thang"><i style="width:${Math.min(100, (scoreOf(w, me) / scoreNeed(w)) * 50)}%"></i><u style="width:${Math.min(100, (scoreOf(w, me ? 0 : 1) / scoreNeed(w)) * 50)}%"></u></span><b class="dich">${scoreOf(w, me ? 0 : 1)}</b>`, mota("Điểm", `Ta ${scoreOf(w, me)}, địch ${scoreOf(w, me ? 0 : 1)}. Bên nào chạm vạch giữa (${scoreNeed(w)} điểm) và giữ được thì thắng.`)));
+    if (!this.thin) {
+      const g = el("div", "lop");
+      g.append(...this.layers());
+      L.push(g);
+    }
+    this.swap(this.thanh, L);
+
+    const B: HTMLElement[] = [];
     for (const t of TABS) {
       if (!t.show(this)) continue;
       const c = t.count(this);
-      const b = btn(`${ic(t.icon)}${t.name}${c ? `<span class="dem">${c}</span>` : ""}`, () => ((this.tab = this.tab === t.id ? null : t.id), this.refresh()));
+      const on = this.wins.includes(t.id);
+      const b = btn(`${ic(t.icon)}<span>${t.short}</span>${c ? `<em>${c}</em>` : ""}`, () => (this.wins.includes(t.id) ? this.closeTab(t.id) : this.openTab(t.id)), "", mota(t.name, t.about));
       b.dataset.chi = `tab:${t.id}`;
-      b.setAttribute("aria-pressed", String(this.tab === t.id));
-      tabs.append(b);
+      b.setAttribute("aria-pressed", String(on));
+      B.push(b);
     }
-    const body = el("div", "trong cuon");
-    const cur = TABS.find((q) => q.id === this.tab && q.show(this));
-    if (cur) body.append(...cur.rows(this));
-    else body.hidden = true;
-    this.swap(this.dk, [bar, tabs, body, btn(ic("hong"), () => this.closeAll(), "dong-lai", "Cất bảng điều khiển")]);
+    this.swap(this.ben, B);
+
+    for (const [id, f] of this.frames)
+      if (!this.wins.includes(id)) {
+        f.box.remove();
+        this.frames.delete(id);
+      }
+    for (const id of this.wins) {
+      const t = TABS.find((q) => q.id === id);
+      if (!t || !t.show(this)) {
+        this.closeTab(id);
+        continue;
+      }
+      let f = this.frames.get(id);
+      if (!f) {
+        f = { box: el("section", `bang o-nho o-${id}`), body: el("div", "ruot cuon"), n: el("em") };
+        const head = el("header", "", `${ic(t.icon)}<h4>${t.name}</h4>`);
+        head.append(f.n, btn("×", () => this.closeTab(id), "x", `Cất ô ${t.name}`));
+        f.box.append(head, f.body);
+        this.frames.set(id, f);
+        this.cua.append(f.box);
+      }
+      const c = t.count(this);
+      f.n.textContent = c ? String(c) : "";
+      this.swap(f.body, t.body(this));
+    }
+  }
+  /** Phần mép phải đang bị các ô che. */
+  private aside(): number {
+    let x = window.innerWidth;
+    for (const f of this.frames.values()) x = Math.min(x, f.box.getBoundingClientRect().left);
+    return x < window.innerWidth ? window.innerWidth - x : 0;
   }
   private corner(): void {
     const { d } = this;
@@ -347,8 +397,7 @@ export class Hud {
     if (s.k === "fleet") this.note = board.pickShip;
     board.pickShip = -1;
     board.sel = s;
-    this.open = false;
-    this.tab = null;
+    if (this.thin) this.wins = [];
     this.closePaper();
     this.d.sound("chon");
     this.dirty = true;
@@ -362,7 +411,6 @@ export class Hud {
     this.split = null;
     this.note = -1;
     this.sd.hidden = true;
-    this.sd.dataset.html = "";
     this.dirty = true;
   }
   /** Đưa máy quay tới một chỗ, chỗ đó nằm giữa phần bàn còn trống chứ không phải dưới bảng. */
@@ -380,11 +428,9 @@ export class Hud {
   private offset(): [number, number] {
     const H = window.innerHeight;
     let L = 0;
-    let T = 0;
     let B = 0;
     if (!this.sd.hidden) this.thin ? (L = this.sd.offsetWidth) : (B = this.sd.offsetHeight);
-    if (!this.dk.hidden) T = this.dk.offsetHeight;
-    return [L / 2, Math.max(-H * 0.3, Math.min(H * 0.3, (T - B) / 2))];
+    return [(L - this.aside()) / 2, Math.max(-H * 0.3, -B / 2)];
   }
 
   // ==================== NGẮM CHỖ TRÊN BÀN ====================
@@ -392,7 +438,6 @@ export class Hud {
     this.endConfirm();
     this.d.board.aim = a;
     this.d.board.hover = null;
-    this.open = false;
     this.closePaper();
     this.ngam.className = "bang ngam";
     this.ngam.replaceChildren(el("span", "", a.text), btn("Hủy", () => this.endAim(true)));
@@ -646,7 +691,7 @@ export class Hud {
     if (w.sides[me].money < S.cost!) return this.toast(`Thiếu quân phí: cần ${S.cost}.`);
     this.startAim({
       text: `Chọn chỗ đặt ${S.name}`, r: Math.max(S.w, S.d) * 0.62, r2: kind === "sam" ? 130 : kind === "flak" ? 54 : kind === "radar" ? 200 : kind === "tower" ? 68 : kind === "coast" ? 120 : kind === "depot" || kind === "station" ? 350 : undefined,
-      label: (x, z) => whyNotBuild(w, me, kind, x, z) || "Đặt được", cancel: () => this.openTab("xay"),
+      label: (x, z) => whyNotBuild(w, me, kind, x, z) || "Đặt được",
       pick: (x, z) => {
         const no = whyNotBuild(w, me, kind, x, z);
         if (no) return this.toast(no);
@@ -710,10 +755,9 @@ export class Hud {
     if (!p) return this.toast("Tờ này đã được rút lại.");
     this.endConfirm();
     this.unselect();
-    this.open = false;
-    this.tab = null;
+    if (this.thin) this.wins = [];
     this.paper = id;
-    this.giay.dataset.html = "";
+    this.giay.replaceChildren();
     this.giay.hidden = false;
     this.d.sound("giay");
     this.drawPaper();
@@ -777,14 +821,16 @@ export class Hud {
     const xs = L.map((p) => p[0]);
     const zs = L.map((p) => p[1]);
     const W = paper ? this.giay.offsetWidth + 60 : 0;
-    const w = cam.w - W - 120;
+    // mũi tên phải nằm trọn trong phần bàn không bị các ô che
+    const R = this.ngam.hidden ? this.aside() : 0;
+    const w = cam.w - W - R - 120;
     const h = cam.h - (paper ? 120 : 220);
     const dx = Math.max(...xs) - Math.min(...xs);
     const dz = (Math.max(...zs) - Math.min(...zs)) * Math.sin(TILT);
     const span = Math.max(240, Math.min(cam.max, Math.max((dx / w) * cam.w, (dz / h) * cam.w)));
     const right = L[L.length - 1][0] >= L[0][0];
     const k = span / cam.w;
-    cam.jump((Math.max(...xs) + Math.min(...xs)) / 2 + (paper ? (right ? -1 : 1) * (W / 2) * k : 0), (Math.max(...zs) + Math.min(...zs)) / 2 + (paper ? 0 : 30 * k), span);
+    cam.jump((Math.max(...xs) + Math.min(...xs)) / 2 + (paper ? (right ? -1 : 1) * (W / 2) * k : 0) + (R / 2) * k, (Math.max(...zs) + Math.min(...zs)) / 2 + (paper ? 0 : 30 * k), span);
   }
   private placePaper(): void {
     if (this.paper < 0) return;
@@ -796,8 +842,12 @@ export class Hud {
     const W = this.giay.offsetWidth;
     const H = this.giay.offsetHeight;
     const x = p.p.x >= u.x ? q.x - W - 78 : q.x + 92;
-    this.giay.style.left = `${Math.round(Math.max(8, Math.min(cam.w - W - 8, x)))}px`;
-    this.giay.style.top = `${Math.round(Math.max(8, Math.min(cam.h - H - 8, q.y - H / 2)))}px`;
+    const left = Math.max(8, Math.min(cam.w - W - Math.max(68, this.aside() + 8), x));
+    // lời thoại đang nói thì tờ giấy nằm trên nó, còn chỗ thì mới nhường được
+    const L = this.thoai.hidden ? null : this.thoai.getBoundingClientRect();
+    const low = L && left < L.right && left + W > L.left ? Math.max(H + 8, L.top - 8) : cam.h - 8;
+    this.giay.style.left = `${Math.round(left)}px`;
+    this.giay.style.top = `${Math.round(Math.max(8, Math.min(low - H, q.y - H / 2)))}px`;
   }
 
   // ==================== HỘP GIỮA MÀN HÌNH ====================
@@ -843,9 +893,9 @@ export class Hud {
       const a = el("div", "mau");
       for (const t of Object.values(DIVISIONS).filter((q) => !q.script)) {
         const all: UnitKind[] = [...t.a, ...t.b, ...Array<UnitKind>(t.inf).fill("inf"), ...Array<UnitKind>(t.arty).fill("arty"), ...Array<UnitKind>(t.rocket).fill("rocket"), ...Array<UnitKind>(t.aa).fill("aa"), ...Array<UnitKind>(t.heli).fill("heli")];
-        const n: Record<string, number> = {};
-        for (const k of all) n[UNITS[k].short] = (n[UNITS[k].short] ?? 0) + 1;
-        const b = btn(`<h3>${t.name}<em>${t.cost}</em></h3><small>${t.about}</small><small class="gom">${Object.entries(n).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ")}</small>`, () => ((T = t.id), draw()));
+        const n = new Map<UnitKind, number>();
+        for (const k of all) n.set(k, (n.get(k) ?? 0) + 1);
+        const b = btn(`<h3>${t.name}<em>${t.cost}</em></h3><span class="gom">${[...n].map(([k, v]) => `<span>${pic(k)}<b>×${v}</b></span>`).join("")}</span>`, () => ((T = t.id), draw()), "", mota(t.name, `${t.about} ${[...n].map(([k, v]) => `${v} ${UNITS[k].short.toLowerCase()}`).join(", ")}.`, { cost: t.cost }));
         b.setAttribute("aria-pressed", String(T === t.id));
         a.append(b);
       }
@@ -915,26 +965,23 @@ export class Hud {
       same.text = e.text!;
       same.x = e.x;
       same.z = e.z;
-    } else this.news.unshift({ text: e.text!, x: e.x, z: e.z, heavy: pri >= 7, kind, n: 1, left: 7 });
+    } else this.news.unshift({ text: e.text!, x: e.x, z: e.z, heavy: pri >= 7, kind, n: 1, left: pri >= 7 ? 13 : 6, t: this.d.w.t });
+    this.past.unshift({ text: e.text!, x: e.x, z: e.z, heavy: pri >= 7 && !GOOD.includes(kind), kind, n: 1, left: 0, t: this.d.w.t });
+    if (this.past.length > 30) this.past.length = 30;
     if (this.news.length > 9) this.news.length = 9;
     this.drawNews();
   }
   private drawNews(): void {
-    const m = this.thin ? 1 : 3;
-    const L = [...this.news].sort((a, b) => Number(b.heavy) - Number(a.heavy));
-    const drop = (n: News): void => {
-      this.news = this.news.filter((q) => q !== n);
-      this.drawNews();
-    };
-    const out = L.slice(0, m).map((n) => {
-      const b = btn(`<span>${esc(n.text)}${n.n > 1 ? ` (${n.n} lần)` : ""}${this.thin && L.length > 1 ? `, còn ${L.length - 1} tin` : ""}</span>${n.x !== undefined ? "<em>Tới xem</em>" : ""}`, () => {
-        drop(n);
+    const L = [...this.news].sort((a, b) => Number(b.heavy) - Number(a.heavy)).slice(0, this.thin ? 1 : 3);
+    this.tin.replaceChildren(...L.map((n) => {
+      const good = GOOD.includes(n.kind);
+      const b = btn(`${ic(n.heavy ? (good ? "co" : "dich") : "chuong")}<span>${esc(n.text)}${n.n > 1 ? ` <small>×${n.n}</small>` : ""}</span>`, () => {
+        this.news = this.news.filter((q) => q !== n);
+        this.drawNews();
         if (n.x !== undefined) this.go(n.x, n.z!);
-      }, `mot-tin ${n.heavy ? "nang" : ""}`);
+      }, `mot-tin ${n.heavy ? (good ? "mung" : "nang") : ""}`);
       return b;
-    });
-    if (L.length > m && !this.thin) out.push(btn(`<span>Còn ${L.length - m} tin nữa</span><em>Bỏ qua hết</em>`, () => ((this.news = []), this.drawNews()), "mot-tin"));
-    this.tin.replaceChildren(...out);
+    }));
   }
   private nextLine(): void {
     const l = this.lines.shift();
@@ -968,7 +1015,7 @@ export class Hud {
         case "news":
           if (!mine || !e.text) break;
           this.addNews(e);
-          if (e.x !== undefined && (e.pri ?? 0) >= 5) board.alerts.push({ x: e.x, z: e.z!, t: 0, kind: (e.pri ?? 0) >= 7 && !["take", "lead", "broke"].includes(e.kind ?? "") ? "bad" : "spot" });
+          if (e.x !== undefined && (e.pri ?? 0) >= 5) board.alerts.push({ x: e.x, z: e.z!, t: 0, kind: (e.pri ?? 0) >= 7 && !GOOD.includes(e.kind ?? "") ? "bad" : "spot" });
           break;
         case "spot":
           if (e.side === me && !board.alerts.some((a) => (a.x - e.x!) ** 2 + (a.z - e.z!) ** 2 < 8000)) board.alerts.push({ x: e.x!, z: e.z!, t: 0, kind: "spot" });
@@ -1049,7 +1096,10 @@ export class Hud {
         const p = w.staff.list(me)[0];
         if (p) board.focus = this.at(p);
       }
-    } else if (H.kind === "tab") this.open ? on(`tab:${TABS[H.id]?.id}`) : on("tay");
+    } else if (H.kind === "tab") {
+      const t = TABS[H.id]?.id;
+      if (t && !this.wins.includes(t)) on(`tab:${t}`);
+    }
     else if (H.kind === "look" && H.x !== undefined) board.focus = { x: H.x, z: H.z! };
   }
 

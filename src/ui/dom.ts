@@ -3,7 +3,7 @@ import { ICON } from "./icons";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = "", h?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(t);
-  if (c) e.className = c;
+  if (c.trim()) e.className = c.trim().replace(/\s+/g, " ");
   if (h !== undefined) e.innerHTML = h;
   return e;
 };
@@ -17,14 +17,29 @@ export function btn(h: string, f: (b: HTMLButtonElement) => void, c = "", title 
   const b = el("button", c, h);
   b.type = "button";
   if (title) {
-    b.title = title;
-    b.setAttribute("aria-label", title);
+    b.dataset.mo = title;
+    b.setAttribute("aria-label", title.replace(/<[^>]+>/g, " ").trim());
   }
   b.onclick = (e) => {
     e.stopPropagation();
     click();
     f(b);
   };
+  return b;
+}
+/** Lời mô tả của một nút: tên, chuyện nó làm, mặt xấu, và vì sao chưa dùng được. */
+export const mota = (name: string, text = "", o: { cost?: number; bad?: string; no?: string } = {}): string =>
+  `<b>${name}</b>${o.cost ? `<em>${ic("tien")}${o.cost}</em>` : ""}${text ? `<p>${text}</p>` : ""}${o.bad ? `<p class="xau">${o.bad}</p>` : ""}${o.no ? `<p class="no">${o.no}</p>` : ""}`;
+/** Ô hình: bấm trái là làm, bấm phải là đọc. */
+export function tile(o: { pic: string; mo: string; f(): void; cap?: string; cost?: number; no?: string; wait?: string; on?: boolean; c?: string }): HTMLButtonElement {
+  const b = btn(`${o.pic}${o.cap ? `<span>${o.cap}</span>` : ""}${o.cost ? `<em>${o.cost}</em>` : ""}${o.wait ? `<i>${o.wait}</i>` : ""}`, o.f, `o-hinh ${o.no ? "cho" : ""} ${o.c ?? ""}`, o.mo);
+  if (o.on !== undefined) b.setAttribute("aria-pressed", String(o.on));
+  return b;
+}
+/** Nút lệnh: hình ở trên, một hai chữ ở dưới. */
+export function cmd(icon: string, name: string, f: () => void, o: { c?: string; no?: string; mo?: string; chi?: string } = {}): HTMLButtonElement {
+  const b = btn(`${ic(icon)}<span>${name}</span>`, f, `lenh ${o.no ? "cho" : ""} ${o.c ?? ""}`, o.mo || o.no ? mota(name, o.mo, { no: o.no }) : "");
+  if (o.chi) b.dataset.chi = o.chi;
   return b;
 }
 export const mmss = (t: number): string => {

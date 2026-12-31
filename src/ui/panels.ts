@@ -1,5 +1,5 @@
 /** Bảng chi tiết của thứ đang chọn: sư đoàn, không đoàn, hạm đội, công trình, vùng, địch đã thấy. */
-import { GENERALS, PLAN_NAME } from "../content/generals";
+import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import { whyNot } from "../sim/orders";
@@ -8,23 +8,19 @@ import { SUPPLY_KEYS, type Battalion, type Division } from "../sim/types";
 import { CARGO_NAME } from "../sim/supply";
 import { NATION, type Sel } from "./board";
 import { odds, placeOf, SURE_COLOR } from "./desk";
-import { btn, el, ic, mmss, num } from "./dom";
+import { cmd, el, ic, mmss, mota, num, tile } from "./dom";
 import { fleetPanel, hullPanel } from "./fleet";
 import type { Hud } from "./hud";
-import { CARGO_ICON, STRUCT_ICON } from "./icons";
+import { CARGO_ICON } from "./icons";
+import { pic } from "./pics";
 import { face } from "./portrait";
-import { row } from "./tabs";
+import { planOf, shortName } from "./tabs";
 
-const GLYPH: Record<UnitKind, string> = {
-  tank: '<ellipse cx="12" cy="8" rx="9" ry="5"/>', ifv: '<path d="M2 2l20 12M22 2L2 14"/><ellipse cx="12" cy="8" rx="7" ry="4"/>', inf: '<path d="M2 2l20 12M22 2L2 14"/>',
-  arty: '<circle cx="12" cy="8" r="4" fill="currentColor"/>', rocket: '<path d="M8 13V6l4-4 4 4v7M6 13h12"/>', aa: '<path d="M3 14c2-14 16-14 18 0"/>', hq: '<path d="M5 15V2h13v7H5"/>',
-  heli: '<path d="M4 4l16 8V4L4 12z" fill="currentColor"/>'
-};
 /** Tiểu đoàn hiện thành ô: phần lính đi cùng xe không tính ô riêng. */
 export const cells = (d: Division): Battalion[] => d.all.filter((b) => b.kind !== "hq" && !(b.kind === "inf" && b.mate));
 
-/** Hiệu ứng của cả sư đoàn: cái nào nhiều tiểu đoàn cùng chịu thì đứng trước. */
-function notes(h: Hud, d: Division): string {
+/** Hiệu ứng của cả sư đoàn: cái nào nhiều tiểu đoàn cùng chịu thì đứng trước. Hiện cái nặng nhất, còn lại đọc trong ô mô tả. */
+function notes(h: Hud, d: Division): HTMLElement {
   const { w } = h.d;
   const M = new Map<string, { n: number; v: number }>();
   let k = 0;
@@ -38,110 +34,108 @@ function notes(h: Hud, d: Division): string {
       M.set(t, o);
     }
   }
-  return [...M].filter(([t, o]) => o.n >= Math.max(1, k * 0.3) && t !== "Đủ lương").sort((a, b) => b[1].n * Math.abs(b[1].v) - a[1].n * Math.abs(a[1].v)).slice(0, 5)
-    .map(([t, o]) => `<span class="${o.v < 0 ? "xau" : ""}">${o.v < 0 ? "−" : "+"} ${t}</span>`).join("");
+  const L = [...M].filter(([t, o]) => o.n >= Math.max(1, k * 0.3) && t !== "Đủ lương").sort((a, b) => b[1].n * Math.abs(b[1].v) - a[1].n * Math.abs(a[1].v));
+  const one = ([t, o]: [string, { v: number }]): string => `<span class="${o.v < 0 ? "xau" : ""}">${t}</span>`;
+  const e = el("div", "buff", L.slice(0, 1).map(one).join("") + (L.length > 1 ? `<span class="con-nua">+${L.length - 1}</span>` : ""));
+  if (L.length) e.dataset.mo = `<b>Đang chịu ảnh hưởng</b><p>${L.slice(0, 9).map(([t, o]) => `${o.v < 0 ? "−" : "+"} ${t}`).join("<br>")}</p>`;
+  return e;
 }
-const pips = (v: number, max: number, low = 1.5): string => `<span class="vach ${v <= low ? "it" : ""}">${Array.from({ length: 6 }, (_, i) => `<b class="${(v / max) * 6 > i + 0.15 ? "s" : ""}"></b>`).join("")}</span>`;
+/** Ảnh tướng, thanh sức quân dưới ảnh, phó tướng nép ở góc. */
+function head(who: string, k: number, deputy = ""): HTMLElement {
+  const t = el("div", "m m-tuong", `${face(who, 78)}${deputy ? face(deputy, 34) : ""}<span class="muc ${k < 0.5 ? "do" : ""}"><i style="width:${Math.round(k * 100)}%"></i></span>`);
+  const G = GENERALS[who];
+  t.dataset.mo = mota(who, G ? `${G.styleName}. ${G.about}` : "", { no: deputy ? `Phó tướng: ${deputy}.` : "" });
+  return t;
+}
+const col = (c: string, L: HTMLElement[]): HTMLElement => {
+  const d = el("div", c);
+  d.append(...L);
+  return d;
+};
 
 export function division(h: Hud, d: Division): HTMLElement[] {
   const { w, me } = h.d;
-  const G = GENERALS[d.general];
   const mine = d.side === me;
-  const tuong = el("div", "m m-tuong");
-  const f1 = el("figure", "", `${face(d.general, 84)}<figcaption>${d.general}</figcaption>`);
-  f1.title = G ? `${G.styleName}. ${G.about}` : "";
-  tuong.append(f1);
-  if (d.deputy) tuong.append(el("figure", "pho", `${face(d.deputy, 48)}<figcaption>${d.deputy}</figcaption>`));
-  const plan = d.away ? "Đang trên đường tới" : d.plan ? PLAN_NAME[d.plan.k as keyof typeof PLAN_NAME] ?? d.plan.name : "";
   const goal = d.order.prov >= 0 ? w.provs[d.order.prov].name : placeOf(w, d.order.x, d.order.z);
   const what = d.order.k === "attack" ? `Tấn công ${goal}` : d.order.k === "retreat" ? `Rút về ${goal}` : d.order.stand ? `Tử thủ ${goal}` : `Giữ ${goal}`;
-  const ten = el("div", "m m-ten", `<h2>${d.name}</h2><small>${what}${plan && plan !== what ? `. <b>${plan}</b>${d.plan?.phase ? `, ${d.plan.phase.toLowerCase()}` : ""}` : ""}</small>`);
-  const tru = el("div", "tru", SUPPLY_KEYS.map((k, i) => (k === "missile" && !d.rk.length && !d.heli.length ? "" : `<span class="${d.sup[k] <= 1.5 ? "it" : ""}">${ic(CARGO_ICON[i])}${CARGO_NAME[i]}</span>${pips(d.sup[k], d.supMax)}`)).join(""));
-  const buff = el("div", "buff", notes(h, d));
-  if (h.thin) ten.append(buff);
-  else ten.append(tru, buff);
+  const plan = planOf(d);
+  const ten = el("div", "m m-ten", `<h2>${d.name}</h2><small>${what}</small>`);
+  ten.dataset.mo = mota(d.name, `${d.general} chỉ huy. ${what}.${plan ? ` ${plan}${d.plan?.phase ? `, ${d.plan.phase.toLowerCase()}` : ""}.` : ""} Còn ${Math.round(d.strength * 100)}% quân.`);
+  const tru = col("m tru", SUPPLY_KEYS.flatMap((k, i) => {
+    if (k === "missile" && !d.rk.length && !d.heli.length) return [];
+    const v = d.sup[k] / d.supMax;
+    const e = el("span", d.sup[k] <= 1.5 ? "it" : "", `${ic(CARGO_ICON[i])}<b><i style="width:${Math.round(v * 100)}%"></i></b>`);
+    e.dataset.mo = mota(CARGO_NAME[i], `Còn ${Math.round(v * 100)}% dự trữ mang theo.`, { no: d.feeder < 0 ? "Đang ở ngoài tầm tiếp tế." : "" });
+    return [e];
+  }));
+  const tin = col("m m-tin", [ten, tru, notes(h, d)]);
 
-  const quan = el("div", "m m-quan");
-  const luoi = el("div", "luoi");
   const L = cells(d);
   const splitting = h.split?.d === d.id;
-  for (let i = 0; i < Math.max(10, L.length); i++) {
-    const b = L[i];
-    if (!b) {
-      luoi.append(el("i"));
-      continue;
-    }
+  const quan = col(`m luoi ${splitting ? "dang-tach" : ""}`, L.map((b) => {
     const n = w.alive(b).length;
     const men = b.mate ? w.alive(b.mate).length : 0;
-    const on = splitting ? h.split!.bns.includes(b.id) : h.note === b.id;
-    const c = btn(`<svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2">${GLYPH[b.kind]}</svg><u>${Array.from({ length: 3 }, (_, k) => `<b class="${n / b.full >= (k + 1) / 3 - 0.05 ? "s" : ""}"></b>`).join("")}</u>`, () => {
-      if (h.split?.d === d.id) {
+    const state = !n ? "Đã mất" : b.routed > w.t ? "Đang tan hàng" : b.morale < 30 ? "Dao động" : b.morale < 60 ? "Nao núng" : "Vững tinh thần";
+    const t = tile({
+      pic: pic(b.kind), c: `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""}`, on: splitting ? h.split!.bns.includes(b.id) : undefined,
+      mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.`),
+      f: () => {
+        if (h.split?.d !== d.id) return n ? h.go(b.c.x, b.c.z) : undefined;
         const S = h.split.bns;
         const q = S.indexOf(b.id);
         q >= 0 ? S.splice(q, 1) : S.length < 3 && n > 0 && S.push(b.id);
-      } else h.note = h.note === b.id ? -1 : b.id;
-      h.refresh();
-    }, `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""} ${on ? "chon" : ""}`, `${b.name}: ${UNITS[b.kind].name}, còn ${n} trên ${b.full}${men ? `, kèm ${men} lính` : ""}`);
-    luoi.append(c);
-  }
-  const nb = w.bns[h.note];
-  const ghi = el("small", "ghi", splitting ? `Chọn tối đa 3 tiểu đoàn (${h.split!.bns.length}/3)` : nb && nb.div === d ? `${nb.name}: ${UNITS[nb.kind].name}, còn ${w.alive(nb).length}/${nb.full}${nb.mate ? `, ${w.alive(nb.mate).length} lính` : ""}. ${nb.routed > w.t ? "Đang tan hàng" : nb.morale < 30 ? "Dao động" : nb.morale < 60 ? "Nao núng" : "Vững"}` : `Còn ${Math.round(d.strength * 100)}% quân. Bấm vào ô để xem`);
-  quan.append(luoi, ghi);
+        h.refresh();
+      }
+    });
+    t.append(el("u", "", Array.from({ length: 3 }, (_, k) => `<b class="${n / b.full >= (k + 1) / 3 - 0.05 ? "s" : ""}"></b>`).join("")));
+    return t;
+  }));
 
   const lenh = el("div", "m m-lenh");
   if (mine) {
     const no = whyNot(w, d, me, true);
     const no2 = whyNot(w, d, me, false);
-    if (d.away && h.canLand(d)) lenh.append(btn("Đổ bộ", () => h.aimLand(d), "chinh", "Chỉ một chỗ trên bờ để tàu ghé vào"));
-    else if (splitting) {
-      lenh.append(btn("Chọn nơi tới", () => h.aimSplit(), "chinh"), btn("Thôi", () => ((h.split = null), h.refresh())));
-    } else {
-      const a = btn("Tấn công", () => (no ? h.toast(no) : h.aimAttack(d)), `chinh ${no ? "cho" : ""}`);
-      a.dataset.chi = "attack";
-      const g = btn("Điều tới", () => (no2 ? h.toast(no2) : h.aimMove(d)), no2 ? "cho" : "");
-      g.dataset.chi = "move";
-      const s = btn("Tử thủ", () => (no2 ? h.toast(no2) : h.stand(d)), `${no2 ? "cho" : ""} ${d.order.stand ? "dang" : ""}`, "Không lùi, không tan hàng, giữ tới người cuối");
-      s.dataset.chi = "stand";
-      const r = btn("Rút về", () => (no2 ? h.toast(no2) : h.aimRetreat(d)), no2 ? "cho" : "");
-      r.dataset.chi = "retreat";
-      lenh.append(a, g, s, r);
-      const phu = el("div", "phu");
-      if (d.parent >= 0) phu.append(btn(ic("nhap"), () => h.d.order({ k: "merge", d: d.id }), "", "Nhập lại sư đoàn mẹ"));
-      else phu.append(btn(ic("tach"), () => ((h.split = { d: d.id, bns: [] }), h.refresh()), "", "Tách một biệt đội tối đa ba tiểu đoàn"));
-      if (h.canLand(d)) phu.append(btn(ic("tau"), () => h.aimLand(d), "", "Lên tàu, đổ bộ vào một bờ"));
-      phu.append(btn(ic("doi"), () => h.changeGeneral(d), "", "Đổi tướng"));
-      lenh.append(phu);
+    const or = (why: string, f: () => void) => (): void => (why ? h.toast(why) : f());
+    const land = (): HTMLElement => cmd("tau", "Đổ bộ", () => h.aimLand(d), { mo: "Lên tàu, chỉ một chỗ trên bờ để tàu ghé vào." });
+    if (d.away && h.canLand(d)) lenh.append(land());
+    else if (splitting) lenh.append(el("p", "ghi", `Bấm chọn tối đa 3 tiểu đoàn. Đã chọn <b>${h.split!.bns.length}</b>`), cmd("toi", "Chọn nơi tới", () => h.aimSplit(), { c: "chinh", no: h.split!.bns.length ? "" : "Chưa chọn tiểu đoàn nào." }), cmd("hong", "Thôi", () => ((h.split = null), h.refresh())));
+    else {
+      lenh.append(
+        cmd("danh", "Tấn công", or(no, () => h.aimAttack(d)), { c: "chinh", no, chi: "attack", mo: "Chọn vùng để đánh. Kéo mũi tên từ ký hiệu sư đoàn cũng được." }),
+        cmd("toi", "Điều tới", or(no2, () => h.aimMove(d)), { no: no2, chi: "move", mo: "Tới đứng ở một chỗ trên đất ta." }),
+        cmd("khien", "Tử thủ", or(no2, () => h.stand(d)), { no: no2, chi: "stand", c: d.order.stand ? "dang" : "", mo: "Không lùi, không tan hàng, giữ tới người cuối." }),
+        cmd("rut", "Rút về", or(no2, () => h.aimRetreat(d)), { no: no2, chi: "retreat", mo: "Bỏ chỗ này, về một vùng của ta." }),
+        d.parent >= 0 ? cmd("nhap", "Nhập lại", () => h.d.order({ k: "merge", d: d.id }), { c: "phu", mo: "Về với sư đoàn mẹ." }) : cmd("tach", "Tách", () => ((h.split = { d: d.id, bns: [] }), h.refresh()), { c: "phu", mo: "Tách một biệt đội, tối đa ba tiểu đoàn." }),
+        cmd("tuong", "Đổi tướng", () => h.changeGeneral(d), { c: "phu", mo: "Thay tướng chính hoặc chọn phó tướng." })
+      );
+      if (h.canLand(d)) lenh.append(land());
     }
   }
-  const con = el("div", "m m-con");
-  con.append(h.minimap(d.c.x, d.c.z));
-  if (h.thin) {
-    const t = el("div", "m m-tru");
-    t.append(tru);
-    return [tuong, ten, t, lenh, quan, con];
-  }
-  return [tuong, ten, quan, lenh, con];
+  return [head(d.general, d.strength, d.deputy ?? ""), tin, quan, lenh, col("m m-con", [h.minimap(d.c.x, d.c.z)])];
 }
 
 export function wing(h: Hud, id: number): HTMLElement[] {
   const { w, me } = h.d;
   const K = w.air.wings[id];
-  const cnt = (kind: "falcon" | "valk"): [number, number, number] => [w.air.ready(K, kind).length, K.planes.filter((p) => p.kind === kind && p.live).length, K.planes.filter((p) => p.kind === kind && p.ok).length];
-  const [fr, fa, ft] = cnt("falcon");
-  const [vr, va, vt] = cnt("valk");
-  const tuong = el("div", "m m-tuong", `<figure>${face(K.general, 84)}<figcaption>${K.general}</figcaption></figure>`);
-  const ten = el("div", "m m-ten", `<h2>${K.name}</h2><small>${K.strike ? `Đang đánh ${K.strike.aim.name}: ${K.strike.phase.toLowerCase()}` : K.cap ? `Canh trời ở ${placeOf(w, K.cap.x, K.cap.z)}, còn ${mmss(K.cap.until - w.t)}` : K.doing}</small>
-    <div class="may-bay"><span>${ic("bay")}Falcon, tiêm kích</span><b>${fr} sẵn sàng, ${fa} đang bay</b><small>còn ${ft}</small><span>${ic("may")}Valkyrie, ném bom</span><b>${vr} sẵn sàng, ${va} đang bay</b><small>còn ${vt}</small></div>`);
+  const craft = (kind: "falcon" | "valk", name: string, about: string): HTMLElement => {
+    const of = K.planes.filter((p) => p.kind === kind);
+    const fly = of.filter((p) => p.live).length;
+    const ok = of.filter((p) => p.ok).length;
+    const e = el("div", "loai-may", `${pic(kind)}<b>${w.air.ready(K, kind).length}<small>/${ok}</small></b>`);
+    e.dataset.mo = mota(name, `${about} ${w.air.ready(K, kind).length} chiếc sẵn sàng, ${fly} đang bay, còn tất cả ${ok}.`);
+    return e;
+  };
+  const all = K.planes.filter((p) => p.ok).length / Math.max(1, K.planes.length);
+  const ten = el("div", "m m-ten", `<h2>${K.name}</h2><small>${K.strike ? `Đang đánh ${K.strike.aim.name}: ${K.strike.phase.toLowerCase()}` : K.cap ? `Canh trời ở ${placeOf(w, K.cap.x, K.cap.z)}, còn ${mmss(K.cap.until - w.t)}` : K.doing}</small>`);
   const lenh = el("div", "m m-lenh");
   if (K.side === me) {
-    const no = w.air.stuck(K);
-    lenh.append(btn("Không kích", () => (no ? h.toast(no) : K.strike ? h.toast("Đang có một đợt trên trời. Chờ họ về đã.") : h.aimStrike(id)), `chinh ${no || K.strike ? "cho" : ""}`), btn("Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), no ? "cho" : ""));
-    if (K.proposal) lenh.append(btn("Đọc tờ trình", () => h.openPaper(K.proposal!.id)));
+    const no = w.air.stuck(K) || "";
+    const no1 = no || (K.strike ? "Đang có một đợt trên trời. Chờ họ về đã." : "");
+    lenh.append(cmd("danh", "Không kích", () => (no1 ? h.toast(no1) : h.aimStrike(id)), { c: "chinh", no: no1, mo: "Chọn công trình, cầu, hay quân đang thấy." }), cmd("bay", "Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), { no, mo: "Tiêm kích bay vòng che một vùng." }));
+    if (K.proposal) lenh.append(cmd("ky", "Tờ trình", () => h.openPaper(K.proposal!.id), { mo: "Tướng có đề xuất đang chờ ký." }));
   }
   const R = w.air.runway(K);
-  const con = el("div", "m m-con");
-  con.append(h.minimap(R.x, R.z));
-  return [tuong, ten, lenh, con];
+  return [head(K.general, all), ten, col("m doi-may", [craft("falcon", "Falcon", "Tiêm kích, dập phòng không."), craft("valk", "Valkyrie", "Ném bom.")]), lenh, col("m m-con", [h.minimap(R.x, R.z)])];
 }
 
 export function struct(h: Hud, i: number): HTMLElement[] {
@@ -149,20 +143,31 @@ export function struct(h: Hud, i: number): HTMLElement[] {
   const s = w.structs[i];
   const S = STRUCTS[s.kind];
   const mine = s.side === me;
-  const state = s.gone ? "Đã mất hẳn" : s.built < 1 ? `Đang xây, xong ${Math.round(s.built * 100)}%` : !s.ok ? "Hư, ngừng hoạt động" : w.t < s.offUntil ? "Tạm ngừng" : s.hp < s.hp0 * 0.7 ? "Đang chạy, bị hư nhẹ" : "Đang chạy";
-  const out = [el("div", "m m-hinh", ic(STRUCT_ICON[s.kind], "i to")), el("div", "m m-ten", `<h2>${s.name}</h2><small>${mine ? "Của ta" : s.side < 0 ? "Chưa của ai" : w.peace.has(s.nation) ? "Nước đứng ngoài" : "Của địch"}. ${state}. ${S.about}${s.note ? `<br><b>${s.note}</b>` : ""}</small>${mine && (s.kind === "depot" || s.kind === "station" || s.kind === "hq" || s.kind === "port") ? `<div class="ba kho4">${CARGO_ICON.map((c, k) => `<span>${ic(c)}${CARGO_NAME[k]} <b>${num(s.stock[k])}</b></span>`).join("")}</div>` : ""}`)];
+  const state = s.gone ? "Đã mất hẳn" : s.built < 1 ? `Đang xây, xong ${Math.round(s.built * 100)}%` : !s.ok ? "Hư, ngừng hoạt động" : w.t < s.offUntil ? "Tạm ngừng" : s.hp < s.hp0 * 0.7 ? "Bị hư nhẹ" : "Đang chạy";
+  const hinh = el("div", "m m-hinh", `${s.kind === "decoy" ? ic("hoi", "i bu") : pic("ct_" + s.kind)}<span class="muc ${s.hp < s.hp0 * 0.5 ? "do" : ""}"><i style="width:${Math.round(Math.max(0, s.hp / s.hp0) * 100)}%"></i></span>`);
+  hinh.dataset.mo = mota(S.name, S.about);
+  const ten = el("div", "m m-ten", `<h2>${s.name}</h2><small>${mine ? "Của ta" : s.side < 0 ? "Chưa của ai" : w.peace.has(s.nation) ? "Nước đứng ngoài" : "Của địch"}. ${state}.${s.note ? ` <b>${s.note}</b>` : ""}</small>`);
+  if (mine && (s.kind === "depot" || s.kind === "station" || s.kind === "hq" || s.kind === "port"))
+    ten.append(col("hang-kho", CARGO_ICON.map((c, k) => { const e = el("span", "", `${ic(c)}<b>${num(s.stock[k])}</b>`); e.dataset.mo = mota(CARGO_NAME[k], "Đang có trong công trình này."); return e; })));
   const lenh = el("div", "m m-lenh");
   if (mine) {
-    if (s.kind === "hq" && w.rules.raise) lenh.append(btn("Lập sư đoàn", () => h.raise(), "chinh"));
-    if (w.rules.build) lenh.append(btn("Xây thêm", () => h.openTab("xay")));
-    lenh.append(btn("Xem hậu cần", () => h.openTab("hau")));
-  } else if (s.side >= 0 && !w.peace.has(s.nation) && s.hp > 0) {
-    for (const k of w.air.wings) if (k.side === me && !k.dead) lenh.append(btn(`${k.name} ném bom`, () => h.strike(k.id, { x: s.x, z: s.z, struct: s.i, name: s.name }), `chinh ${k.strike ? "cho" : ""}`));
-    if (h.hasArsenal()) for (const n of [2, 4]) lenh.append(btn(`${n} tên lửa hành trình`, () => h.cruise(n, { x: s.x, z: s.z, struct: s.i }), w.air.whyNoCruise(me, n) ? "cho" : "", w.air.whyNoCruise(me, n)));
-    if (s.prov >= 0) lenh.append(btn("Ai đánh được?", () => h.select({ k: "prov", id: s.prov })));
-  }
-  if (lenh.childElementCount) out.push(lenh);
-  return out;
+    if (s.kind === "hq" && w.rules.raise) lenh.append(cmd("cong", "Lập SĐ", () => h.raise(), { c: "chinh", mo: "Lập một sư đoàn mới, tập hợp ở đây." }));
+    if (w.rules.build) lenh.append(cmd("xay", "Xây thêm", () => h.openTab("xay")));
+    lenh.append(cmd("ray", "Hậu cần", () => h.openTab("hau")));
+  } else if (s.side >= 0 && !w.peace.has(s.nation) && s.hp > 0) lenh.append(...strikes(h, { x: s.x, z: s.z, struct: s.i, name: s.name }), ...(s.prov >= 0 ? [cmd("quan", "Ai đánh?", () => h.select({ k: "prov", id: s.prov }), { mo: "Xem sư đoàn nào đánh được vùng này." })] : []));
+  return [hinh, ten, lenh];
+}
+/** Các cách đánh từ xa vào một mục tiêu. */
+function strikes(h: Hud, t: { x: number; z: number; name: string; struct?: number }): HTMLElement[] {
+  const { w, me } = h.d;
+  const L: HTMLElement[] = [];
+  for (const k of w.air.wings) if (k.side === me && !k.dead) L.push(tile({ pic: pic("valk"), cap: shortName(k.name), no: k.strike ? "Đang có một đợt trên trời." : "", mo: mota(`${k.name} ném bom`, "Xem trước đường bay và khả năng mất máy bay."), f: () => h.strike(k.id, t) }));
+  if (h.hasArsenal() && t.struct !== undefined)
+    for (const n of [2, 4]) {
+      const no = w.air.whyNoCruise(me, n);
+      L.push(tile({ pic: pic("cruise"), cap: `×${n}`, cost: n * 20, no, mo: mota(`${n} tên lửa hành trình`, "Bắn ngay, không hỏi lại.", { cost: n * 20, no }), f: () => h.cruise(n, t) }));
+    }
+  return L;
 }
 
 export function province(h: Hud, id: number): HTMLElement[] {
@@ -172,16 +177,16 @@ export function province(h: Hud, id: number): HTMLElement[] {
   const own = P.owner === me;
   const kind = { city: "Thành phố", port: "Cảng", res: "Vùng tài nguyên", wild: "Đất trống", base: "Căn cứ chính" }[P.kind];
   const who = own ? "của ta" : P.owner < 0 ? "chưa ai giữ" : peace ? "của nước đứng ngoài" : "của địch";
-  const out = [el("div", "m m-ten", `<h2><i class="cham" style="background:${P.owner < 0 ? "#b9b6a8" : NATION[P.nation]}"></i>${P.name}</h2><small>${kind}, ${who}.${w.rules.points ? ` Đáng ${P.value} điểm.` : ""}${P.taker >= 0 && P.hold > 0 ? ` <b>${P.taker === me ? "Ta" : "Địch"} đang chiếm.</b>` : ""} ${own ? "" : P.owner < 0 ? "Một tiểu đoàn vào giữ 20 giây là chiếm được." : peace ? "" : "Cần ba tiểu đoàn, giữ 20 giây không bị quấy."}</small>`)];
-  const L = el("div", "m m-ai");
-  const D = w.divs.filter((d) => d.side === me && !d.dead && !d.away).map((d) => ({ d, far: Math.hypot(d.c.x - P.x, d.c.z - P.z) })).sort((a, b) => a.far - b.far).slice(0, h.thin ? 3 : 4);
-  for (const { d, far } of D) {
+  const ten = el("div", "m m-ten", `<h2><i class="cham" style="background:${P.owner < 0 ? "#b9b6a8" : NATION[P.nation]}"></i>${P.name}${w.rules.points ? `<em>${P.value} điểm</em>` : ""}</h2><small>${kind}, ${who}.${P.taker >= 0 && P.hold > 0 ? ` <b>${P.taker === me ? "Ta" : "Địch"} đang chiếm.</b>` : ""}</small>`);
+  ten.dataset.mo = mota(P.name, own ? "Đất của ta. Bấm một sư đoàn để điều tới giữ." : P.owner < 0 ? "Một tiểu đoàn vào giữ 20 giây là chiếm được." : peace ? "Đánh vào là họ thành kẻ thù." : "Cần ba tiểu đoàn, giữ 20 giây không bị quấy.");
+  const D = w.divs.filter((d) => d.side === me && !d.dead && !d.away).map((d) => ({ d, far: Math.hypot(d.c.x - P.x, d.c.z - P.z) })).sort((a, b) => a.far - b.far).slice(0, 6);
+  const L = D.map(({ d, far }) => {
     const O = own || peace ? null : odds(w, d, P);
     const no = whyNot(w, d, me, !own);
-    L.append(row({ pic: face(d.general, 36), title: `${d.name} <em>${d.general}</em>`, sub: `${(far / 100).toFixed(1).replace(".", ",")} km${O ? `, <b class="${SURE_COLOR[O.sure]}">${O.sure}</b>` : ""}`, act: [btn(own ? "Tới giữ" : "Đánh", () => (no ? h.toast(no) : own ? h.d.order({ k: "hold", d: d.id, prov: id }) : h.confirmAttack(d, id)), no ? "cho" : "")] }));
-  }
-  if (!peace || w.diplomacy) out.push(L);
-  return out;
+    const km = (far / 100).toFixed(1).replace(".", ",");
+    return tile({ pic: face(d.general, 48), cap: `${shortName(d.name)}<small class="${O ? SURE_COLOR[O.sure] : ""}">${O ? O.sure : `${km} km`}</small>`, c: "the", no, mo: mota(`${d.name} ${own ? "tới giữ" : "đánh"} ${P.name}`, `${d.general}, cách ${km} km.${O ? ` ${O.sure}.` : ""}`, { no }), f: () => (no ? h.toast(no) : own ? h.d.order({ k: "hold", d: d.id, prov: id }) : h.confirmAttack(d, id)) });
+  });
+  return !peace || w.diplomacy ? [ten, col("m m-ai", L)] : [ten];
 }
 
 export function foe(h: Hud, id: number): HTMLElement[] {
@@ -189,17 +194,20 @@ export function foe(h: Hud, id: number): HTMLElement[] {
   const s = w.recon.sights[me].get(id);
   if (!s) return [el("div", "m m-ten", "<h2>Mất dấu</h2><small>Đã quá lâu không thấy.</small>")];
   const age = w.t - s.t;
-  const parts = Object.entries(s.kinds).map(([k, n]) => `${n} ${k === "inf" ? "lính" : UNITS[k as UnitKind].name.toLowerCase()}`).join(", ");
   const ways = ["bắc", "đông bắc", "đông", "đông nam", "nam", "tây nam", "tây", "tây bắc"];
   const a = Math.round((((Math.PI - s.a) / (Math.PI * 2)) * 8 + 16) % 8) % 8;
-  const out = [el("div", "m m-hinh", ic("dich", "i to")), el("div", "m m-ten", `<h2>Địch cỡ ${SIZE_NAME[s.size].toLowerCase()}</h2><small>Gần ${placeOf(w, s.x, s.z)}. ${age < 5 ? "Đang thấy" : `Thấy ${mmss(age)} trước, có thể đã đi nơi khác`}.${s.v > 0.8 ? ` Đang đi về hướng ${ways[a]}.` : " Đứng yên."}<br>Thấy được: ${parts || "chưa rõ"}.</small>`)];
+  const ten = el("div", "m m-ten", `<h2><i class="cham" style="background:var(--dich)"></i>Địch cỡ ${SIZE_NAME[s.size].toLowerCase()}</h2><small>Gần ${placeOf(w, s.x, s.z)}, ${age < 5 ? "đang thấy" : `thấy ${mmss(age)} trước`}. ${s.v > 0.8 ? `Đang đi về hướng ${ways[a]}.` : "Đứng yên."}</small>`);
+  const parts = col("m doi-may", Object.entries(s.kinds).slice(0, 6).map(([k, n]) => {
+    const e = el("div", "loai-may dich-xe", `${pic(k)}<b>×${n}</b>`);
+    e.dataset.mo = mota(UNITS[k as UnitKind].name, `Thấy được ${n}.`);
+    return e;
+  }));
   const lenh = el("div", "m m-lenh");
-  if (w.rules.recon) lenh.append(btn("Soi lại chỗ này", () => h.d.order({ k: "scan", x: s.x, z: s.z }), "", "Cử máy bay quét, 10 quân phí"));
-  for (const k of w.air.wings) if (k.side === me && !k.dead) lenh.append(btn(`${k.name} ném bom`, () => h.strike(k.id, { x: s.x, z: s.z, name: placeOf(w, s.x, s.z) }), `chinh ${k.strike ? "cho" : ""}`));
+  if (w.rules.recon) lenh.append(tile({ pic: pic("scan"), cap: "Soi lại", cost: 10, mo: mota("Soi lại chỗ này", "Cử máy bay quét.", { cost: 10 }), f: () => h.d.order({ k: "scan", x: s.x, z: s.z }) }));
+  lenh.append(...strikes(h, { x: s.x, z: s.z, name: placeOf(w, s.x, s.z) }));
   const pr = w.map.provAt(s.x, s.z);
-  if (pr !== 255) lenh.append(btn("Ai đánh được?", () => h.select({ k: "prov", id: pr })));
-  out.push(lenh);
-  return out;
+  if (pr !== 255) lenh.append(cmd("quan", "Ai đánh?", () => h.select({ k: "prov", id: pr }), { mo: "Xem sư đoàn nào đánh được vùng này." }));
+  return [ten, parts, lenh];
 }
 
 /** Bảng nào cho thứ đang chọn; null là thứ đó không còn. */

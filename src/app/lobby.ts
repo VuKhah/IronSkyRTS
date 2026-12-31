@@ -1,7 +1,9 @@
 /** SẢNH: bàn làm việc của Tư lệnh. Bản đồ Biển Thiếc với những chiếc ghim đã cắm, một cây bút, và vài tập hồ sơ. */
 import { MISSIONS } from "../content/campaign";
 import { btn, el, esc, ic, mmss } from "../ui/dom";
+import { pic } from "../ui/pics";
 import { atlas, PEN } from "./atlas";
+import { logo, RULE } from "./logo";
 import { allDone, nextMission, progress, type Saved } from "./store";
 
 export interface LobbyDoes {
@@ -55,12 +57,12 @@ export function lobby(s: Saved | null, a: LobbyDoes): HTMLElement {
   map.append(pins, card);
 
   const nav = el("nav", "muc-luc");
-  if (s) nav.append(btn(`<b>Tiếp tục</b><small>${esc(s.title)}, phút ${mmss(s.tick / 10)}</small>`, () => a.resume(), "nhat"));
+  if (s) nav.append(btn(`${ic("chay")}<b>Tiếp tục</b><small>${esc(s.title)}, phút ${mmss(s.tick / 10)}</small>`, () => a.resume(), "nhat"));
   const m = MISSIONS[now];
-  nav.append(btn(`<b>Chiến dịch</b><small>${done ? "Đã xong cả mười hai màn" : `Màn ${m.n}: ${esc(m.title)}`}</small>`, () => a.mission(now), s ? "" : "nhat"));
-  nav.append(btn("<b>Trận tự do</b><small>Chọn chiến trường, tướng, mùa và đối thủ</small>", () => a.free()));
-  nav.append(btn("<b>Cài đặt</b><small>Âm thanh, hình ảnh, dữ liệu</small>", () => a.options()));
-  const left = el("div", "ten-game", '<h1>IRON SKY</h1><p>Tổng chỉ huy chiến trường</p>');
+  nav.append(btn(`${ic("co")}<b>Chiến dịch</b><small>${done ? "Đã xong cả mười hai màn" : `Màn ${m.n}: ${esc(m.title)}`}</small>`, () => a.mission(now), s ? "" : "nhat"));
+  nav.append(btn(`${ic("danh")}<b>Trận tự do</b><small>Chọn bản đồ, tướng, đối thủ</small>`, () => a.free()));
+  nav.append(btn(`${ic("cai")}<b>Cài đặt</b>`, () => a.options()));
+  const left = el("div", "ten-game", `<h1>${logo()}</h1>${RULE}<p>Tổng chỉ huy chiến trường</p>`);
   left.append(nav);
   if (progress.endings.length) {
     const L = el("div", "ket-da-xem");
@@ -68,6 +70,7 @@ export function lobby(s: Saved | null, a: LobbyDoes): HTMLElement {
     for (const id of progress.endings) L.append(btn(id, () => a.ending(id)));
     left.append(L);
   }
-  root.append(left, map, el("div", "cho-but", PEN));
+  map.append(el("div", "dinh", "<i></i><i></i><i></i><i></i>"));
+  root.append(el("div", "mo-hinh-xe", pic("to_titan")), left, map, el("div", "mo-hinh-bay", pic("to_falcon")), el("div", "cho-but", PEN));
   return root;
 }
