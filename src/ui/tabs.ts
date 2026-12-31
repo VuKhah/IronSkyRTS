@@ -1,5 +1,6 @@
 /**
- * CÁC Ô CỦA TƯ LỆNH. Mỗi mục là một cửa sổ nhỏ ở mép phải, mở mấy ô cùng lúc cũng được.
+ * CÁC Ô CỦA TƯ LỆNH. Mỗi mục có một chỗ cố định trên màn hình, mở mấy ô cùng lúc cũng được, mở trước hay sau không đổi chỗ.
+ * Mép trái là người (Quân, Ký), mép phải là tình hình, góc phải dưới là ra tay (chiêu thức bày sẵn, Xây), tin ở giữa trên.
  * Trong ô chỉ có hình: bấm trái là làm, bấm phải (hoặc rê chuột, chạm giữ) là đọc. Thứ bị khóa trong màn thì không hiện.
  */
 import { ABILITIES, type AbilityId } from "../content/abilities";
@@ -111,7 +112,7 @@ export const TABS: Tab[] = [
       out.push(grid("bon-cot", [
         ...CARGO_ICON.map((c, i) => cell(c, num(T[i]), mota(CARGO_NAME[i], `${num(T[i])} trong kho.`), (t[i] ?? 0) < -0.05 ? "xuong" : "")),
         cell("quan", String(Math.floor(P.cars)), mota("Xe để bù", "Tự chở ra cho sư đoàn mất xe.")), cell("linh", String(Math.floor(P.men)), mota("Lính để bù", "Tự ra với sư đoàn mất người.")),
-        ...(h.hasArsenal() ? [cell("tenlua", String(Math.floor(P.missiles)), mota("Tên lửa hành trình", "Bắn từ ô Chiêu thức."))] : []),
+        ...(h.hasArsenal() ? [cell("tenlua", String(Math.floor(P.missiles)), mota("Tên lửa hành trình", "Bắn từ khay chiêu thức ở góc phải dưới."))] : []),
         cell("ga", String(Object.values(by).reduce((a, b) => a + b, 0)), mota("Đang chạy", run ? `${run}.` : "Chưa có chuyến nào trên đường."))
       ]));
       const fix = w.abilities.why(me, "repair");
@@ -192,7 +193,7 @@ export const TABS: Tab[] = [
         const no = w.nukes.why(me);
         L.push(tile({ pic: pic("nuke"), c: "hat", cost: NUKE.cost, no, mo: mota("Nhiệt hạch", "Không ai trình tờ này. Chỉ có Tư lệnh.", { cost: NUKE.cost, no }), f: () => (no ? h.toast(no) : h.aimNuke()) }));
       }
-      return [grid("ba-cot", L)];
+      return [grid("nam-cot", L)];
     }
   },
   {
@@ -206,7 +207,7 @@ export const TABS: Tab[] = [
         const no = w.sides[me].money < S.cost! ? `Thiếu quân phí: cần ${S.cost}, đang có ${num(w.sides[me].money)}.` : "";
         L.push(tile({ pic: pic("ct_" + k), cost: S.cost, no, mo: mota(S.name, S.about, { cost: S.cost, no }), f: () => h.aimBuild(k) }));
       }
-      const out = [grid("ba-cot nha", L)];
+      const out = [grid("bon-cot nha", L)];
       for (const b of w.building) {
         const s = w.structs[b.i];
         if (s.side !== me || b.time <= 0) continue;
@@ -221,7 +222,7 @@ export const TABS: Tab[] = [
       const { w, me } = h.d;
       const D = w.diplomacy!;
       const rep = el("p", "tieng", `Danh tiếng: <b>${repBand(w.sides[me].rep).name}</b>`);
-      rep.dataset.mo = mota("Danh tiếng", "Tốt thì được viện trợ nhiều hơn, xấu thì nước nhỏ không ký với ta. Màu của nó viền quanh thanh trên cùng.");
+      rep.dataset.mo = mota("Danh tiếng", "Tốt thì được viện trợ nhiều hơn, xấu thì nước nhỏ không ký với ta. Màu của nó viền quanh đồng hồ trên cùng.");
       const out: HTMLElement[] = [rep];
       const I: Record<Treaty, string> = { pact: "xong", transit: "toi", defence: "khien" };
       for (const c of D.countries) {

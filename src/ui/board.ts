@@ -1040,7 +1040,7 @@ export class Board {
       const q = this.s(x, z);
       if (this.on(q, -10)) return;
       const a = Math.atan2(q.y - this.H / 2, q.x - this.W / 2);
-      const l = Math.min((this.W / 2 - 26) / Math.max(1e-6, Math.abs(Math.cos(a))), (this.H / 2 - (this.small ? 58 : 76)) / Math.max(1e-6, Math.abs(Math.sin(a))));
+      const l = Math.min((this.W / 2 - (this.small ? 72 : 88)) / Math.max(1e-6, Math.abs(Math.cos(a))), (this.H / 2 - (this.small ? 58 : 76)) / Math.max(1e-6, Math.abs(Math.sin(a))));
       const px = this.W / 2 + Math.cos(a) * l;
       const py = this.H / 2 + Math.sin(a) * l;
       g.save();

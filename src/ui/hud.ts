@@ -14,11 +14,12 @@ import { whyNotBuild } from "../sim/orders";
 import type { Paper } from "../sim/proposals";
 import { LEAD_TIME, PORT_TIME, repBand, scoreNeed, scoreOf } from "../sim/provinces";
 import { RECON } from "../sim/recon";
-import type { Division, Ev } from "../sim/types";
+import type { Division, Ev, Side } from "../sim/types";
 import { TILT } from "../view/camera";
 import { type Aim, NATION, type Sel } from "./board";
 import { type Desk, freshness, odds, placeOf, SURE_COLOR } from "./desk";
 import { btn, el, esc, ic, mmss, mota, num } from "./dom";
+import { dial } from "./dial";
 import { WAVE_ICON } from "./icons";
 import { panel } from "./panels";
 import { pic } from "./pics";
@@ -108,6 +109,7 @@ export class Hud {
     this.corner();
     if (window.innerHeight > 480) this.wins = ["quan"];
   }
+  private tight = false;
   private readonly release = (): void => {
     setTimeout(() => (this.pressing = false), 30);
   };
@@ -127,6 +129,9 @@ export class Hud {
   resize(): void {
     this.thin = window.innerHeight <= 480;
     this.root.classList.toggle("thap", this.thin);
+    this.tight = window.innerWidth < 1500;
+    this.root.classList.toggle("hep", this.tight);
+    if (this.thin) this.wins = this.wins.slice(-1);
     this.dirty = true;
   }
   refresh(): void {
@@ -149,8 +154,8 @@ export class Hud {
         this.drawNews();
       }
     }
-    // màn hình thấp không đủ chỗ cho cả hai người cùng nói: đọc tờ trình xong mới nghe tiếp
-    if (this.line && !(this.thin && this.paper >= 0) && (this.line.left -= dt) <= 0) this.nextLine();
+    // màn hình hẹp không đủ chỗ cho cả hai người cùng nói: đọc tờ trình xong mới nghe tiếp
+    if (this.line && !(this.tight && this.paper >= 0) && (this.line.left -= dt) <= 0) this.nextLine();
   }
   /** Đổi nội dung một bảng: chỗ nào khác mới thay chỗ đó, để ảnh không nháy và thanh cuộn không nhảy. */
   private swap(box: HTMLElement, nodes: HTMLElement[]): void {
@@ -200,7 +205,7 @@ export class Hud {
     const tall = !!S && this.sd.classList.contains("khung-tuong");
     C.toggle("mo-tuong", tall);
     // khung với tới cột ô bên phải thì cột đó co lên, không thì để nguyên
-    C.toggle("cham-phai", tall && S!.right > window.innerWidth - 322);
+    C.toggle("cham-phai", tall && S!.right > window.innerWidth - 318);
     const side = this.thin && !tall;
     const under = S && !side ? S.height : 0;
     this.d.cam.low = (under / this.d.cam.px) * 0.9;
@@ -209,7 +214,8 @@ export class Hud {
     const aside = S && side ? S.width : 0;
     this.d.cam.left = (aside / this.d.cam.px) * 0.6;
     this.root.style.setProperty("--trai", `${Math.round(aside)}px`);
-    this.root.style.setProperty("--phai", `${!this.ngam.hidden ? 0 : Math.round(this.aside())}px`);
+    C.toggle("mo-tin", this.wins.includes("tin"));
+    this.places();
     this.showHint();
   }
   private shut(f: () => void): HTMLElement {
@@ -234,9 +240,10 @@ export class Hud {
   }
   /** Mở một ô. Màn hình hẹp thì ô mở trước nhường chỗ. */
   openTab(t: TabId): void {
+    if (t === "chieu") return; // luôn bày sẵn ở góc phải
     if (this.wins.includes(t)) return;
     this.wins.push(t);
-    const most = !this.thin ? 9 : window.innerWidth >= 800 && this.sd.hidden ? 2 : 1;
+    const most = this.thin ? 1 : 9;
     while (this.wins.length > most) this.wins.shift();
     this.refresh();
   }
@@ -288,9 +295,10 @@ export class Hud {
       e.dataset.mo = mo;
       return e;
     };
-    const turn = ((T.hour - 12) / 24) * 360;
-    const L = [
-      say("gio", `<i class="dia" style="transform:rotate(${Math.round(turn)}deg)"></i><b>${String(Math.floor(T.hour)).padStart(2, "0")}:00</b>`, mota(`Ngày ${T.day}`, `${SEASONS[T.season].name}. ${T.night ? "Đang là ban đêm." : "Đang là ban ngày."}`)),
+    const G = el("div", "dong-ho", `${dial(T.hour, T.wave, T.winter)}<b>${String(Math.floor(T.hour)).padStart(2, "0")}:00</b>`);
+    G.dataset.mo = mota(`Ngày ${T.day}`, `${SEASONS[T.season].name}. ${T.night ? "Đang là ban đêm." : "Đang là ban ngày."}`, { no: "" });
+    const L: HTMLElement[] = [];
+    const R = [
       say("troi", `${ic(T.night && T.wave === "none" ? "trang" : WAVE_ICON[T.wave])}<span class="toi">›</span>${ic(now ? WAVE_ICON.none : next ? WAVE_ICON[next.wave] : WAVE_ICON.none)}<b>${mmss((now ? now.to : (next?.from ?? w.t)) - w.t)}</b>`, mota(WAVE_NAME[T.wave], `${WAVE_ABOUT[T.wave]} ${now ? "Sau đó trời quang." : next ? `Sắp tới: ${WAVE_NAME[next.wave].toLowerCase()}.` : ""}`))
     ];
     const sum = w.supply.total[me];
@@ -303,25 +311,45 @@ export class Hud {
       const k = v > 0.05 ? "len" : v < -0.05 ? "xuong" : "deu";
       L.push(say(`cua-cai ${k}`, `${ic(icon)}<b>${num(n)}</b><i></i>`, mota(name, `${more} ${k === "len" ? "Đang tăng." : k === "xuong" ? "Đang giảm." : "Đang ổn."}`)));
     }
-    if (w.rules.points) L.push(say("diem", `<b class="ta">${scoreOf(w, me)}</b><span class="thang"><i style="width:${Math.min(100, (scoreOf(w, me) / scoreNeed(w)) * 50)}%"></i><u style="width:${Math.min(100, (scoreOf(w, me ? 0 : 1) / scoreNeed(w)) * 50)}%"></u></span><b class="dich">${scoreOf(w, me ? 0 : 1)}</b>`, mota("Điểm", `Ta ${scoreOf(w, me)}, địch ${scoreOf(w, me ? 0 : 1)}. Bên nào chạm vạch giữa (${scoreNeed(w)} điểm) và giữ được thì thắng.`)));
     if (!this.thin) {
       const g = el("div", "lop");
       g.append(...this.layers());
-      L.push(g);
+      R.push(g, this.tabBtn("tin", "vuong"));
     }
-    this.swap(this.thanh, L);
+    const foe: Side = me ? 0 : 1;
+    const need = scoreNeed(w);
+    const wing = (c: string, side: Side, X: HTMLElement[]): HTMLElement => {
+      const e = el("div", `canh ${c}`);
+      e.append(...X);
+      if (w.rules.points) {
+        const v = scoreOf(w, side);
+        const m = mota(side === me ? "Điểm của ta" : "Điểm của địch", `Ta ${scoreOf(w, me)}, địch ${scoreOf(w, foe)}. Vạch màu chạm tới đồng hồ (${need} điểm) và giữ được thì bên đó thắng.`);
+        const n = el("b", "so-diem", String(v));
+        n.dataset.mo = m;
+        const r = el("span", "ray-diem", `<i style="width:${Math.min(100, Math.round((v / need) * 100))}%"></i>`);
+        r.dataset.mo = m;
+        e.append(n, r);
+      }
+      return e;
+    };
+    this.swap(this.thanh, [wing("trai", me, L), G, wing("phai", foe, R)]);
 
-    const B: HTMLElement[] = [];
-    for (const t of TABS) {
-      if (!t.show(this)) continue;
-      const c = t.count(this);
-      const on = this.wins.includes(t.id);
-      const b = btn(`${ic(t.icon)}<span>${t.short}</span>${c ? `<em>${c}</em>` : ""}`, () => (this.wins.includes(t.id) ? this.closeTab(t.id) : this.openTab(t.id)), "", mota(t.name, t.about));
-      b.dataset.chi = `tab:${t.id}`;
-      b.setAttribute("aria-pressed", String(on));
-      B.push(b);
+    // nút nào nằm cạnh chỗ bảng của nó mở ra
+    const nav = (c: string, ids: TabId[]): HTMLElement => {
+      const e = el("div", c);
+      for (const id of ids) if (TABS.find((t) => t.id === id)!.show(this)) e.append(this.tabBtn(id));
+      return e;
+    };
+    const tray = el("div", "khay");
+    const skills = TABS.find((t) => t.id === "chieu")!;
+    if (skills.show(this)) {
+      const q = el("div", "bang chieu");
+      q.dataset.chi = "tab:chieu";
+      q.append(...skills.body(this));
+      tray.append(q);
     }
-    this.swap(this.ben, B);
+    if (TABS.find((t) => t.id === "xay")!.show(this)) tray.append(this.tabBtn("xay"));
+    this.swap(this.ben, [nav("ben-trai", ["quan", "ky"]), nav("ben-phai", this.thin ? ["tinh", "hau", "nuoc", "tin", "lop"] : ["tinh", "hau", "nuoc"]), tray]);
 
     for (const [id, f] of this.frames)
       if (!this.wins.includes(id)) {
@@ -348,11 +376,37 @@ export class Hud {
       this.swap(f.body, t.body(this));
     }
   }
-  /** Phần mép phải đang bị các ô che. */
-  private aside(): number {
-    let x = window.innerWidth;
-    for (const f of this.frames.values()) x = Math.min(x, f.box.getBoundingClientRect().left);
-    return x < window.innerWidth ? window.innerWidth - x : 0;
+  private tabBtn(id: TabId, cls = ""): HTMLElement {
+    const t = TABS.find((q) => q.id === id)!;
+    const c = t.count(this);
+    const b = btn(`${ic(t.icon)}${cls ? "" : `<span>${t.short}</span>`}${c ? `<em>${c}</em>` : ""}`, () => (this.wins.includes(id) ? this.closeTab(id) : this.openTab(id)), cls, mota(t.name, t.about));
+    b.dataset.chi = `tab:${id}`;
+    b.setAttribute("aria-pressed", String(this.wins.includes(id)));
+    return b;
+  }
+  /** Các bảng có chỗ cố định. Chỉ chiều cao là phải nhường nhau: đo rồi ghi vào biến CSS. */
+  private places(): void {
+    const H = window.innerHeight;
+    const V = (k: string, v: number): void => this.root.style.setProperty(k, `${Math.round(v)}px`);
+    const goals = this.viec.hidden || this.thin ? null : this.viec.getBoundingClientRect();
+    V("--tren", this.thin ? 50 : Math.max(60, goals ? goals.bottom + 10 : 0));
+    const tray = this.ben.querySelector(".khay")?.getBoundingClientRect();
+    V("--khay", (tray?.height ?? 0) + 14);
+    const build = this.frames.get("xay")?.box.getBoundingClientRect();
+    V("--day-phai", H - (build?.height ? build.top : tray?.height ? tray.top : H - 8) + 8);
+  }
+  /** Phần mép trái và mép phải đang bị các bảng che. */
+  private covers(): [number, number] {
+    const W = window.innerWidth;
+    let l = 0;
+    let r = 0;
+    for (const [id, f] of this.frames) {
+      if (id === "tin" && !this.thin) continue;
+      const q = f.box.getBoundingClientRect();
+      if (q.left + q.right < W) l = Math.max(l, q.right);
+      else r = Math.max(r, W - q.left);
+    }
+    return [Math.min(l, W * 0.3), Math.min(r, W * 0.4)];
   }
   private corner(): void {
     const { d } = this;
@@ -369,7 +423,8 @@ export class Hud {
     const { w, me } = this.d;
     const G = w.script?.goals ?? [];
     if (this.goalsOpen > 0 && this.goalsOpen < 90) this.goalsOpen -= 0.3;
-    const wide = this.goalsOpen > 0;
+    // máy tính đủ chỗ: luôn hiện hết, để các bảng bên dưới khỏi nhảy lên xuống
+    const wide = !this.thin || this.goalsOpen > 0;
     const one = (g: (typeof G)[number]): string => {
       const left = g.until !== undefined && g.state === "open" ? g.until - w.t : -1;
       return `<li class="${g.state} ${g.main ? "chinh" : ""}">${ic(g.state === "done" ? "xong" : g.state === "failed" ? "hong" : g.main ? "sao" : "co")}<span>${esc(g.text)}${g.of ? ` <b>${g.n ?? 0}/${g.of}</b>` : ""}${g.need && g.hold ? `<span class="muc"><i style="width:${Math.round((g.hold / g.need) * 100)}%"></i></span>` : ""}</span>${left >= 0 ? `<time class="${left < 60 ? "gap" : ""}">${mmss(left)}</time>` : ""}</li>`;
@@ -459,7 +514,8 @@ export class Hud {
     let L = 0;
     let B = 0;
     if (!this.sd.hidden) this.thin && !this.sd.classList.contains("khung-tuong") ? (L = this.sd.offsetWidth) : (B = this.sd.offsetHeight);
-    return [(L - this.aside()) / 2, Math.max(-H * 0.3, -B / 2)];
+    const [l, r] = this.covers();
+    return [(Math.max(L, l) - r) / 2, Math.max(-H * 0.3, -B / 2)];
   }
 
   // ==================== NGẮM CHỖ TRÊN BÀN ====================
@@ -879,16 +935,16 @@ export class Hud {
     const xs = L.map((p) => p[0] * c - p[1] * n);
     const zs = L.map((p) => p[0] * n + p[1] * c);
     const mid = (v: number[]): number => (Math.max(...v) + Math.min(...v)) / 2;
-    const r = this.ngam.hidden ? Math.max(this.thin ? 0 : 66, this.aside()) : 0;
+    const [l, r] = this.ngam.hidden ? this.covers() : [0, 0];
     const top = 60;
     const low = paper ? cam.h - this.giay.getBoundingClientRect().top : 100;
-    const w = cam.w - r - 120;
+    const w = cam.w - l - r - 120;
     const h = Math.max(80, cam.h - top - low - 50);
     const dx = Math.max(...xs) - Math.min(...xs);
     const dz = (Math.max(...zs) - Math.min(...zs)) * Math.sin(TILT);
     const span = Math.max(240, Math.min(cam.max, Math.max((dx / w) * cam.w, (dz / h) * cam.w)));
     const k = span / cam.w;
-    const X = mid(xs) + (r / 2) * k;
+    const X = mid(xs) + ((r - l) / 2) * k;
     const Z = mid(zs) + (((low - top) / 2) * k) / Math.sin(TILT);
     // bàn được phép lùi thêm đúng phần bị che
     cam.low = Math.max(cam.low, ((low - top) / 2) * k * 1.4);
