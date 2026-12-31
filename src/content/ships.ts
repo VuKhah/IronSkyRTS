@@ -120,7 +120,7 @@ export const HULLS: Record<HullId, HullSpec> = {
   },
   tanker: {
     id: "tanker", name: "Tàu dầu", short: "Tàu dầu", model: "tauhang", about: "Nặng, chậm, và đầy dầu.",
-    L: 14, B: 3, hp: 310, speed: 5.2, turn: 0.13, acc: 0.6, brake: 1, radar: 90, sonar: 0,
+    L: 14, B: 3, hp: 620, speed: 5.2, turn: 0.13, acc: 0.6, brake: 1, radar: 90, sonar: 0,
     guns: [], range: 0, shell: 260, beat: 0,
     tubes: 0, torps: 0, tubeLoad: 0, light: 0, heavy: 0, waves: 0, pods: 0, lures: 0, flak: null, mounts: 0, keep: 400, worth: 6, cost: 0, meek: true
   },

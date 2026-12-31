@@ -5,6 +5,7 @@
 import { WAVE_FLY } from "../content/seasons";
 import { GENERALS, type GeneralSpec } from "../content/generals";
 import { BOMB, PLANES, type PlaneKind } from "../content/planes";
+import { nearHome } from "./artillery";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
 import { compass } from "./engineer";
@@ -26,6 +27,9 @@ export type Job =
   | { k: "chase"; t: number }
   | { k: "patrol"; x: number; z: number; until: number; s: number }
   | { k: "out"; x: number; z: number; until: number };
+/** Khóa bom quanh nhà dân: dải bom rộng hơn vệt pháo nên chừa xa hơn. */
+const HOME_PAD = 24;
+
 export interface Aim {
   x: number;
   z: number;
@@ -432,6 +436,7 @@ export class Air {
     if (K.strike) return "Đang có một đợt trên trời. Chờ họ về đã.";
     let q = aim;
     if (aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined && !aim.spot) {
+      if (this.w.mindful[K.side] && nearHome(this.w, aim.x, aim.z, HOME_PAD)) return "Đang khóa bom quanh nhà dân.";
       const m = this.fresh(K.side, aim, 34);
       if (!m) return "Chưa thấy địch ở đó. Ta không thả bom mò.";
       q = { ...m, name: aim.name };
@@ -508,6 +513,7 @@ export class Air {
     let b: { p: number; n: number; L: Intel[]; dug: number } | null = null;
     for (const e of D) {
       if (skip && dist(e, skip) < 24) continue;
+      if (w.mindful[side] && nearHome(w, e.x, e.z, HOME_PAD)) continue;
       if (w.near(side, e.x, e.z, 26).length > 1) continue;
       let p = 0;
       let dug = 0;
@@ -528,7 +534,7 @@ export class Air {
     return { ...c, p: b.p, n: b.n, name: guns && guns * 2 >= b.n ? `trận địa pháo gần ${P.name}` : b.dug >= 3 ? `tuyến hào ở ${P.name}` : `cụm quân ở ${P.name}` };
   }
   private fresh(side: Side, q: P2, R = 26): { x: number; z: number; n: number } | null {
-    const L = this.w.foes(side, q.x, q.z, R, 7);
+    const L = this.w.foes(side, q.x, q.z, R, 7).filter((e) => !this.w.mindful[side] || !nearHome(this.w, e.x, e.z, HOME_PAD));
     if (!L.length) return null;
     let b: Intel[] = [];
     for (const e of L) {

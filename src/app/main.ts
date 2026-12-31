@@ -3,12 +3,18 @@ import "../ui/fonts.css";
 import "../ui/style.css";
 import "./app.css";
 import { MISSIONS, missionById } from "../content/campaign";
+import { ENDINGS } from "../content/campaign/endings";
 import type { Ctx } from "../content/campaign/kit";
+import { type FreeOptions, freeSetup, RIVALS } from "../content/free";
+import { FREE_MAPS } from "../content/maps/tu-do";
 import { Game } from "../sim/game";
 import { btn, el, esc, onEveryClick } from "../ui/dom";
+import { Sound } from "../sound/ears";
 import { type Assets, loadAssets } from "../view/assets";
 import { Battle } from "./battle";
 import { brief } from "./brief";
+import { ending } from "./ending";
+import { freePage } from "./free";
 import { lobby } from "./lobby";
 import { options } from "./options";
 import { result } from "./result";
@@ -18,6 +24,7 @@ const app = document.getElementById("app")!;
 const touch = matchMedia("(pointer: coarse)").matches;
 const small = settings.quality === "low" || (settings.quality === "auto" && touch && Math.min(screen.width, screen.height) <= 820);
 let battle: Battle | null = null;
+const ears = new Sound(settings);
 
 function show(...n: HTMLElement[]): void {
   battle?.dispose();
@@ -61,7 +68,7 @@ async function fight(g: Game, meta: Omit<Saved, "v" | "log" | "tick" | "at">, lo
   const keep = (b: Battle): void => {
     if (!b.w.over) keepSaved({ ...meta, v: RULES, log: b.game.log, tick: b.w.tick, at: Date.now() });
   };
-  const b = new Battle({ game: g, assets: A, set: settings, small, ears: null, look, onMenu: (q) => menu(q, meta), onOver: (q) => over(q, meta), onSave: keep });
+  const b = new Battle({ game: g, assets: A, set: settings, small, ears, look, onMenu: (q) => menu(q, meta), onOver: (q) => over(q, meta), onSave: keep });
   app.replaceChildren(b.root);
   battle = b;
   b.start();
@@ -80,13 +87,13 @@ function home(): void {
   show(lobby(saved(), {
     resume: () => void resume(),
     mission: (i) => meeting(i),
-    free: () => {},
+    free: freeRoom,
     options: () => {
       const o = el("div", "che");
-      o.append(options({ inBattle: false, onSound: () => {}, close: () => o.remove(), wiped: home }));
+      o.append(options({ inBattle: false, onSound: () => ears.levels(), close: () => o.remove(), wiped: home }));
       app.append(o);
     },
-    ending: () => {}
+    ending: (id) => show(ending(id, home))
   }));
   // nạp hình sẵn trong lúc người chơi đọc
   setTimeout(() => void need().catch(() => (assets = null)), 900);
@@ -101,22 +108,33 @@ function meeting(i: number): void {
   app.append(o.root);
 }
 
+// ==================== TRẬN TỰ DO ====================
+const freeMeta = (o: FreeOptions): Omit<Saved, "v" | "log" | "tick" | "at"> => ({ kind: "tu-do", id: "tu-do", title: `${FREE_MAPS[o.map].map.name}, gặp ${RIVALS[o.foe].name}`, seed: o.seed, ctx: { memory: {}, generals: o.generals, fails: 0, seed: o.seed }, opt: o });
+function freeRoom(): void {
+  const s = saved();
+  const open = (): void => show(freePage({ back: home, go: (o, g) => void fight(g, freeMeta(o)) }));
+  if (!s) return open();
+  const o = cover("Còn một ván đang dở", `${s.title} đang dừng ở phút ${Math.floor(s.tick / 600)}. Mở trận mới thì ván đó sẽ mất.`, [btn("Đánh tiếp ván đó", () => void resume(), "ky"), btn("Mở trận mới", open), btn("Thôi", () => o.root.remove())]);
+  app.append(o.root);
+}
+
 // ==================== TIẾP TỤC ====================
 /** Dựng lại ván cũ bằng cách chạy lại sổ lệnh từ đầu. Lõi tất định nên ra đúng trận đó. */
 async function resume(): Promise<void> {
   const s = saved();
   if (!s) return home();
   const m = s.kind === "man" ? missionById(s.id) : undefined;
+  const setup = m ? () => m.setup(s.ctx) : s.kind === "tu-do" && s.opt ? () => freeSetup(s.opt as FreeOptions) : null;
   const again = (): void => {
     dropSaved();
-    m ? meeting(MISSIONS.indexOf(m)) : home();
+    m ? meeting(MISSIONS.indexOf(m)) : s.kind === "tu-do" ? freeRoom() : home();
   };
-  if (s.v !== RULES || !m) return show(cover("Bản lưu cũ", "Ván này được lưu ở phiên bản trước của game. Luật đã đổi nên không chạy tiếp cho đúng được nữa.", [btn("Chơi lại từ đầu", again, "ky"), btn("Về bàn", home)]).root);
+  if (s.v !== RULES || !setup) return show(cover("Bản lưu cũ", "Ván này được lưu ở phiên bản trước của game. Luật đã đổi nên không chạy tiếp cho đúng được nữa.", [btn("Chơi lại từ đầu", again, "ky"), btn("Về bàn", home)]).root);
   const c = cover("Đang xếp lại bàn cờ", `${s.title}, phút ${Math.floor(s.tick / 600)}.`);
   show(c.root);
   await new Promise((r) => setTimeout(r, 40));
   try {
-    const g = new Game(m.setup(s.ctx));
+    const g = new Game(setup());
     let t = performance.now();
     for (const k of g.replay(s.log, s.tick, 20)) {
       if (performance.now() - t < 60) continue;
@@ -148,12 +166,13 @@ function menu(b: Battle, meta: Omit<Saved, "v" | "log" | "tick" | "at">): void {
   p.append(
     el("h2", "", esc(meta.title)),
     btn("Tiếp tục", close, "chinh"),
-    btn("Cài đặt", () => b.hud.modal(options({ inBattle: true, onSound: () => {}, close }))),
+    btn("Cài đặt", () => b.hud.modal(options({ inBattle: true, onSound: () => ears.levels(), close }))),
     btn("Phím tắt", () => b.hud.modal(keys(close))),
     btn("Đánh lại từ đầu", () => {
       p.replaceChildren(el("h2", "", "Bỏ ván này, đánh lại từ đầu?"), btn("Đánh lại", () => {
         dropSaved();
         if (m) meeting(MISSIONS.indexOf(m));
+        else if (meta.opt) void fight(new Game(freeSetup(meta.opt as FreeOptions)), meta);
       }, "do"), btn("Thôi", close));
     }),
     btn("Lưu và về bàn", () => home())
@@ -171,25 +190,36 @@ function over(b: Battle, meta: Omit<Saved, "v" | "log" | "tick" | "at">): void {
   dropSaved();
   const m = missionById(meta.id);
   const o = b.w.script?.outcome;
-  if (!m || !o) return home();
+  if (!o) return home();
+  if (!m) {
+    const opt = meta.opt as FreeOptions;
+    const again = (): void => void fight(new Game(freeSetup(opt)), meta);
+    const foe = RIVALS[opt?.foe]?.name ?? "Tư lệnh địch";
+    return show(result({
+      title: meta.title, o, goals: [], talk: [["Lam", o.win ? `${foe} đã rời bàn trước. Tôi ghi vào sổ nhé.` : `${foe} thắng ván này. Bản đồ vẫn còn đó, Tư lệnh.`]], diary: b.hud.diary, w: b.w,
+      buttons: [{ text: "Đánh lại ván này", main: !o.win, run: again }, { text: "Đổi cách chọn", main: o.win, run: freeRoom }, { text: "Về bàn", run: home }]
+    }));
+  }
   const i = MISSIONS.indexOf(m);
   if (o.win) {
     progress.stars[m.id] = Math.max(progress.stars[m.id] ?? 0, o.stars);
     Object.assign(progress.memory, o.memory);
     delete progress.fails[m.id];
   } else progress.fails[m.id] = (progress.fails[m.id] ?? 0) + 1;
+  const last = o.win ? ENDINGS[(o.memory.ket ?? 0) - 1] : undefined;
+  if (last && !progress.endings.includes(last.id)) progress.endings.push(last.id);
   keepProgress();
   const next = MISSIONS[i + 1];
   const { w } = b;
   const page = result({
     title: `${m.n}. ${m.title}`, o, goals: w.script!.goals, talk: m.end(o), gift: m.gift, diary: b.hud.diary, w, hint: !o.win && (progress.fails[m.id] ?? 0) >= 2 ? m.hint : undefined,
-    buttons: o.win ? [...(next ? [{ text: `Màn sau: ${next.title}`, main: true, run: () => meeting(i + 1) }] : []), { text: "Đánh lại", run: () => meeting(i) }, { text: "Về bàn", run: home }] : [{ text: "Đánh lại", main: true, run: () => meeting(i) }, { text: "Về bàn", run: home }]
+    buttons: o.win ? [...(last ? [{ text: "Xem đoạn kết", main: true, run: () => show(ending(last.id, home)) }] : []), ...(next ? [{ text: `Màn sau: ${next.title}`, main: true, run: () => meeting(i + 1) }] : []), { text: "Đánh lại", run: () => meeting(i) }, { text: "Về bàn", run: home }] : [{ text: "Đánh lại", main: true, run: () => meeting(i) }, { text: "Về bàn", run: home }]
   });
   show(page);
 }
 
 // ==================== MỞ TRANG ====================
-onEveryClick(() => {});
+onEveryClick(() => ears.play("nut"));
 const q = new URLSearchParams(location.search);
 if (q.has("man")) {
   // chỉ để thử: ?man=3 vào thẳng màn 3

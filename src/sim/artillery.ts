@@ -65,6 +65,9 @@ export function thinkGuns(w: World, b: Battalion, us: Unit[]): void {
   }
 }
 
+/** Có nhà còn đứng ngay chỗ đạn sẽ rơi không. */
+export const nearHome = (w: World, x: number, z: number, pad = 12): boolean => w.map.props.some((p) => p.kind === "house" && !p.down && Math.abs(p.x - x) < p.w / 2 + pad && Math.abs(p.z - z) < p.d / 2 + pad);
+
 export function runGun(w: World, u: Unit): void {
   const S = UNITS[u.kind];
   const b = u.bn;
@@ -92,6 +95,10 @@ export function runGun(w: World, u: Unit): void {
   const q = Math.sqrt(w.rng.next()) * m.r;
   const x = clamp(m.x + dcos(a) * q, 2, w.map.w - 2);
   const z = clamp(m.z + dsin(a) * q, 2, w.map.h - 2);
+  if (w.mindful[u.side] && m.kind !== "smoke" && nearHome(w, x, z)) {
+    b.queue.shift();
+    return;
+  }
   u.reload = S.reload * (m.kind === "smoke" ? 0.6 : 1) * (b.div.sup.ammo <= 0 ? 2.2 : 1);
   u.shotAt = w.t;
   m.spot?.(x, z);
@@ -126,6 +133,10 @@ export function runRocket(w: World, u: Unit): void {
   }
   if (!u.volley) {
     if (dist(u, m) > S.range) {
+      b.queue.shift();
+      return;
+    }
+    if (w.mindful[u.side] && nearHome(w, m.x, m.z)) {
       b.queue.shift();
       return;
     }

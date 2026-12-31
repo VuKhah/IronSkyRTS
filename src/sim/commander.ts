@@ -112,8 +112,40 @@ export class Commander {
     if (mode !== "quiet") {
       this.campaign(L, mode);
       this.air();
+      this.fleets();
     }
     if (this.setup.economy) this.buy();
+  }
+
+  // ---------- hạm đội ----------
+  /** Thấy tàu địch thì cân sức rồi đánh hoặc lùi về che cảng; biển vắng thì ra bắn quân địch gần bờ. */
+  private fleets(): void {
+    const { w, side } = this;
+    const N = w.navy;
+    if (!N) return;
+    for (const f of N.fleets) {
+      if (f.side !== side || f.dead || w.peace.has(f.nation) || Math.round(w.t) % 15 >= 5) continue;
+      const S = N.team(f).filter((s) => !s.H.meek);
+      if (!S.length) continue;
+      const ours = S.reduce((n, s) => n + (s.H.worth * s.hp) / s.hp0, 0);
+      const seen = [...N.known[side].values()].filter((c) => w.t - c.t < 60 && N.ships[c.id].hp > 0 && !N.ships[c.id].H.dives && !w.peace.has(N.ships[c.id].nation));
+      const near = seen.sort((a, b) => dist(a, f.c) - dist(b, f.c))[0];
+      if (near) {
+        const theirs = seen.reduce((n, c) => n + N.ships[c.id].H.worth, 0);
+        const go = ours * (this.setup.temper === "bold" ? 1.35 : 1) >= theirs * 0.9;
+        const port = w.structs.find((s) => s.side === side && s.kind === "port" && s.hp > 0);
+        const q = go || !port ? near : port;
+        if (f.order.act !== "attack" || dist(f.order, q) > 50) this.do({ k: "fleet", f: f.id, act: "attack", x: q.x, z: q.z });
+        continue;
+      }
+      let aim: P2 | null = null;
+      for (const P of w.provs) {
+        if (P.owner === side || !w.foes(side, P.x, P.z, 60, 20).length || !N.sea.snap(P.x, P.z, 10)) continue;
+        if (!aim || dist(P, f.c) < dist(aim, f.c)) aim = P;
+      }
+      if (aim && dist(aim, f.c) < 260) this.do({ k: "fleet", f: f.id, act: "fire", x: aim.x, z: aim.z });
+      else if (f.order.act === "fire") this.do({ k: "fleet", f: f.id, act: "guard", x: f.c.x, z: f.c.z });
+    }
   }
 
   // ---------- nội gián ----------

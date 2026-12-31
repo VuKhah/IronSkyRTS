@@ -92,7 +92,8 @@ export function division(h: Hud, d: Division): HTMLElement[] {
   if (mine) {
     const no = whyNot(w, d, me, true);
     const no2 = whyNot(w, d, me, false);
-    if (splitting) {
+    if (d.away && h.canLand(d)) lenh.append(btn("Đổ bộ", () => h.aimLand(d), "chinh", "Chỉ một chỗ trên bờ để tàu ghé vào"));
+    else if (splitting) {
       lenh.append(btn("Chọn nơi tới", () => h.aimSplit(), "chinh"), btn("Thôi", () => ((h.split = null), h.refresh())));
     } else {
       const a = btn("Tấn công", () => (no ? h.toast(no) : h.aimAttack(d)), `chinh ${no ? "cho" : ""}`);

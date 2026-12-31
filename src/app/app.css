@@ -167,3 +167,36 @@
   .lua .nut button { min-height: 34px; padding: 3px 10px; }
   .phim dl { font-size: 13.5px; gap: 1px 14px; }
 }
+
+/* ---------- trận tự do ---------- */
+.muc-chon { margin-bottom: 4px; }
+.muc-chon .nut { display: flex; flex-wrap: wrap; gap: 6px; }
+.muc-chon button { background: #e5dbbf; color: var(--muc); border: 1px solid #b5a782; font-family: var(--chu-ui); min-height: 40px; padding: 5px 13px; }
+.muc-chon button:hover { background: #ddd0ad; }
+.muc-chon button[aria-pressed="true"] { background: #29261d; color: var(--giay); border-color: #29261d; }
+.muc-chon .giai { margin: 5px 0 0; color: #5d533d; font-size: .94em; }
+.chon-tuong { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; margin-bottom: 7px; }
+.chon-tuong > small { grid-column: 1 / -1; color: #6a5f48; }
+.chon-tuong button { display: flex; gap: 8px; align-items: center; text-align: left; padding: 4px 8px 4px 4px; min-height: 46px; }
+.chon-tuong button .mat { width: 38px; height: 38px; background: #cfc5a8; }
+.chon-tuong b { display: block; font-size: 15px; line-height: 1.15; }
+.chon-tuong button small { opacity: .75; font-size: 13px; }
+
+/* ---------- đoạn kết ---------- */
+.doan-ket .bao-cao { width: min(720px, 100%); padding: 34px 44px 26px; font-size: 19px; line-height: 1.55; }
+.doan-ket .bao-cao h1 { margin-bottom: 18px; }
+.doan-ket .bao-cao > p { margin: 0 0 13px; animation: noi .9s ease-out backwards; }
+.doan-ket .cuoi { font-style: italic; }
+.doan-ket .nut { align-items: center; gap: 14px; margin-top: 22px; }
+.doan-ket .nut .ky { flex: 0 0 auto; min-width: 150px; }
+.doan-ket .nut small { color: #6a5f48; }
+@media (max-height: 480px) {
+  .muc-chon button { min-height: 36px; padding: 3px 10px; font-size: 14.5px; }
+  .chon-tuong { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+  .chon-tuong button .mat { width: 32px; height: 32px; }
+  .doan-ket .bao-cao { padding: 14px 22px; font-size: 15.5px; line-height: 1.4; }
+  .doan-ket .bao-cao h1 { margin-bottom: 8px; }
+  .doan-ket .bao-cao > p { margin-bottom: 7px; }
+  .doan-ket .nut { margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .doan-ket .bao-cao > p, .bien-ban .cau { animation: none; } }

@@ -146,3 +146,15 @@ function judge(w: World): void {
     w.over = { winner: a === b ? -1 : a > b ? 0 : 1, why: "Hết giờ, tính theo điểm", at: w.t };
   }
 }
+
+/** Phần nhà quanh trung tâm một vùng đã sập, 0..1. */
+export function hurtOf(w: World, P: Province, r = 48): number {
+  let n = 0;
+  let down = 0;
+  for (const p of w.map.props) {
+    if (p.kind !== "house" || Math.abs(p.x - P.x) > r || Math.abs(p.z - P.z) > r) continue;
+    n++;
+    if (p.down) down++;
+  }
+  return n ? down / n : 0;
+}

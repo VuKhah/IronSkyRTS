@@ -123,6 +123,8 @@ export class Game {
       for (const q of Q) this.run(q.side, q.o);
     }
     w.step();
+    // luật chung vừa phân thắng bại: kịch bản phải chốt kết quả ngay trong nhịp này
+    if (w.over && w.script && !w.script.outcome) w.script.tick();
   }
   private run(side: Side, o: Order): void {
     const { w } = this;

@@ -255,7 +255,9 @@ export class Navy {
     const H = HULLS[o.kind];
     const nation = o.nation ?? o.side;
     const L = SHIP_NAMES[nation] ?? SHIP_NAMES[3];
-    const n = this.named.get(nation) ?? 0;
+    let n = this.named.get(nation) ?? 0;
+    // không đặt trùng tên với tàu đang có
+    for (let k = 0; k < L.length && this.ships.some((q) => q.name === L[n % L.length]); k++) n++;
     if (!o.name) this.named.set(nation, n + 1);
     const a = o.a ?? 0;
     const hp0 = o.hp ?? H.hp;
@@ -936,9 +938,12 @@ export class Navy {
         return false;
       }
       w.ev.push({ k: "boom", x: p.x, z: p.z, n: p.big ? 2 : 1 });
+      // bê tông chịu đạn tốt hơn người và xe nhiều: vài chiếc tàu phải nã cỡ một phút mới xong một công trình
+      const blast = w.blast;
+      w.blast = null;
       explode(w, p.x, p.z, p.big ? 7.5 : 5.5, p.dmg * (p.big ? 7 : 9), null, p.dmg * (p.big ? 4 : 5));
-      // người bắn được ghi công khi phá công trình
-      for (const s of w.structs) if (s.side === 1 - p.side && s.hp > 0 && len(s.x - p.x, s.z - p.z) < 11) hurtStruct(w, s, p.dmg * 0.9, p.side);
+      w.blast = blast;
+      for (const q of w.structs) if (q.side === 1 - p.side && q.hp > 0 && len(q.x - p.x, q.z - p.z) < 11) hurtStruct(w, q, p.dmg * 0.5, p.side);
       if (w.rng.next() < 0.5) {
         w.map.crater(p.x, p.z, p.big ? 3.2 : 2, p.big ? 0.8 : 0.4, false);
         w.ev.push({ k: "crater", x: p.x, z: p.z, r: p.big ? 3.2 : 2, ok: false });

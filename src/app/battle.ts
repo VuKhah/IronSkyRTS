@@ -258,6 +258,12 @@ export class Battle implements Desk {
     const { hud, w } = this;
     const at = this.cam.pick(px, py);
     if (!at || !w.map.inside(at.x, at.z)) return;
+    if (d.away && w.navy?.canLand(d)) {
+      const no = w.navy.whyNotLand(this.me, d.id, at.x, at.z);
+      if (no) return hud.toast(no);
+      this.order({ k: "land", d: d.id, x: at.x, z: at.z });
+      return this.sound("lenh");
+    }
     const p = w.map.provAt(at.x, at.z);
     if (p === 255) return hud.toast("Chỗ đó là biển.");
     const P = w.provs[p];

@@ -160,6 +160,8 @@ export class World {
   readonly brains: [Commander | null, Commander | null] = [null, null];
   /** đường thắng nào đang bật; sông mất cầu thì có sửa lại được không */
   readonly rules = { points: true, hq: true, ports: true, fixBridges: true, income: true, raise: true, build: true, recon: true, dip: false };
+  /** phe nào đang khóa pháo quanh nhà dân: pháo, rocket và bom không rơi vào chỗ có nhà còn đứng */
+  readonly mindful: [boolean, boolean] = [false, false];
   /** công trình màn này chưa cho xây */
   readonly noBuild = new Set<StructKind>();
   /** việc trinh sát màn này chưa có: scan, team, sweep, spy, counter, sat */
