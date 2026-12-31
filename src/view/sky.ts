@@ -236,10 +236,9 @@ export class SkyView {
       const y = m.py + (m.y - m.py) * al;
       const z = m.pz + (m.z - m.pz) * al;
       if (!this.inside(v, x, z, m.kind === "nuke" ? 120 : 30)) continue;
-      const big = m.kind === "cruise" || m.kind === "nuke";
-      if (big && m.kind === "cruise" && !this.sees(m)) continue;
+      if ((m.kind === "cruise" || m.kind === "swarm") && !this.sees(m)) continue;
       const pitch = Math.asin(Math.max(-1, Math.min(1, m.dy)));
-      const k = m.kind === "nuke" ? 1.5 : m.kind === "cruise" ? 0.85 : 0.8;
+      const k = m.kind === "nuke" ? 1.5 : m.kind === "cruise" ? 0.85 : m.kind === "swarm" ? 0.55 : 0.8;
       this.at(x, y, z, m.a, pitch, 0, k);
       actors.putAll(m.kind === "nuke" ? "nhiethach" : m.kind === "cruise" ? "hanhtrinh" : "tenlua", this.M, m.side, 0, 0.2, 1);
       let t = this.trails.get(m.id);
@@ -254,7 +253,7 @@ export class SkyView {
       const n = Math.min(24, Math.floor(d / step));
       for (let i = 1; i <= n; i++) {
         const u = (i * step) / d;
-        const w = m.kind === "nuke" ? 2.6 : m.kind === "cruise" ? 0.55 : 1;
+        const w = m.kind === "nuke" ? 2.6 : m.kind === "cruise" ? 0.55 : m.kind === "swarm" ? 0.5 : 1;
         fx.puff({ x: t.x + dx * u, y: t.y + dy * u, z: t.z + dz * u, vx: h() * 0.5, vy: 0.15, vz: h() * 0.5, r0: 0.34 * w, r1: 1.25 * w, dai: (m.kind === "cruise" ? 0.9 : 2) + rnd() * 0.8, c: [0.5, 0.49, 0.47], a: 0.46, n: 0.85, ng: 0.16 });
       }
       if (n) {
@@ -517,7 +516,7 @@ export class SkyView {
           if (e.k === "flak" && rnd() < 0.3) fx.puff({ x: e.tx!, y: e.r!, z: e.tz!, r0: 0.3, r1: 1.5, dai: 1.6, c: [0.09, 0.09, 0.09], a: 0.7, n: 0.9, ng: 0.12 });
           break;
         case "launch":
-          if (e.kind === "sam" || e.kind === "cruise" || e.kind === "nuke") {
+          if (e.kind === "sam" || e.kind === "cruise" || e.kind === "swarm" || e.kind === "nuke") {
             const k = e.kind === "nuke" ? 3 : 1;
             for (let i = 0; i < 6 * k; i++) fx.puff({ x: x + h() * k, y, z: z + h() * k, vx: h() * 9 * k, vy: 0.8, vz: h() * 9 * k, ma: 2, r0: 0.7 * k, r1: 2.6 * k, dai: 2.2, c: [0.44, 0.42, 0.39], a: 0.6, n: 0.9, ng: 0.35 });
             fx.flash(x, y + 1, z, 500 * k);

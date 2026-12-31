@@ -9,6 +9,7 @@ import { CARGO_NAME } from "../sim/supply";
 import { NATION, type Sel } from "./board";
 import { odds, placeOf, SURE_COLOR } from "./desk";
 import { btn, el, ic, mmss, num } from "./dom";
+import { fleetPanel, hullPanel } from "./fleet";
 import type { Hud } from "./hud";
 import { CARGO_ICON, STRUCT_ICON } from "./icons";
 import { face } from "./portrait";
@@ -208,5 +209,5 @@ export function panel(h: Hud, s: Sel): { cls: string; nodes: HTMLElement[] } | n
   if (s.k === "struct") return w.structs[s.id]?.gone ? null : { cls: "nho", nodes: struct(h, s.id) };
   if (s.k === "prov") return { cls: "nho vung", nodes: province(h, s.id) };
   if (s.k === "foe") return { cls: "nho", nodes: foe(h, s.id) };
-  return h.fleetPanel ? h.fleetPanel(h, s.id) : null;
+  return s.k === "hull" ? hullPanel(h, s.id) : fleetPanel(h, s.id);
 }

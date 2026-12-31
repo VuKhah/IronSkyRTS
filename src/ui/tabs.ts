@@ -72,7 +72,7 @@ export const TABS: Tab[] = [
         out.push(row({ pic: face(d.general, 44), title: `${d.name} <em>${d.general}</em>`, sub: `${how}, ở ${placeOf(w, d.c.x, d.c.z)}`, more: [el("div", "ba", `${ic("quan")}${bar(d.strength, d.strength < 0.5 ? "do" : "")}${ic("dan")}${bar(d.sup.ammo / d.supMax, d.sup.ammo < 1.6 ? "do" : "")}${ic("dau")}${bar(d.sup.fuel / d.supMax, d.sup.fuel < 1.6 ? "do" : "")}`)], act: [btn("Tới xem", () => h.select({ k: "div", id: d.id }, true))] }));
       }
       for (const k of w.air.wings) if (k.side === me && !k.dead) out.push(row({ pic: face(k.general, 44), title: `${k.name} <em>${k.general}</em>`, sub: `${k.strike ? "Đang bay đánh " + k.strike.aim.name : k.doing}. Còn ${k.planes.filter((p) => p.ok).length} máy bay`, act: [btn("Tới xem", () => h.select({ k: "wing", id: k.id }, true))] }));
-      for (const f of w.navy?.fleets ?? []) if (f.side === me && !f.dead) out.push(row({ pic: face(f.general, 44), title: `${f.name} <em>${f.general}</em>`, sub: "Hạm đội", act: [btn("Tới xem", () => h.select({ k: "fleet", id: f.id }, true))] }));
+      for (const f of w.navy?.fleets ?? []) if (f.side === me && !f.dead) out.push(row({ pic: face(f.general, 44), title: `${f.name} <em>${f.general}</em>`, sub: `${f.doing || "Đang chờ lệnh"}, ở ${placeOf(w, f.c.x, f.c.z)}. Còn ${f.ships.filter((i) => w.navy!.ships[i].hp > 0).length}/${f.ships.length} tàu.`, act: [btn("Tới xem", () => h.select({ k: "fleet", id: f.id }, true))] }));
       return out;
     }
   },

@@ -197,4 +197,17 @@ if (q.has("man")) {
   const c: Ctx = ctxFor(i, +(q.get("seed") ?? 1));
   const m = MISSIONS[i];
   void fight(new Game(m.setup(c)), { kind: "man", id: m.id, title: `Màn ${m.n}: ${m.title}`, seed: c.seed, ctx: c });
+} else if (q.has("hop")) meeting(Math.max(0, Math.min(MISSIONS.length - 1, +q.get("hop")! - 1)));
+else if (import.meta.env.DEV && q.has("bien")) {
+  // chỉ để thử: hai hạm đội gặp nhau
+  void import("../sim/bien-thu").then(({ BIEN_THU }) => fight(new Game({
+    map: BIEN_THU, seed: 1, seasons: ["mild"], fronts: [], sea: true, sides: [{}, {}], rules: { points: false, hq: false, ports: false },
+    build(w) {
+      const N = w.navy!;
+      N.addFleet({ side: 0, name: "Hạm đội 1", general: "Broadside", ships: ["battleship", "gunship", "frigate", "missile", "aaship", "sub"], x: 200, z: 320 });
+      N.addFleet({ side: 1, name: "Hạm đội địch", general: "Fathom", ships: ["battleship", "gunship", "frigate", "missile", "aaship", "sub"], x: 700, z: 320 });
+      N.order(0, { f: 0, act: "attack", x: 620, z: 330 });
+      N.order(1, { f: 1, act: "attack", x: 330, z: 330 });
+    }
+  }), { kind: "man", id: "thu", title: "Biển thử", seed: 1, ctx: ctxFor(0, 1) }, { x: 200, z: 320, span: 260 }));
 } else home();

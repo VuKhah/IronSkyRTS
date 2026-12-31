@@ -8,10 +8,12 @@ import type { Assets } from "../view/assets";
 import type { Camera } from "../view/camera";
 import { ENV } from "../view/material";
 import { BattleScene } from "../view/scene";
+import { ShipView } from "../view/ships";
 import { SkyView } from "../view/sky";
 import { Board } from "../ui/board";
 import type { Desk, Settings } from "../ui/desk";
 import { el } from "../ui/dom";
+import { sendFleet } from "../ui/fleet";
 import { Hud } from "../ui/hud";
 import { listen } from "./input";
 
@@ -75,6 +77,7 @@ export class Battle implements Desk {
     this.ratio = Math.min(window.devicePixelRatio || 1, low ? 0.8 : o.small ? 1.25 : high ? 2 : 1.5);
     this.scene = new BattleScene(this.r, o.assets, this.w, { small: o.small || low, shadow: !low });
     this.sky = new SkyView(this.scene);
+    if (this.w.navy) new ShipView(this.scene);
     this.cam = this.scene.camera;
     this.scene.me = this.me;
     this.board = new Board(this.w, this.cam);
@@ -243,6 +246,11 @@ export class Battle implements Desk {
     const s = board.sel;
     if (s?.k === "div" && w.divs[s.id].side === this.me) return this.send(w.divs[s.id], px, py);
     if (s?.k === "wing" && w.air.wings[s.id].side === this.me) return hud.strikeAt(s.id, px, py);
+    if (s?.k === "fleet" && w.navy!.fleets[s.id].side === this.me) {
+      const at = this.cam.pick(px, py);
+      if (at && w.map.inside(at.x, at.z) && w.navy!.sea.at(at.x, at.z) > 0) return sendFleet(hud, w.navy!.fleets[s.id], at.x, at.z);
+      return hud.toast("Tàu không lên bờ được.");
+    }
     hud.closeAll();
   }
   /** Mũi tên vẽ từ một sư đoàn tới một chỗ: đất địch là đánh, đất ta là tới đứng. */

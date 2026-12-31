@@ -68,7 +68,6 @@ export class Hud {
   thin = false;
   noDefence = false;
   /** hạm đội gắn thêm khi có biển */
-  fleetPanel: ((h: Hud, id: number) => { cls: string; nodes: HTMLElement[] } | null) | null = null;
   paperImg: HTMLCanvasElement | null = null;
   private paper = -1;
   private news: News[] = [];
@@ -345,6 +344,8 @@ export class Hud {
       this.note = -1;
       this.split = null;
     }
+    if (s.k === "fleet") this.note = board.pickShip;
+    board.pickShip = -1;
     board.sel = s;
     this.open = false;
     this.tab = null;
@@ -352,7 +353,7 @@ export class Hud {
     this.d.sound("chon");
     this.dirty = true;
     if (go) {
-      const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : null;
+      const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : s.k === "fleet" ? w.navy!.fleets[s.id].c : s.k === "hull" ? w.navy!.known[this.d.me].get(s.id) : null;
       if (p) requestAnimationFrame(() => requestAnimationFrame(() => this.go(p.x, p.z)));
     }
   }
@@ -553,7 +554,7 @@ export class Hud {
   }
   // ---------- trên không ----------
   /** Mục tiêu gần chỗ bấm: công trình đã thấy, cầu, hay đám quân. */
-  private target(x: number, z: number): (AirAim & { d: number }) | null {
+  target(x: number, z: number): (AirAim & { d: number }) | null {
     const { w, me } = this.d;
     let best: (AirAim & { d: number }) | null = null;
     const near = Math.max(20, this.d.cam.span * 0.045);
@@ -564,6 +565,10 @@ export class Hud {
     for (const s of w.structs) if (s.side === 1 - me && !w.peace.has(s.nation) && s.hp > 0 && s.seen[me] >= 0) put({ x: s.x, z: s.z, name: s.name, struct: s.i });
     for (const b of w.map.bridges) if (b.ok) put({ x: b.x, z: b.z, name: b.name, bridge: b.i }, 6);
     for (const s of w.recon.sights[me].values()) if (w.t - s.t < 9) put({ x: s.x, z: s.z, name: `quân địch gần ${placeOf(w, s.x, s.z)}` }, 4);
+    for (const c of w.navy?.known[me].values() ?? []) {
+      const s = w.navy!.ships[c.id];
+      if (!s.H.dives && w.t - c.t < 9 && !w.peace.has(s.nation)) put({ x: c.x, z: c.z, name: s.H.short, ship: c.id });
+    }
     return best;
   }
   aimStrike(id: number): void {
@@ -976,6 +981,18 @@ export class Hud {
           break;
         case "plan":
           if (e.side === me && set.bubbles && e.id !== undefined && e.id < 1000) this.bubble(e.id, `Kế hoạch: ${(PLAN_NAME[e.kind as keyof typeof PLAN_NAME] ?? e.text ?? "").toLowerCase()}.`);
+          break;
+        case "admiral":
+          if (e.side === me && set.bubbles && (e.pri ?? 0) >= 3) this.bubble(2000 + e.id!, e.text!);
+          break;
+        case "shipsay":
+          if (e.side === me && set.bubbles && (e.pri ?? 0) >= 3) this.bubble(2000 + this.d.w.navy!.ships[e.id!].fleet, `${this.d.w.navy!.ships[e.id!].name}: ${e.text!}`);
+          break;
+        case "contact":
+          if (e.side === me && !board.alerts.some((a) => (a.x - e.x!) ** 2 + (a.z - e.z!) ** 2 < 8000)) board.alerts.push({ x: e.x!, z: e.z!, t: 0, kind: "spot" });
+          break;
+        case "torpheard":
+          if (e.side === me) board.alerts.push({ x: e.x!, z: e.z!, t: 0, kind: "bad" });
           break;
         case "proposal":
           if (e.side === me) this.dirty = true;

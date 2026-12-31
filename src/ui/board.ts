@@ -15,7 +15,7 @@ import { stamp, STRUCT_ICON } from "./icons";
 import { faceImage } from "./portrait";
 import { outlines } from "./regions";
 
-export type SelKind = "div" | "wing" | "fleet" | "struct" | "prov" | "foe";
+export type SelKind = "div" | "wing" | "fleet" | "hull" | "struct" | "prov" | "foe";
 export interface Sel {
   k: SelKind;
   id: number;
@@ -81,6 +81,8 @@ export class Board {
   net = true;
   units = true;
   sel: Sel | null = null;
+  /** tàu đang chọn trong hạm đội, -1 là cả đội */
+  pickShip = -1;
   aim: Aim | null = null;
   /** con trỏ (điểm ảnh); null khi không có chuột */
   hover: { x: number; y: number } | null = null;
@@ -596,15 +598,7 @@ export class Board {
       const papers = k.proposal && k.side === this.me ? k.proposal.id : -1;
       L.push({ key: `k${k.id}`, x: out ? bx : q.x, y: by, ax: q.x, ay: q.y, w: 74, h: 50, top: 3, hit: () => this.onSelect({ k: "wing", id: k.id }), draw: (x, y) => this.box(x, y, { name: k.name.replace("Không đoàn ", "KĐ"), color: NATION[k.nation], glyph: "may", face: k.general, part: up / Math.max(1, k.planes.length), sel: this.sel?.k === "wing" && this.sel.id === k.id, paper: papers, small: near, note: k.strike ? "đang đánh" : k.cap ? "canh trời" : "" }) });
     }
-    for (const f of w.navy?.fleets ?? []) {
-      if (f.dead || (f.side !== this.me && !this.reveal)) continue;
-      const S = w.navy!.ships.filter((s) => s.hp > 0 && (s as unknown as { fleet: number }).fleet === f.id);
-      if (!S.length) continue;
-      const c = { x: S.reduce((a, s) => a + s.x, 0) / S.length, z: S.reduce((a, s) => a + s.z, 0) / S.length };
-      const q = this.s(c.x, c.z);
-      if (!this.on(q)) continue;
-      L.push({ key: `f${f.id}`, x: q.x, y: q.y - lift, ax: q.x, ay: q.y, w: 74, h: 50, top: 3, hit: () => this.onSelect({ k: "fleet", id: f.id }), draw: (x, y) => this.box(x, y, { name: f.name.replace("Hạm đội ", "HĐ"), color: NATION[f.side], glyph: "tau", face: f.general, part: 1, sel: this.sel?.k === "fleet" && this.sel.id === f.id, paper: -1, small: near, note: "" }) });
-    }
+    if (w.navy) this.seaMarks(L, lift, near);
     this.spread(L);
     for (const m of L) {
       const o = this.slide.get(m.key)!;
@@ -781,6 +775,91 @@ export class Board {
     }
     if (k === "may" || k === "nhay" || k === "tau" || k === "ngam") stamp(g, k, x, y, H * 0.86, color, 2.2);
   }
+  /** Trên biển: hạm đội ta, tàu địch đã thấy, vùng nghi có địch. */
+  private seaMarks(L: Mark[], lift: number, near: boolean): void {
+    const { g, w, cam } = this;
+    const N = w.navy!;
+    for (const v of N.zones) {
+      if (v.side !== this.me && !this.reveal) continue;
+      this.disc(v.x, v.z, v.r);
+      g.fillStyle = "#ffd27a1c";
+      g.strokeStyle = "#ffd27a";
+      g.lineWidth = 1.8;
+      g.setLineDash([7, 6]);
+      g.fill();
+      g.stroke();
+      g.setLineDash([]);
+      const q = this.s(v.x, v.z);
+      if (this.on(q, 0)) this.text(v.src === "order" ? "đang bắn dò" : v.src === "lost" ? "vừa mất dấu" : "nghi có tàu ngầm", q.x, q.y, 12.5, "#ffe2a6");
+    }
+    for (const f of N.fleets) {
+      if (f.dead || (f.side !== this.me && !this.reveal)) continue;
+      const S = f.ships.map((i) => N.ships[i]).filter((s) => s.hp > 0);
+      if (!S.length) continue;
+      const mine = this.sel?.k === "fleet" && this.sel.id === f.id;
+      const O = f.order;
+      const e = O.ship >= 0 ? N.known[this.me].get(O.ship) : null;
+      const to = e ?? O;
+      if (O.act !== "guard" && (to.x - f.c.x) ** 2 + (to.z - f.c.z) ** 2 > 1600) this.bow(f.c, to, O.act === "attack" || O.act === "fire" ? "#8fc6ff" : "#dfe5df", mine ? 6 : 4.5);
+      for (const s of S) {
+        if (s.own && s.own.act !== "stop") this.bow(s, s.own, "#c9d8dc", 2.4, [7, 5]);
+        const q = this.s(s.x, s.z);
+        if (!this.on(q)) continue;
+        // bóng tàu nhỏ đúng chỗ, đúng hướng: đội hình phải nhìn ra được ngay trên bàn
+        const p = cam.screen(s.x + Math.sin(s.a) * s.H.L, 0, s.z + Math.cos(s.a) * s.H.L);
+        const a = Math.atan2(p.y - q.y, p.x - q.x);
+        const picked = this.pickShip === s.id && mine;
+        if (!near) {
+          const z = s.H.L > 20 ? 11 : 8;
+          g.save();
+          g.translate(q.x, q.y);
+          g.rotate(a);
+          g.beginPath();
+          g.moveTo(z, 0);
+          g.lineTo(z * 0.35, -3);
+          g.lineTo(-z, -3);
+          g.lineTo(-z, 3);
+          g.lineTo(z * 0.35, 3);
+          g.closePath();
+          g.fillStyle = picked ? "#fff" : NATION[f.nation];
+          g.strokeStyle = INK;
+          g.lineWidth = 1.5;
+          g.globalAlpha = s.under ? 0.65 : 1;
+          g.fill();
+          g.stroke();
+          g.restore();
+        } else {
+          this.text(s.name, q.x, q.y + 26, 12, picked ? "#fff" : "#cfe0ea");
+          if (picked) {
+            this.disc(s.x, s.z, s.H.L * 1.1);
+            g.strokeStyle = "#fff";
+            g.lineWidth = 2;
+            g.stroke();
+          }
+        }
+        if (!this.aim) this.hits.push({ x: q.x, y: q.y, r: near ? 30 : 13, top: 2, f: () => ((this.pickShip = s.id), this.onSelect({ k: "fleet", id: f.id })) });
+      }
+      const q = this.s(f.c.x, f.c.z);
+      if (!this.on(q)) continue;
+      const hp = S.reduce((a, s) => a + s.hp, 0) / f.ships.reduce((a, i) => a + N.ships[i].hp0, 0);
+      L.push({ key: `f${f.id}`, x: q.x, y: q.y - (lift || 34), ax: q.x, ay: q.y, w: 86, h: 52, top: 4, hit: () => ((this.pickShip = -1), this.onSelect({ k: "fleet", id: f.id })), draw: (x, y) => this.box(x, y, { name: f.name.replace("Hạm đội ", "HĐ"), color: NATION[f.nation], glyph: S.every((s) => s.H.dives) ? "ngam" : "tau", face: f.general, part: hp, sel: mine, paper: -1, small: near, note: "" }) });
+    }
+    for (const c of N.known[this.me].values()) {
+      const s = N.ships[c.id];
+      if (s.hp <= 0 || s.side === this.me) continue;
+      const q = this.s(c.x, c.z);
+      if (!this.on(q)) continue;
+      const age = w.t - c.t;
+      const sel = this.sel?.k === "hull" && this.sel.id === c.id;
+      L.push({
+        key: `h${c.id}`, x: q.x, y: q.y - (near ? 40 : 0), ax: q.x, ay: q.y, w: 42, h: 32, top: 3, hit: () => this.onSelect({ k: "hull", id: c.id }), draw: (x, y) => {
+          g.globalAlpha = age < 4 ? 1 : 0.6;
+          this.box(x, y, { name: "", color: age < 4 ? NATION[s.nation] : NATION_DIM[s.nation], glyph: s.H.dives ? "ngam" : "tau", part: c.hp / s.hp0, sel, paper: -1, small: true, note: near || sel ? s.H.short : "" });
+          g.globalAlpha = 1;
+        }
+      });
+    }
+  }
   private foeMark(L: Mark[], s: Sighting, lift: number): void {
     const { g, w } = this;
     const age = w.t - s.t;
@@ -843,7 +922,7 @@ export class Board {
     const { g } = this;
     let n = 0;
     for (const b of this.bubbles) {
-      const m = L.find((q) => q.key === `d${b.d}` || q.key === `k${b.d - 1000}`);
+      const m = L.find((q) => q.key === `d${b.d}` || q.key === `k${b.d - 1000}` || q.key === `f${b.d - 2000}`);
       if (!m || ++n > 3) continue;
       const o = this.slide.get(m.key)!;
       const a = Math.min(1, b.t * 5, (5.5 - b.t) * 2);
