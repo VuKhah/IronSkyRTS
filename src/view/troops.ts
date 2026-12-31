@@ -95,7 +95,7 @@ export class Vehicles {
       if (u.hp > 0 && !show(u)) continue;
       const L = LOOK[u.kind];
       const o = this.stand(w, u, al, dt);
-      if (u.hp > 0) this.marks.add(this.B.elements[12], this.B.elements[13] + 3.6, this.B.elements[14], u.nation, DOT.car);
+      if (u.hp > 0) this.marks.unit(this.B.elements[12], this.B.elements[13] + 3.6, this.B.elements[14], u.nation, u.kind);
       const P = this.A.models[L.m].parts;
       const burn = u.hp <= 0 ? 0.95 : Math.max(0, 0.55 - u.hp / u.hp0) * 0.9;
       const sd = (u.id * 0.37) % 1;
@@ -153,8 +153,12 @@ interface ManState {
   a: number;
   lx: number;
   lz: number;
+  /** giờ trận lúc bị hạ, và lúc đó đã nằm sẵn hay chưa; -1 là còn sống */
   dead: number;
+  lay: boolean;
 }
+/** Người đã ngã nằm lại bấy nhiêu giây rồi chìm dần vào đất. */
+const REST = 45;
 
 export class Soldiers {
   readonly group = new THREE.Group();
@@ -288,12 +292,18 @@ export class Soldiers {
     const C = this.kit.clips;
     for (const s of w.units) {
       if (s.gone || s.kind !== "inf" || s.ride >= 0 || s.ride === -2) continue;
+      let o = this.st.get(s.id);
+      // ghi giờ ngã trước khi xét có trong khung nhìn hay không: lát nữa nhìn tới thì người đó đã nằm rồi
+      if (s.hp <= 0 && o && o.dead < 0) {
+        o.dead = w.t;
+        o.lay = o.k === "nam" || o.k === "nga";
+      }
       if (s.x < v.x0 || s.x > v.x1 || s.z < v.z0 || s.z > v.z1) continue;
       if (s.hp > 0 && !show(s)) continue;
-      let o = this.st.get(s.id);
-      if (!o) this.st.set(s.id, (o = { k: "", t: 0, k0: "", t0: 0, b: 1, a: s.a, lx: 0, lz: 0, dead: 0 }));
-      if (s.hp <= 0 && (o.dead += dt) > 70) continue;
-      const [k, tt, vc] = s.alt > 1 ? (["canh", -1, 0] as [string, number, number]) : this.clip(w, s);
+      if (!o) this.st.set(s.id, (o = { k: "", t: 0, k0: "", t0: 0, b: 1, a: s.a, lx: 0, lz: 0, dead: s.hp <= 0 ? w.t - REST / 2 : -1, lay: true }));
+      const gone = s.hp <= 0 ? w.t + al * 0.1 - o.dead : 0;
+      if (gone > REST + 3) continue;
+      const [k, tt, vc] = s.alt > 1 ? (["canh", -1, 0] as [string, number, number]) : s.hp <= 0 ? (["nga", o.lay ? 99 : gone, 0] as [string, number, number]) : this.clip(w, s);
       if (k !== o.k) {
         if (o.k && !(o.k === "nga" && k === "nam")) {
           o.k0 = o.k;
@@ -320,7 +330,11 @@ export class Soldiers {
       o.lz += (lz - o.lz) * Math.min(1, dt * 9);
       x += o.lx;
       z += o.lz;
-      o.a += wrap(s.a - o.a) * Math.min(1, dt * 11);
+      if (k === "nga" || k === "nam") {
+        // nhìn từ trên xuống, người nằm dọc theo hướng nhìn trông như đang đứng: ngã thì xoay cho thân nằm ngang màn hình
+        const lie = (Math.sin(s.a) < 0 ? -1 : 1) * (Math.PI / 2) + (((s.id * 0.37) % 1) - 0.5) * 0.9;
+        o.a += wrap(lie - o.a) * (o.lay && s.hp <= 0 ? 1 : Math.min(1, dt * 3.5));
+      } else o.a += wrap(s.a - o.a) * Math.min(1, dt * 11);
       const F = c.lap ? ((((o.t / c.dai) % 1) + 1) % 1) * c.n : Math.max(0, Math.min(1, o.t / c.dai)) * (c.n - 1);
       const f0 = Math.min(c.n - 1, Math.floor(F));
       const f1 = c.lap ? (f0 + 1) % c.n : Math.min(c.n - 1, f0 + 1);
@@ -334,7 +348,7 @@ export class Soldiers {
       const n = S.n;
       if (n * 4 >= S.p.array.length) continue;
       S.n++;
-      S.p.setXYZW(n, x, w.map.y(x, z) + s.alt, z, o.a);
+      S.p.setXYZW(n, x, w.map.y(x, z) + s.alt - Math.max(0, gone - REST) * 0.25, z, o.a);
       if (s.hp > 0) this.marks.add(x, w.map.y(x, z) + s.alt + 2.4, z, s.nation, DOT.man);
       S.f.setXYZW(n, c.off + f0, c.off + f1, r, s.nation);
       S.c.setXYZW(n, F - f0, o.b * o.b * (3 - 2 * o.b), 0, s.hp <= 0 ? 0.35 : 0);
