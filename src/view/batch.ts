@@ -4,8 +4,6 @@ import type { Assets } from "./assets";
 
 interface Entry {
   mesh: THREE.InstancedMesh;
-  ghost: THREE.InstancedMesh | null;
-  edge: THREE.InstancedMesh | null;
   extra: THREE.InstancedBufferAttribute;
   geo: THREE.BufferGeometry[];
   n: number;
@@ -19,12 +17,8 @@ export class Pool {
   constructor(
     private readonly A: Assets,
     private readonly mat: THREE.Material,
-    private readonly ghostMat: THREE.Material | null = null,
-    private readonly shadow = true,
-    private readonly edgeMat: THREE.Material | null = null
+    private readonly shadow = true
   ) {}
-  /** có vẽ viền màu phe không (chỉ ở mức chơi chính) */
-  edges = false;
   begin(): void {
     for (const e of this.kinds.values()) e.n = 0;
   }
@@ -52,31 +46,13 @@ export class Pool {
       this.drop(old);
     }
     this.group.add(mesh);
-    let ghost: THREE.InstancedMesh | null = null;
-    if (this.ghostMat) {
-      ghost = new THREE.InstancedMesh(geo[geo.length - 1], this.ghostMat, 1);
-      ghost.instanceMatrix = mesh.instanceMatrix;
-      ghost.frustumCulled = false;
-      ghost.renderOrder = 5;
-      this.group.add(ghost);
-    }
-    let edge: THREE.InstancedMesh | null = null;
-    if (this.edgeMat) {
-      edge = new THREE.InstancedMesh(geo[geo.length - 1], this.edgeMat, 1);
-      edge.instanceMatrix = mesh.instanceMatrix;
-      edge.frustumCulled = false;
-      edge.renderOrder = 2.5;
-      this.group.add(edge);
-    }
-    const e: Entry = { mesh, ghost, edge, extra, geo, n: old?.n ?? 0, cap };
+    const e: Entry = { mesh, extra, geo, n: old?.n ?? 0, cap };
     this.kinds.set(model + "/" + part, e);
     return e;
   }
   private drop(e: Entry): void {
     this.group.remove(e.mesh);
     e.mesh.dispose();
-    if (e.ghost) this.group.remove(e.ghost);
-    if (e.edge) this.group.remove(e.edge);
   }
   /** side: màu phe; burn 0..1: cháy xém; seed: khác nhau cho mỗi vật; lit: đèn sáng ban đêm */
   put(model: string, part: string, m: THREE.Matrix4, side: number, burn = 0, seed = 0, lit = 0): void {
@@ -113,14 +89,10 @@ export class Pool {
     this.lod = lod;
     for (const e of this.kinds.values()) {
       e.mesh.visible = e.n > 0;
-      if (e.ghost) e.ghost.visible = e.n > 0;
-      if (e.edge) e.edge.visible = e.n > 0 && this.edges;
       if (!e.n) continue;
       e.mesh.count = e.n;
       const g = e.geo[Math.min(lod, e.geo.length - 1)];
       if (e.mesh.geometry !== g) e.mesh.geometry = g;
-      if (e.ghost) e.ghost.count = e.n;
-      if (e.edge) e.edge.count = e.n;
       e.mesh.instanceMatrix.clearUpdateRanges();
       e.mesh.instanceMatrix.addUpdateRange(0, e.n * 16);
       e.mesh.instanceMatrix.needsUpdate = true;

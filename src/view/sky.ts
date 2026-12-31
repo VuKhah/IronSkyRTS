@@ -6,6 +6,7 @@ import { STRIP_HALF, stripOf } from "../sim/mapdef";
 import type { Convoy } from "../sim/supply";
 import { WATER_Y } from "../sim/terrain";
 import type { Ev } from "../sim/types";
+import { DOT } from "./marks";
 import { ENV, SEE_GLSL } from "./material";
 import type { BattleScene } from "./scene";
 import { knownTo } from "./statics";
@@ -175,6 +176,11 @@ export class SkyView {
     this.burnt(v, dt);
   }
 
+  /** Chấm nhận quân phía trên vật vừa đặt vào this.M. */
+  private dot(side: number, up: number): void {
+    const e = this.M.elements;
+    this.s.marks.add(e[12], e[13] + up, e[14], side, DOT.car);
+  }
   private planes(v: View, dt: number, al: number): void {
     const { s } = this;
     const { w, fx, actors } = s;
@@ -192,6 +198,7 @@ export class SkyView {
       const burn = p.state === "fall" ? 0.9 : Math.max(0, 0.5 - p.hp / PLANES[p.kind].hp) * 0.8;
       this.at(x, y + (down ? 0.2 : 0), z, lerpA(p.pa, p.a, al), p.pn + (p.n - p.pn) * al, lerpA(p.pb, p.b, al), L.s);
       actors.putAll(L.m, this.M, p.wing.nation, burn, (p.id * 0.37) % 1, 1);
+      if (p.live) s.marks.add(x, y + 3, z, p.wing.nation, DOT.car);
       const a = p.a;
       const sx = Math.sin(a);
       const cz = Math.cos(a);
@@ -223,6 +230,7 @@ export class SkyView {
   private rotor(side: number, burn: number, k: number): void {
     const { actors, A } = this.s;
     const c = A.models.truc.parts.canh?.pivot;
+    if (burn < 0.85) this.dot(side, 3.5);
     actors.put("truc", "than", this.M, side, burn, 0.4, 1);
     if (c) actors.put("truc", "canh", this.M.multiply(this.T.makeTranslation(c.x, c.y, c.z)).multiply(this.T.makeRotationY(this.spin * k)), side, burn, 0.4, 0);
   }
@@ -295,6 +303,8 @@ export class SkyView {
       const s2 = g.y(x - Math.sin(a) * f, z - Math.cos(a) * f);
       this.at(x, (s1 + s2) / 2 + dy, z, a, Math.atan2(s1 - s2, 2 * f), 0, k);
       actors.putAll(m, this.M, side, burn, (x * 0.13) % 1, 1);
+      // cả đoàn tàu hỏa chỉ một chấm ở đầu máy
+      if (burn < 0.9 && (m === "dautau" || m === "xetai")) s.marks.add(x, (s1 + s2) / 2 + dy + 3.4, z, side, DOT.car * 0.75);
     };
     for (const c of w.supply.convoys) {
       if (c.dead || !this.carSeen(c, sky)) continue;
@@ -326,6 +336,7 @@ export class SkyView {
         const k = c.kind === "container" ? 1.35 : 0.85;
         this.at(p.x, WATER_Y + Math.sin(ENV.uTime.value * 0.9 + c.id) * 0.12, p.z, p.a, Math.sin(ENV.uTime.value * 0.7 + c.id) * 0.012, Math.sin(ENV.uTime.value * 0.8 + c.id * 2) * 0.02, k);
         actors.putAll("tauhang", this.M, c.nation, burn, 0.4, 1);
+        this.dot(c.nation, 7);
         if (moving) this.wake(p.x - Math.sin(p.a) * 17 * k, p.z - Math.cos(p.a) * 17 * k, p.a, dt, k);
         if (burn > 0.2) fx.burn(p.x, 3, p.z, dt, 1.4);
       } else if (c.kind === "heli") {
@@ -339,6 +350,7 @@ export class SkyView {
         const y = c.kind === "drop" ? 32 : Math.min(30, 1.2 + Math.max(0, left - 26) * 0.24);
         this.at(p.x, w.map.y(p.x, p.z) + y, p.z, p.a, c.kind === "plane" && left < 120 ? 0.05 : 0, 0, 0.6);
         actors.putAll("vantai", this.M, c.nation, burn, 0.4, 1);
+        this.dot(c.nation, 3);
         if (burn > 0.1 && rnd() < dt * 20) fx.puff({ x: p.x, y: w.map.y(p.x, p.z) + y, z: p.z, r0: 0.8, r1: 3, dai: 2.6, c: [0.12, 0.11, 0.1], a: 0.6 });
       }
     }
@@ -372,6 +384,7 @@ export class SkyView {
       if (f.kind === "scan") {
         this.at(x, f.y, z, f.a, 0, 0, 0.62);
         s.actors.putAll("trinhsat", this.M, f.side, 0, 0.3, 1);
+        this.dot(f.side, 3);
       } else {
         this.at(x, f.y, z, f.a, -0.14, 0, HELI);
         this.rotor(f.side, 0, 1);

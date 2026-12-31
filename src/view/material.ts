@@ -106,37 +106,3 @@ export function surface(A: Assets, kind: "inst" | "one" = "inst"): THREE.MeshSta
   m.customProgramCacheKey = () => "mat-chung-" + kind;
   return m;
 }
-/** Bóng màu phe hiện xuyên qua tán cây và nóc nhà: chỉ vẽ nơi cây đã ghi dấu (xem flora.ts). */
-export function ghost(): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp });
-  m.stencilRef = 1;
-  // mỗi điểm ảnh chỉ tô một lần: tô xong ghi dấu 0
-  m.stencilZPass = THREE.ZeroStencilOp;
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTeam: ENV.uTeam, uNight: ENV.uNight });
-    s.vertexShader = "attribute vec4 aI;varying vec3 vG;uniform vec3 uTeam[4];\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvG=uTeam[int(aI.x+.5)];");
-    s.fragmentShader = "varying vec3 vG;uniform float uNight;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4((vG*1.15+.01)*mix(1.,.42,uNight),.55);");
-  };
-  m.customProgramCacheKey = () => "bong-xuyen";
-  return m;
-}
-/** Viền màu phe quanh quân ở mức chơi chính: cùng khối đó phồng ra một chút, chỉ vẽ mặt sau. */
-export const OUTLINE = { value: 0 };
-export function outline(patch?: (s: { uniforms: Record<string, unknown>; vertexShader: string }) => void, side = "int(aI.x+.5)"): THREE.MeshBasicMaterial {
-  const m = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
-  m.onBeforeCompile = (s) => {
-    patch?.(s as never);
-    Object.assign(s.uniforms, { uTeam: ENV.uTeam, uOut: OUTLINE, uNight: ENV.uNight });
-    s.vertexShader = (patch ? "" : "attribute vec4 aI;") + "varying vec3 vG;uniform vec3 uTeam[4];uniform float uOut;\n" + s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
-      {vec3 n=OUT_N;
-      #ifdef USE_INSTANCING
-        n=mat3(instanceMatrix)*n;
-      #endif
-      vec4 v=viewMatrix*vec4(normalize(n),0.);gl_Position=projectionMatrix*(mvPosition+vec4(normalize(v.xyz)*uOut,0.));}
-      vG=uTeam[${side}];`);
-    s.fragmentShader = "varying vec3 vG;uniform float uNight;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4(vG*(.92-uNight*.3)+.01,1.);");
-  };
-  m.defines = { OUT_N: patch ? "(R*(mat3(B)*normal))" : "normal" };
-  m.customProgramCacheKey = () => "vien" + (patch ? "-linh" : "");
-  return m;
-}

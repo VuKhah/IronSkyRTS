@@ -48,9 +48,6 @@ export class Flora {
       }`
     });
     this.mat.alphaToCoverage = true;
-    this.mat.stencilWrite = true;
-    this.mat.stencilRef = 1;
-    this.mat.stencilZPass = THREE.ReplaceStencilOp;
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     const nx = Math.ceil(map.w / CHUNK);
     const nz = Math.ceil(map.h / CHUNK);

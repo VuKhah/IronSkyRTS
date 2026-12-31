@@ -29,7 +29,7 @@ export class Statics {
     private readonly A: Assets,
     private readonly w: World
   ) {
-    this.pool = new Pool(A, surface(A), null, true);
+    this.pool = new Pool(A, surface(A), true);
     // cắt đường ray thành đoạn 4 đơn vị, bỏ đoạn trên cầu (cầu có sẵn ray)
     for (const p of w.map.def.rails ?? []) {
       let rest = 2;

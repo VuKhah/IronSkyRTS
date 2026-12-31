@@ -9,7 +9,9 @@ import { Camera } from "./camera";
 import { Flora } from "./flora";
 import { Fx } from "./fx";
 import { Ground } from "./ground";
-import { ENV, OUTLINE, SUN, ghost, installTone, outline, surface } from "./material";
+import { Marks } from "./marks";
+import { ENV, SUN, installTone, surface } from "./material";
+import { Smooth } from "./smooth";
 import { paperPlane } from "./paper";
 import { knownTo, Statics } from "./statics";
 import { Soldiers, Vehicles, type View } from "./troops";
@@ -38,6 +40,9 @@ export class BattleScene {
   readonly fx: Fx;
   /** phần quay của công trình, tàu hỏa, tàu biển, máy bay */
   readonly actors: Pool;
+  readonly marks = new Marks();
+  /** null khi trình duyệt đã tự khử răng cưa */
+  private readonly smooth: Smooth | null;
   private readonly paper: THREE.Mesh;
   private readonly sun = new THREE.DirectionalLight(0xffcf9c, 5);
   private readonly sky = new THREE.HemisphereLight(0x9fb0c4, 0x574c3a, 1.05);
@@ -66,12 +71,14 @@ export class BattleScene {
     const S = w.sky.season;
     this.flora = new Flora(A, map, S === "cold" || S === "bitter" ? "winter" : S === "cool" ? "autumn" : "mild");
     // không khử răng cưa thì mép lá cắt ở giữa, kẻo tán cây phình ra
-    if (!r.getContextAttributes()?.antialias) this.flora.mat.uniforms.uCut.value = 0.5;
+    const msaa = !!r.getContextAttributes()?.antialias;
+    this.smooth = msaa || !q.shadow ? null : new Smooth();
+    if (!msaa) this.flora.mat.uniforms.uCut.value = 0.5;
     this.statics = new Statics(A, w);
-    this.cars = new Vehicles(A, q.shadow);
-    this.men = new Soldiers(A.soldiers, A, q.shadow);
+    this.cars = new Vehicles(A, this.marks, q.shadow);
+    this.men = new Soldiers(A.soldiers, this.marks, q.shadow);
     this.fx = new Fx(A, (x, z) => map.y(x, z), q.small);
-    this.actors = new Pool(A, surface(A), ghost(), q.shadow, outline());
+    this.actors = new Pool(A, surface(A), q.shadow);
     this.paper = paperPlane(map, this.ground.tint, q.small ? 1536 : 2560, ENV.uTeam.value);
     this.scene.background = new THREE.Color(0x15181a);
     this.scene.add(this.ground.group, this.flora.group, this.statics.pool.group, this.cars.pool.group, this.men.group, this.actors.group, this.fx.group, this.paper, this.sun, this.sun.target, this.sky);
@@ -373,12 +380,10 @@ export class BattleScene {
     (this.paper.material as THREE.ShaderMaterial).uniforms.uNight.value = ENV.uNight.value;
     this.paper.visible = paper > 0.001;
     fx.group.visible = real;
+    this.marks.begin();
     if (real) {
       const span = camera.span;
       const lod = span < 150 ? 0 : 1;
-      // viền màu phe: chỉ khi nhìn đủ xa mà quân bắt đầu lẫn vào nền
-      this.cars.pool.edges = this.men.edges = this.actors.edges = span > 175;
-      OUTLINE.value = Math.min(0.4, span / 1300);
       this.ground.lod(span > 560);
       this.statics.update(v, span < 170 && !this.q.small ? 0 : 1, this.me);
       const show = (u: Unit): boolean => this.visible(u);
@@ -397,6 +402,11 @@ export class BattleScene {
     fx.update(dt, camera.cam);
     this.shadows();
     this.r.render(this.scene, camera.cam);
+    // chấm vẽ sau khi làm mịn để giữ nét
+    this.r.autoClear = false;
+    if (real) this.smooth?.apply(this.r);
+    if (real && this.showUnits) this.marks.draw(this.r, camera.cam, camera.span, 1 - paper);
+    this.r.autoClear = true;
   }
   private readonly shotSeen = new Map<number, number>();
   /** Đạn cầu vồng đang bay: để lại vệt mảnh để mắt theo được. */
@@ -457,6 +467,8 @@ export class BattleScene {
     this.cars.pool.dispose();
     this.actors.dispose();
     this.fx.dispose();
+    this.marks.dispose();
+    this.smooth?.dispose();
     this.see.dispose();
     ((this.paper.material as THREE.ShaderMaterial).uniforms.t.value as THREE.Texture).dispose();
     this.scene.environment?.dispose();

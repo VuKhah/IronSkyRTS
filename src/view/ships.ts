@@ -4,6 +4,7 @@ import { SHIP_K } from "../content/ships";
 import { SHIP_KEY } from "../sim/flak";
 import type { Ship } from "../sim/naval";
 import { WATER_Y } from "../sim/terrain";
+import { DOT } from "./marks";
 import { ENV } from "./material";
 import type { BattleScene } from "./scene";
 import type { View } from "./troops";
@@ -130,6 +131,7 @@ export class ShipView {
       }
     } else this.armed(q, R, o, put, crack, dead, t, dt);
     this.water(q, x, z, a, dt, dead);
+    if (dead < 0) s.marks.add(x, y + 9, z, q.nation, DOT.ship);
     // khói ống khói, cháy
     const c = Math.sin(a);
     const d = Math.cos(a);

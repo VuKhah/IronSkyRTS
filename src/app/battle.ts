@@ -87,7 +87,7 @@ export class Battle implements Desk {
     const high = o.set.quality === "high";
     const low = o.set.quality === "low";
     // khử răng cưa ngốn hơn một phần ba thời gian vẽ trên chip hình liền máy: chỗ đó để dành cho độ nét
-    this.r = new THREE.WebGLRenderer({ antialias: high || (!low && !o.small && !weakGpu()), stencil: true, powerPreference: "high-performance" });
+    this.r = new THREE.WebGLRenderer({ antialias: high || (!low && !o.small && !weakGpu()), powerPreference: "high-performance" });
     this.cap = low ? 0.8 : o.small ? 1.75 : 2;
     this.scene = new BattleScene(this.r, o.assets, this.w, { small: o.small || low, shadow: !low });
     this.sky = new SkyView(this.scene);
@@ -198,6 +198,7 @@ export class Battle implements Desk {
     this.late = 0;
     const least = this.o.small ? 0.7 : 0.85;
     if (this.scene.q.shadow && this.scene.shadowEvery < 4) this.scene.shadowEvery = 4;
+    else if (avg < 1 / 20) return;
     else if (this.keep > least) {
       this.keep = Math.max(least, this.keep - 0.15);
       this.resize();

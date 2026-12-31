@@ -4,7 +4,8 @@ import type { Unit } from "../sim/types";
 import type { World } from "../sim/world";
 import type { Assets, SoldierKit } from "./assets";
 import { Pool } from "./batch";
-import { ENV, SEE_GLSL, ghost, outline, surface } from "./material";
+import { ENV, SEE_GLSL, surface } from "./material";
+import { DOT, type Marks } from "./marks";
 
 /** hình nào cho loại quân nào, phóng mấy lần, nửa bề ngang và nửa bề dài để nghiêng theo dốc */
 export const LOOK: Record<string, { m: string; s: number; w: number; l: number }> = {
@@ -47,9 +48,10 @@ export class Vehicles {
   private readonly r = new THREE.Vector3();
   constructor(
     private readonly A: Assets,
+    private readonly marks: Marks,
     shadow: boolean
   ) {
-    this.pool = new Pool(A, surface(A), ghost(), shadow, outline());
+    this.pool = new Pool(A, surface(A), shadow);
   }
   /** Khung đứng của một xe: đặt trên đất, nghiêng theo dốc. Trả về ma trận gốc trong this.B. */
   private stand(w: World, u: Unit, al: number, dt: number): CarState {
@@ -93,6 +95,7 @@ export class Vehicles {
       if (u.hp > 0 && !show(u)) continue;
       const L = LOOK[u.kind];
       const o = this.stand(w, u, al, dt);
+      if (u.hp > 0) this.marks.add(this.B.elements[12], this.B.elements[13] + 3.6, this.B.elements[14], u.nation, DOT.car);
       const P = this.A.models[L.m].parts;
       const burn = u.hp <= 0 ? 0.95 : Math.max(0, 0.55 - u.hp / u.hp0) * 0.9;
       const sd = (u.id * 0.37) % 1;
@@ -156,12 +159,11 @@ interface ManState {
 export class Soldiers {
   readonly group = new THREE.Group();
   private readonly st = new Map<number, ManState>();
-  private readonly sets: { role: string; mesh: THREE.Mesh; ghost: THREE.Mesh; edge: THREE.Mesh; geo: THREE.InstancedBufferGeometry[]; p: THREE.InstancedBufferAttribute; f: THREE.InstancedBufferAttribute; c: THREE.InstancedBufferAttribute; n: number }[] = [];
+  private readonly sets: { role: string; mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry[]; p: THREE.InstancedBufferAttribute; f: THREE.InstancedBufferAttribute; c: THREE.InstancedBufferAttribute; n: number }[] = [];
   private readonly byRole = new Map<string, number>();
-  edges = false;
   constructor(
     private readonly kit: SoldierKit,
-    A: Assets,
+    private readonly marks: Marks,
     shadow: boolean
   ) {
     const bones = `uniform highp sampler2D uX;attribute vec4 aSI;attribute vec4 aSW;attribute vec4 aP;attribute vec4 aF;attribute vec4 aM;
@@ -202,7 +204,6 @@ export class Soldiers {
       m.customProgramCacheKey = () => "linh" + one;
       return m;
     };
-    void A;
     const near = mat(false);
     const far = mat(true);
     const dep = (one: boolean): THREE.MeshDepthMaterial => {
@@ -212,18 +213,6 @@ export class Soldiers {
       d.customProgramCacheKey = () => "linh-bong" + one;
       return d;
     };
-    const gm = ghost();
-    gm.defines = { ONE_BONE: "" };
-    gm.onBeforeCompile = (s) => {
-      patch(s);
-      s.uniforms.uTeam = ENV.uTeam;
-      s.uniforms.uNight = ENV.uNight;
-      s.vertexShader = "varying vec3 vG;uniform vec3 uTeam[4];\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvG=uTeam[int(aF.w+.5)];");
-      s.fragmentShader = "varying vec3 vG;uniform float uNight;\n" + s.fragmentShader.replace("#include <color_fragment>", "diffuseColor=vec4((vG*1.15+.01)*mix(1.,.42,uNight),.55);");
-    };
-    gm.customProgramCacheKey = () => "linh-xuyen";
-    const em = outline(patch as never, "int(aF.w+.5)");
-    em.defines = { ...em.defines, ONE_BONE: "" };
     this.mats = [near, near, far];
     this.deps = [dep(false), dep(false), dep(true)];
     for (const role in kit.roles) {
@@ -253,15 +242,9 @@ export class Soldiers {
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.renderOrder = 3;
-      const gh = new THREE.Mesh(geo[2], gm);
-      gh.frustumCulled = false;
-      gh.renderOrder = 5;
-      const ed = new THREE.Mesh(geo[2], em);
-      ed.frustumCulled = false;
-      ed.renderOrder = 2.5;
-      this.group.add(mesh, gh, ed);
+      this.group.add(mesh);
       this.byRole.set(role, this.sets.length);
-      this.sets.push({ role, mesh, ghost: gh, edge: ed, geo, p, f, c, n: 0 });
+      this.sets.push({ role, mesh, geo, p, f, c, n: 0 });
     }
   }
   private readonly mats: THREE.Material[];
@@ -352,6 +335,7 @@ export class Soldiers {
       if (n * 4 >= S.p.array.length) continue;
       S.n++;
       S.p.setXYZW(n, x, w.map.y(x, z) + s.alt, z, o.a);
+      if (s.hp > 0) this.marks.add(x, w.map.y(x, z) + s.alt + 2.4, z, s.nation, DOT.man);
       S.f.setXYZW(n, c.off + f0, c.off + f1, r, s.nation);
       S.c.setXYZW(n, F - f0, o.b * o.b * (3 - 2 * o.b), 0, s.hp <= 0 ? 0.35 : 0);
     }
@@ -360,10 +344,8 @@ export class Soldiers {
       s.mesh.geometry = g;
       s.mesh.material = this.mats[lod];
       s.mesh.customDepthMaterial = this.deps[lod];
-      s.mesh.visible = s.ghost.visible = s.n > 0;
-      s.edge.visible = s.n > 0 && this.edges;
+      s.mesh.visible = s.n > 0;
       g.instanceCount = s.n;
-      s.geo[2].instanceCount = s.n;
       for (const a of [s.p, s.f, s.c]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, s.n * 4);
