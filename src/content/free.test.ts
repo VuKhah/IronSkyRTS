@@ -27,4 +27,21 @@ describe("Trận tự do", () => {
     for (const _ of b.replay(JSON.parse(JSON.stringify(g.log)), g.w.tick)) void _;
     expect(b.w.hashState()).toBe(g.w.hashState());
   }, 60000);
+  it("đổi tướng và ra lệnh riêng cho một tàu", () => {
+    const setup = freeSetup({ map: 2, season: "mild", pack: "mech", generals: ["Sledgehammer", "Pincer", "Bulwark", "Alley Cat", "Grinder"], foe: 0, level: 0, seed: 1 });
+    const g = new Game(setup);
+    const w = g.w;
+    const d = w.divs.find((q) => q.side === 0 && q.general === "Sledgehammer")!;
+    const s = w.navy!.ships.find((q) => q.side === 0)!;
+    const x0 = s.x;
+    g.submit(0, { k: "general", d: d.id, general: "Grinder" });
+    g.submit(0, { k: "ship", id: s.id, act: "go", x: s.x + 60, z: s.z });
+    for (let i = 0; i < 100; i++) g.step();
+    expect(d.general).toBe("Grinder");
+    expect(s.own).toBeTruthy();
+    expect(s.x).toBeGreaterThan(x0 + 5);
+    g.submit(0, { k: "ship", id: s.id, act: "free" });
+    for (let i = 0; i < 5; i++) g.step();
+    expect(s.own).toBeFalsy();
+  });
 });
