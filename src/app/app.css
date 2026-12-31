@@ -213,7 +213,11 @@
 .chon-tuong b { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- đoạn kết ---------- */
-.doan-ket .bao-cao { width: min(720px, 100%); padding: 34px 44px 26px; font-size: 19px; line-height: 1.55; }
+.doan-ket { place-items: center end; padding: 16px 2.5vw; background: #14181a; }
+.tranh-ket { position: absolute; inset: 0; overflow: hidden; }
+.tranh-ket img { width: 100%; height: 100%; object-fit: cover; object-position: 0 40%; animation: tranh-hien 1.6s ease-out; }
+@keyframes tranh-hien { from { opacity: 0; transform: scale(1.04); } }
+.doan-ket .bao-cao { position: relative; width: min(500px, 37vw); padding: 26px 30px 20px; font-size: clamp(15.5px, 1.15vw, 19px); line-height: 1.5; animation: hien .8s 1.2s backwards; box-shadow: 0 14px 44px #000b; }
 .doan-ket .bao-cao h1 { margin-bottom: 18px; }
 .doan-ket .bao-cao > p { margin: 0 0 13px; animation: noi .9s ease-out backwards; }
 .doan-ket .cuoi { font-style: italic; }
@@ -226,9 +230,12 @@
   .chon-tuong b { font-size: 13.5px; }
   .chon-tuong button { gap: 6px; padding-right: 4px; }
   .chon-tuong button .mat { width: 32px; height: 32px; }
-  .doan-ket .bao-cao { padding: 14px 22px; font-size: 15.5px; line-height: 1.4; }
-  .doan-ket .bao-cao h1 { margin-bottom: 8px; }
-  .doan-ket .bao-cao > p { margin-bottom: 7px; }
-  .doan-ket .nut { margin-top: 8px; }
+  .doan-ket { padding: 8px calc(10px + env(safe-area-inset-right)) 8px 8px; }
+  .doan-ket .bao-cao { width: 41vw; padding: 8px 15px; font-size: 12.8px; line-height: 1.32; }
+  .doan-ket .nut small { font-size: 10.5px; line-height: 1.25; }
+  .doan-ket .bao-cao h1 { margin-bottom: 4px; font-size: 20px; }
+  .doan-ket .bao-cao > p { margin-bottom: 5px; }
+  .doan-ket .nut { margin-top: 5px; }
+  .doan-ket .nut .ky { min-width: 100px; min-height: 36px; font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .doan-ket .bao-cao > p, .bien-ban .cau { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .doan-ket .bao-cao, .doan-ket .bao-cao > p, .tranh-ket img, .bien-ban .cau { animation: none; } }
