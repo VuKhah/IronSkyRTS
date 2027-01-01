@@ -20,7 +20,7 @@ export const M12: Mission = {
     ["Lam", c.memory.nhiet ? "Có một dòng tôi phải đọc: hai quả ghi trong sổ, từ phút 12. Sẽ không ai trình Tư lệnh về nó. Kể cả tôi." : "Hai quả ở Thạch Môn đã tháo xong. Bên hắn không còn, bên ta cũng không."]
   ],
   tasks: [{ text: "Chiếm Vòm Thép, hoặc giữ hai phần ba số điểm trong 60 giây", main: true }, { text: "Không mất quá hai sư đoàn", main: false }, { text: "Kết thúc trước phút 15", main: false }],
-  force: "Bốn sư đoàn, một không đoàn, sáu tên lửa hành trình. Lập thêm được tới tám đơn vị lớn.",
+  force: "Bốn sư đoàn, một không đoàn, một Xe Tên lửa Quỹ đạo với sáu quả. Lập thêm được tới tám đơn vị lớn.",
   hint: "Lấy Mỏ Đỏ và Suối Nâu ngay trong hai phút đầu khi còn chưa ai giữ, rồi lập thêm một sư đoàn. Giữ chặt Phố Cầu, để Tư lệnh địch đánh trước và hao quân, rồi mới sang Lò Cao và Ga Trung Tâm. Đủ hai phần ba số điểm thì chỉ cần giữ một phút.",
   unlock: [],
   setup: (c) => {

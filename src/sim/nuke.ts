@@ -161,6 +161,7 @@ export class Nukes {
       w.ev.push({ k: "prov", id: P.id, x: P.x, z: P.z, text: P.name });
     }
     w.navy?.blast(x, z, r1, 900, p.side);
+    w.orbital.blast(x, z, r1, 9999);
     w.map.crater(x, z, 18, 4, true);
     w.ev.push({ k: "crater", x, z, r: 18, ok: true });
     this.burns.push({ x, z, r1, r2, t0: w.t, until: w.t + NUKE.burn });

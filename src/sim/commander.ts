@@ -411,10 +411,23 @@ export class Commander {
         return;
       }
     }
-    if (w.sides[side].missiles >= 6 && !w.air.whyNoCruise(side, 3)) {
-      const t = w.structs.find((s) => s.side === 1 - side && s.hp > 0 && !w.peace.has(s.nation) && s.seen[side] >= 0 && (s.kind === "tech" || s.kind === "energy" || s.kind === "radar" || s.kind === "depot"));
-      if (t) this.do({ k: "cruise", x: t.x, z: t.z, struct: t.i, n: 3 });
+    this.orbital();
+  }
+  /** Bắn vào thứ đứng yên đáng giá nhất mà phe này đã thấy; chỗ sắp đánh tới thì ưu tiên phòng không ở đó. */
+  private orbital(): void {
+    const { w, side } = this;
+    if (!w.orbital.pick(side)) return;
+    let best: { s: number; i: number } | null = null;
+    for (const s of w.structs) {
+      if (s.side !== 1 - side || s.hp <= 0 || w.peace.has(s.nation) || s.seen[side] < 0 || !w.orbital.pick(side, s)) continue;
+      const v = { tech: 60, energy: 62, arsenal: 50, airbase: 36, station: 30, depot: 32, sam: 30, radar: 24 }[s.kind as string] ?? 0;
+      const score = v + (v && this.plan && dist(s, w.provs[this.plan.prov]) < 140 ? 24 : 0);
+      if (score > 0 && (!best || score > best.s)) best = { s: score, i: s.i };
     }
+    if (!best) return;
+    const t = w.structs[best.i];
+    const l = w.orbital.pick(side, t);
+    if (l) this.do({ k: "orbital", id: l.id, act: "fire", x: t.x, z: t.z, struct: t.i });
   }
 
   // ---------- tiền ----------
@@ -459,6 +472,7 @@ export class Commander {
     if (!has("recon") && !has("airbase") && S.money > 300) return void this.build("recon");
     if (this.setup.level > 0 && w.t > 240 && S.money > 560) {
       if (!has("arsenal")) return void this.build("arsenal");
+      if (w.orbital.count(side) < this.setup.level && !w.orbital.whyNotBuy(side)) return void this.do({ k: "launcher" });
       if (w.nukes.allowed[side] && !has("tech")) return void this.build("tech");
       if (w.nukes.allowed[side] && !has("energy")) return void this.build("energy");
     }

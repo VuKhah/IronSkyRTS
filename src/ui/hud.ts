@@ -1,4 +1,5 @@
 /** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
+import { ORBITAL } from "../sim/orbital";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
 import { GENERALS, PLAN_NAME } from "../content/generals";
@@ -491,7 +492,7 @@ export class Hud {
     this.d.sound("chon");
     this.dirty = true;
     if (go) {
-      const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : s.k === "fleet" ? w.navy!.fleets[s.id].c : s.k === "hull" ? w.navy!.known[this.d.me].get(s.id) : null;
+      const p = s.k === "div" ? w.divs[s.id].c : s.k === "wing" ? w.air.runway(w.air.wings[s.id]) : s.k === "foe" ? w.recon.sights[this.d.me].get(s.id) : s.k === "struct" ? w.structs[s.id] : s.k === "prov" ? w.provs[s.id] : s.k === "fleet" ? w.navy!.fleets[s.id].c : s.k === "hull" ? w.navy!.known[this.d.me].get(s.id) : s.k === "rig" ? w.orbital.list[s.id] : null;
       if (p) requestAnimationFrame(() => (this.slow(), this.to(p.x, p.z)));
     }
   }
@@ -913,18 +914,62 @@ export class Hud {
       this.flown(id);
     } });
   }
-  aimCruise(n: number): void {
+  // ---------- Xe Tên lửa Quỹ đạo ----------
+  /** Đang kéo mũi tên từ ký hiệu của xe. */
+  drawRig(id: number): Aim {
     const { w, me } = this.d;
-    const no = w.air.whyNoCruise(me, n);
-    if (no) return this.toast(no);
-    this.startAim({ text: `Chọn mục tiêu cho ${n} tên lửa hành trình`, color: "#ff9a8c", r: 8, label: (x, z) => this.target(x, z)?.name ?? placeOf(w, x, z), pick: (x, z) => this.cruise(n, this.target(x, z) ?? { x, z }) });
+    this.byPaper = false;
+    this.closePaper();
+    this.endConfirm();
+    return { text: "", from: w.orbital.list[id], r: ORBITAL.r, color: "#ff9a8c", pick: () => {}, label: (x, z) => w.orbital.why(me, id, { x, z }) || this.target(x, z)?.name || placeOf(w, x, z) };
   }
-  cruise(n: number, t: { x: number; z: number; struct?: number; bridge?: number; ship?: number }): void {
+  /** Thả mũi tên: hỏi phóng vào đây hay dời xe tới đây. */
+  dropRig(id: number, px: number, py: number): void {
+    const at = this.d.cam.pick(px, py);
+    if (at && this.d.w.map.inside(at.x, at.z)) this.askRig(id, this.spot(at.x, at.z));
+  }
+  aimRig(id: number, act: "fire" | "move"): void {
     const { w, me } = this.d;
-    const no = w.air.whyNoCruise(me, n);
+    const l = w.orbital.list[id];
+    const no = act === "fire" ? w.orbital.why(me, id) : "";
     if (no) return this.toast(no);
-    this.endAim();
-    this.d.order({ k: "cruise", n, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship });
+    if (act === "fire") return this.startAim({ text: "Chọn mục tiêu cho tên lửa quỹ đạo", from: l, r: ORBITAL.r, color: "#ff9a8c", label: (x, z) => w.orbital.why(me, id, { x, z }) || this.target(x, z)?.name || placeOf(w, x, z), pick: (x, z) => this.askRig(id, this.spot(x, z)) });
+    this.startAim({ text: "Dời Xe Tên lửa Quỹ đạo tới đâu?", from: l, color: "#dfe5df", label: (x, z) => placeOf(w, x, z), pick: (x, z) => (this.endAim(), this.rig(id, "move", { x, z })) });
+  }
+  private askRig(id: number, t: AirAim): void {
+    const { w, me } = this.d;
+    const l = w.orbital.get(me, id);
+    if (!l) return;
+    const no = w.orbital.why(me, id, t);
+    const P = w.provs[w.map.provAt(t.x, t.z)];
+    const calm = !!P && P.owner >= 0 && P.owner !== me && w.peace.has(P.nation);
+    const seen = w.recon.looked(me, t) > w.t - 30 || w.near(me, t.x, t.z, 70).length > 0;
+    const say = no || `Rơi sau ${ORBITAL.raise + ORBITAL.fly} giây. Phóng xong là lộ chỗ.${seen ? "" : " Chưa có mắt ở đó nên sẽ lệch nhiều."}${calm ? " <b class=\"do\">Đây là đất nước đứng ngoài.</b>" : ""}`;
+    if (this.d.board.aim) this.endAim();
+    this.ask2(`<b>${t.name}</b>. ${say}`, [
+      ...(no ? [] : [btn("Phóng", () => (this.endConfirm(), this.rig(id, "fire", t)), calm ? "do" : "chinh")]),
+      btn("Dời xe tới đây", () => (this.endConfirm(), this.rig(id, "move", t)))
+    ], [[l.x, l.z], [t.x, t.z]]);
+  }
+  /** Bắn một mục tiêu bằng chiếc sẵn sàng gần nó nhất. */
+  orbit(t: AirAim): void {
+    const { w, me } = this.d;
+    const l = w.orbital.pick(me, t);
+    if (!l) return this.toast(this.noRig(t));
+    this.askRig(l.id, t);
+  }
+  /** Vì sao không xe nào bắn được vào chỗ này; rỗng là có xe bắn được. */
+  noRig(t?: { x: number; z: number }): string {
+    const { w, me } = this.d;
+    if (w.orbital.pick(me, t)) return "";
+    const l = w.orbital.list.find((q) => q.side === me && !q.dead);
+    return l ? w.orbital.why(me, l.id, t) : "Chưa có Xe Tên lửa Quỹ đạo.";
+  }
+  hasRig(): boolean {
+    return this.d.w.orbital.count(this.d.me) > 0;
+  }
+  rig(id: number, act: "fire" | "move" | "stop", t: { x: number; z: number; struct?: number; bridge?: number; ship?: number } = { x: 0, z: 0 }): void {
+    this.d.order({ k: "orbital", id, act, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship });
     this.d.sound("lenh");
   }
   // ---------- trinh sát, chiêu, xây ----------

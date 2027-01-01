@@ -30,7 +30,8 @@ export type Order =
   | { k: "recall"; wing: number; team?: number[] }
   | { k: "look"; wing: number; x: number; z: number; team?: number[]; path?: Pt[] }
   | { k: "cap"; wing: number; x: number; z: number; team?: number[] }
-  | { k: "cruise"; x: number; z: number; n: number; struct?: number; ship?: number; bridge?: number }
+  | { k: "launcher" }
+  | { k: "orbital"; id: number; act: "fire" | "move" | "stop"; x: number; z: number; struct?: number; ship?: number; bridge?: number }
   | { k: "build"; kind: StructKind; x: number; z: number }
   | { k: "ability"; id: AbilityId; x?: number; z?: number }
   | { k: "gift"; nation: number }
@@ -206,8 +207,10 @@ export function apply(w: World, side: Side, o: Order): string {
       const K = w.air.wings[o.wing];
       return K && K.side === side && !K.dead ? w.air.patrol(K, o.x, o.z, undefined, o.team) : "Không có không đoàn này.";
     }
-    case "cruise":
-      return w.air.cruise(side, { x: o.x, z: o.z, struct: o.struct, ship: o.ship, bridge: o.bridge }, o.n);
+    case "launcher":
+      return w.orbital.buy(side);
+    case "orbital":
+      return w.orbital.order(side, o.id, o.act, { x: o.x, z: o.z, struct: o.struct, ship: o.ship, bridge: o.bridge });
     case "build": {
       const no = whyNotBuild(w, side, o.kind, o.x, o.z);
       if (no) return no;

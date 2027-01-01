@@ -361,6 +361,7 @@ export class Recon {
   }
   private reveal(side: Side, q: P2, R: number): void {
     const { w } = this;
+    w.orbital.reveal(side, q, R);
     for (const s of w.structs)
       if (s.side !== side && s.seen[side] < 0 && dist(s, q) < R) {
         s.seen[side] = w.t;

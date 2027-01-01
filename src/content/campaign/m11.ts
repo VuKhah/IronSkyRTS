@@ -15,8 +15,8 @@ export const M11: Mission = {
     ["Pincer", "Hai thung lũng. Dồn vào một thì chắc hơn. Nhưng quân dự bị của hắn đứng đúng chỗ hai thung lũng gặp nhau."]
   ],
   tasks: [{ text: "Phá Nhà Công Nghệ hoặc Nhà Năng Lượng trước phút 12", main: true }, { text: "Phá cả hai nhà", main: false }, { text: "Được Thạch Lĩnh cho mượn đường (hiệp định Quá cảnh)", main: false }],
-  force: "Sư đoàn 1 hỗn hợp (Sledgehammer), Sư đoàn 2 bộ binh (Bulwark), Sư đoàn 3 thiết giáp (Pincer), Không đoàn 1 (Thunderclap), bốn tên lửa hành trình",
-  hint: "Sư đoàn 2 đánh Lũng Sương trước để kéo quân dự bị địch lên bắc. Một phút sau, Sư đoàn 1 và 3 cùng đi Lũng Gió vào Khu Năng Lượng. Để dành bốn tên lửa hành trình cho cái nhà mà ta không tới kịp.",
+  force: "Sư đoàn 1 hỗn hợp (Sledgehammer), Sư đoàn 2 bộ binh (Bulwark), Sư đoàn 3 thiết giáp (Pincer), Không đoàn 1 (Thunderclap), một Xe Tên lửa Quỹ đạo với bốn quả",
+  hint: "Sư đoàn 2 đánh Lũng Sương trước để kéo quân dự bị địch lên bắc. Một phút sau, Sư đoàn 1 và 3 cùng đi Lũng Gió vào Khu Năng Lượng. Để dành Xe Tên lửa Quỹ đạo cho cái nhà mà ta không tới kịp: hai quả mới sập một nhà, giữa hai quả phải chờ nạp.",
   unlock: [],
   gift: "Hai quả đã lắp xong nằm trong kho của ta, hoặc không còn nằm ở đâu cả. Tùy tờ sổ đã ký.",
   setup: (c) => ({
@@ -155,7 +155,8 @@ export const M11: Mission = {
     if (!c.treaty[0] && c.mood[0] >= 60) order({ k: "treaty", nation: 3, t: "transit" });
     else if (!c.treaty[0] && w.sides[0].money > w.diplomacy!.giftCost(c, 0) && w.tick % 100 === 0) order({ k: "gift", nation: 3 });
     const e = st(w, "energy");
-    if (w.t > 420 && e.hp > 0 && w.tick % 100 === 0) order({ k: "cruise", n: 4, x: e.x, z: e.z, struct: e.i });
+    const xe = w.orbital.pick(0, e);
+    if (w.t > 420 && e.hp > 0 && xe && w.tick % 100 === 0) order({ k: "orbital", id: xe.id, act: "fire", x: e.x, z: e.z, struct: e.i });
     const K = w.air.wings[0];
     if (w.t > 300 && e.hp > 0 && !K.strike && w.tick % 200 === 0) order({ k: "strike", wing: 0, x: e.x, z: e.z, struct: e.i, force: true });
   }

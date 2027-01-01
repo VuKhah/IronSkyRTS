@@ -40,7 +40,7 @@ export const STRUCTS: Record<StructKind, StructSpec> = {
   tech: { name: "Nhà Công Nghệ", hp: 620, w: 14, d: 10, h: 6, sight: 50, known: false, raze: true, gone: true, cost: 400, time: 60, home: true, about: "Vệ tinh, tên lửa chính xác, và một nửa đường tới nhiệt hạch." },
   energy: { name: "Nhà Năng Lượng", hp: 700, w: 16, d: 12, h: 8, sight: 50, known: false, raze: true, gone: true, cost: 400, time: 60, home: true, about: "Sửa chữa nhanh hơn, đỡ tốn dầu, và nửa còn lại của nhiệt hạch." },
   recon: { name: "Nhà Trinh Sát", hp: 360, w: 11, d: 9, h: 5, sight: 80, known: false, raze: true, cost: 200, time: 40, home: true, about: "Mở máy bay quét, đội trinh sát, lùng sục." },
-  arsenal: { name: "Nhà Tác Đạn", hp: 420, w: 15, d: 9, h: 4, sight: 45, known: false, raze: true, cost: 200, time: 40, home: true, about: "Làm tên lửa hành trình." },
+  arsenal: { name: "Nhà Tác Đạn", hp: 420, w: 15, d: 9, h: 4, sight: 45, known: false, raze: true, cost: 200, time: 40, home: true, about: "Lắp Xe Tên lửa Quỹ đạo, tối đa hai xe. Tự nó không phóng." },
   crane: { name: "Bến tàu", hp: 420, w: 7, d: 7, h: 9, sight: 30, known: true, raze: true, gone: true, about: "Nơi tàu hàng dỡ quân." },
   power: { name: "Nhà máy điện", hp: 700, w: 15, d: 10, h: 8, sight: 40, known: true, raze: false, gone: true, about: "Điện của cả thành phố." },
   hospital: { name: "Bệnh viện", hp: 600, w: 12, d: 9, h: 6, sight: 40, known: true, raze: false, gone: true, about: "Không ai có quyền bắn vào đây." },

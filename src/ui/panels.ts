@@ -3,6 +3,7 @@ import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import { whyNot } from "../sim/orders";
+import { ORBITAL } from "../sim/orbital";
 import { SIZE_NAME } from "../sim/recon";
 import { SUPPLY_KEYS, type Battalion, type Division } from "../sim/types";
 import { CARGO_NAME } from "../sim/supply";
@@ -152,6 +153,10 @@ export function struct(h: Hud, i: number): HTMLElement[] {
   const lenh = el("div", "m m-lenh");
   if (mine) {
     if (s.kind === "hq" && w.rules.raise) lenh.append(cmd("cong", "Lập SĐ", () => h.raise(), { c: "chinh", mo: "Lập một sư đoàn mới, tập hợp ở đây." }));
+    if (s.kind === "arsenal") {
+      const no = w.orbital.whyNotBuy(me);
+      lenh.append(tile({ pic: pic("cruise"), cap: "Lắp xe", cost: ORBITAL.cost, no, mo: mota("Lắp Xe Tên lửa Quỹ đạo", `Xong sau ${ORBITAL.time} giây. Tối đa ${ORBITAL.max} xe.`, { cost: ORBITAL.cost, no }), f: () => (no ? h.toast(no) : h.d.order({ k: "launcher" })) }));
+    }
     if (w.rules.build) lenh.append(cmd("xay", "Xây thêm", () => h.openTab("xay")));
     lenh.append(cmd("ray", "Hậu cần", () => h.openTab("hau")));
   } else if (s.side >= 0 && !w.peace.has(s.nation) && s.hp > 0) lenh.append(...strikes(h, { x: s.x, z: s.z, struct: s.i, name: s.name }), ...(s.prov >= 0 ? [cmd("quan", "Ai đánh?", () => h.select({ k: "prov", id: s.prov }), { mo: "Xem sư đoàn nào đánh được vùng này." })] : []));
@@ -162,12 +167,28 @@ function strikes(h: Hud, t: { x: number; z: number; name: string; struct?: numbe
   const { w, me } = h.d;
   const L: HTMLElement[] = [];
   for (const k of w.air.wings) if (k.side === me && !k.dead) L.push(tile({ pic: pic("valk"), cap: shortName(k.name), mo: mota(`${k.name} ném bom`, "Xem trước đường bay và khả năng mất máy bay."), f: () => h.strike(k.id, t) }));
-  if (h.hasArsenal() && t.struct !== undefined)
-    for (const n of [2, 4]) {
-      const no = w.air.whyNoCruise(me, n);
-      L.push(tile({ pic: pic("cruise"), cap: `×${n}`, cost: n * 20, no, mo: mota(`${n} tên lửa hành trình`, "Bắn ngay, không hỏi lại.", { cost: n * 20, no }), f: () => h.cruise(n, t) }));
-    }
+  if (h.hasRig()) {
+    const no = h.noRig(t);
+    L.push(tile({ pic: pic("cruise"), cap: "Quỹ đạo", cost: ORBITAL.shot, no, mo: mota("Xe Tên lửa Quỹ đạo", "Một quả lớn rơi thẳng xuống đây.", { cost: ORBITAL.shot, no }), f: () => (no ? h.toast(no) : h.orbit(t)) }));
+  }
   return L;
+}
+
+/** Xe Tên lửa Quỹ đạo của ta. */
+export function rig(h: Hud, id: number): HTMLElement[] {
+  const { w, me } = h.d;
+  const l = w.orbital.list[id];
+  const no = w.orbital.why(me, id);
+  const what = l.state === "raise" ? `Đang dựng bệ, phóng sau ${Math.ceil(l.until - w.t)} giây` : l.state === "fold" ? "Đang thu bệ" : l.state === "move" ? "Đang chạy" : no || "Sẵn sàng phóng";
+  const hinh = el("div", "m m-hinh", `${pic("cruise")}<span class="muc ${l.hp < ORBITAL.hp * 0.5 ? "do" : ""}"><i style="width:${Math.round((l.hp / ORBITAL.hp) * 100)}%"></i></span>`);
+  hinh.dataset.mo = mota("Xe Tên lửa Quỹ đạo", "Thuộc thẳng Tư lệnh, không tốn suất. Bắn tới mọi nơi cách xe hơn 1,5 km. Chỉ tên lửa phòng không ở gần mục tiêu chặn được.");
+  const ten = el("div", "m m-ten", `<h2>Xe Tên lửa Quỹ đạo</h2><small>Ở ${placeOf(w, l.x, l.z)}. ${what}. Kho còn ${Math.floor(w.sides[me].missiles)} quả.</small>`);
+  const lenh = el("div", "m m-lenh");
+  lenh.append(
+    cmd("danh", "Phóng", () => (no ? h.toast(no) : h.aimRig(id, "fire")), { c: "chinh", no, mo: "Chọn mục tiêu. Kéo từ ký hiệu xe tới mục tiêu cũng được." }),
+    l.state === "raise" ? cmd("hong", "Thôi phóng", () => h.rig(id, "stop"), { mo: "Hạ bệ xuống. Chưa phóng thì chưa mất gì." }) : cmd("toi", "Dời xe", () => h.aimRig(id, "move"), { mo: "Chạy tới một chỗ khác." })
+  );
+  return [hinh, ten, lenh];
 }
 
 export function province(h: Hud, id: number): HTMLElement[] {
@@ -217,6 +238,7 @@ export function panel(h: Hud, s: Sel): { cls: string; nodes: HTMLElement[] } | n
   if (s.k === "wing") return w.air.wings[s.id]?.dead ? null : { cls: "sd kd khung-tuong", nodes: wing(h, s.id) };
   if (s.k === "struct") return w.structs[s.id]?.gone ? null : { cls: "nho", nodes: struct(h, s.id) };
   if (s.k === "prov") return { cls: "nho vung", nodes: province(h, s.id) };
+  if (s.k === "rig") return w.orbital.list[s.id]?.dead ? null : { cls: "nho", nodes: rig(h, s.id) };
   if (s.k === "foe") return { cls: "nho", nodes: foe(h, s.id) };
   return s.k === "hull" ? hullPanel(h, s.id) : fleetPanel(h, s.id);
 }

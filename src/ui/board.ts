@@ -2,6 +2,7 @@
  * BÀN CHIẾN LƯỢC: mọi ký hiệu vẽ đè lên cảnh trận (canvas 2D). Chỉ đọc lõi, không bao giờ sửa.
  * Lớp 2: mạng tiếp tế, công trình, điểm chiếm. Lớp 3: sư đoàn, không đoàn, hạm đội, địch đã thấy. Trên cùng: báo động, nhiệt hạch, mũi tên đang ngắm.
  */
+import { ORBITAL } from "../sim/orbital";
 import { ABILITIES } from "../content/abilities";
 import { RECON, SIZE_NAME, type Sighting } from "../sim/recon";
 import type { Struct } from "../sim/bases";
@@ -15,7 +16,7 @@ import { stamp, STRUCT_ICON } from "./icons";
 import { faceImage } from "./portrait";
 import { outlines } from "./regions";
 
-export type SelKind = "div" | "wing" | "fleet" | "hull" | "struct" | "prov" | "foe";
+export type SelKind = "div" | "wing" | "fleet" | "hull" | "struct" | "prov" | "foe" | "rig";
 export interface Sel {
   k: SelKind;
   id: number;
@@ -61,6 +62,8 @@ interface Hit {
   own?: number;
   /** không đoàn của ta: kéo ra là vẽ đường bay */
   wing?: number;
+  /** Xe Tên lửa Quỹ đạo của ta: kéo ra là chỉ chỗ bắn hoặc chỗ dời */
+  rig?: number;
 }
 interface Mark {
   key: string;
@@ -75,6 +78,7 @@ interface Mark {
   hit: () => void;
   top: number;
   own?: number;
+  rig?: number;
   wing?: number;
 }
 export const NATION = ["#6aa8e0", "#de6457", "#a894d8", "#d6b45e"];
@@ -179,6 +183,10 @@ export class Board {
   grabWing(px: number, py: number): number {
     const h = this.hits.filter((q) => Math.hypot(q.x - px, q.y - py) < q.r).sort((a, b) => b.top - a.top || Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
     return h?.wing ?? -1;
+  }
+  grabRig(px: number, py: number): number {
+    const h = this.hits.filter((q) => Math.hypot(q.x - px, q.y - py) < q.r).sort((a, b) => b.top - a.top || Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    return h?.rig ?? -1;
   }
   over(px: number, py: number): boolean {
     return this.hits.some((h) => Math.hypot(h.x - px, h.y - py) < h.r);
@@ -584,7 +592,7 @@ export class Board {
       }
       if (this.cam.paper > 0.3 || this.cam.span > 420) {
         for (const p of w.air.planes) if (p.live && (this.reveal || p.side === this.me || w.air.flak.sky[this.me].has(p))) this.flyer(p.x, p.z, p.y, p.a, p.side, "bay");
-        for (const m of w.air.flak.missiles) if (m.kind === "cruise" || m.kind === "nuke") this.flyer(m.x, m.z, m.y, m.a, m.side, "tenlua");
+        for (const m of w.air.flak.missiles) if (m.kind === "cruise" || m.kind === "nuke" || (m.kind === "orbital" && !m.climb && (this.reveal || m.side === this.me || w.air.flak.sky[this.me].has(m)))) this.flyer(m.x, m.z, m.y, m.a, m.side, "tenlua");
       }
     }
     const T = w.weather.twister;
@@ -664,6 +672,7 @@ export class Board {
       const papers = k.proposal && k.side === this.me ? k.proposal.id : -1;
       L.push({ key: `k${k.id}`, x: out ? bx : q.x, y: by, ax: q.x, ay: q.y, w: 74, h: 50, top: 3, wing: k.side === this.me ? k.id : undefined, hit: () => this.onSelect({ k: "wing", id: k.id }), draw: (x, y) => this.box(x, y, { name: k.name.replace("Không đoàn ", "KĐ"), color: NATION[k.nation], glyph: "may", face: k.general, part: up / Math.max(1, k.planes.length), sel: this.sel?.k === "wing" && this.sel.id === k.id, paper: papers, small: near, note: k.strike ? "đang đánh" : k.cap ? "canh trời" : "" }) });
     }
+    this.rigMarks(L, near);
     if (w.navy) this.seaMarks(L, lift, near);
     this.spread(L);
     for (const m of L) {
@@ -683,9 +692,55 @@ export class Board {
         g.fill();
       }
       m.draw(x, y);
-      if (!this.aim || (this.aim.air && m.wing !== undefined)) this.hits.push({ x, y, r: near ? 24 : 30, top: m.top, f: m.hit, own: m.own, wing: m.wing });
+      if (!this.aim || (this.aim.air && m.wing !== undefined)) this.hits.push({ x, y, r: near ? 24 : 30, top: m.top, f: m.hit, own: m.own, wing: m.wing, rig: m.rig });
     }
     if (!this.calm) this.drawBubbles(L);
+  }
+  /** Xe Tên lửa Quỹ đạo: hình thoi, khác hẳn khung của sư đoàn. Xe địch hiện ở chỗ thấy lần cuối rồi mờ dần. */
+  private rigMarks(L: Mark[], near: boolean): void {
+    const { g, w } = this;
+    for (const s of w.orbital.shots) {
+      if (s.side !== this.me && !this.reveal) continue;
+      this.disc(s.x, s.z, ORBITAL.r);
+      g.strokeStyle = "#ff9a8c";
+      g.lineWidth = 2;
+      g.stroke();
+      const q = this.s(s.x, s.z);
+      if (this.on(q)) this.text(`Rơi sau ${Math.max(0, Math.ceil(s.at - w.t))} giây`, q.x, q.y - 16, 13);
+    }
+    for (const l of w.orbital.list) {
+      const mine = l.side === this.me;
+      const age = w.t - l.seenAt;
+      if (l.dead || (!mine && !this.reveal && (l.seenAt < 0 || age > 25))) continue;
+      const old = !mine && !this.reveal;
+      const q = old ? this.s(l.sx, l.sz) : this.s(l.x, l.z);
+      if (!this.on(q)) continue;
+      if (mine && l.aim) this.bow(l, l.aim, "#ff9a8c", 4, [10, 7]);
+      else if (mine && l.state === "move" && l.path.length) {
+        const e = l.path[l.path.length - 1];
+        this.bow(l, { x: e[0], z: e[1] }, "#dfe5df", 3, [8, 6]);
+      }
+      const on = mine && this.sel?.k === "rig" && this.sel.id === l.id;
+      const left = l.readyAt - w.t;
+      const note = !mine ? (old && age > 3 ? `${mmss(age)} trước` : "") : l.state === "raise" ? `phóng sau ${Math.ceil(l.until - w.t)}` : l.state === "fold" ? "thu bệ" : left > 0 ? `nạp ${Math.ceil(left)}` : l.state === "move" ? "đang chạy" : "";
+      L.push({ key: `q${l.side}${l.id}`, x: q.x, y: q.y - (near ? 44 : 26), ax: q.x, ay: q.y, w: 40, h: 40, top: 4, rig: mine ? l.id : undefined, hit: () => mine && this.onSelect({ k: "rig", id: l.id }), draw: (x, y) => {
+        g.globalAlpha = old ? Math.max(0.35, 1 - age / 30) : 1;
+        g.beginPath();
+        g.moveTo(x, y - 19);
+        g.lineTo(x + 19, y);
+        g.lineTo(x, y + 19);
+        g.lineTo(x - 19, y);
+        g.closePath();
+        g.fillStyle = NATION[l.side];
+        g.strokeStyle = on ? "#f2c230" : INK;
+        g.lineWidth = on ? 3.5 : 2.4;
+        g.fill();
+        g.stroke();
+        stamp(g, "tenlua", x, y, 19, INK, 2.8);
+        if (note) this.text(note, x, y + 27, 12);
+        g.globalAlpha = 1;
+      } });
+    }
   }
   /** Đẩy các ký hiệu chồng nhau ra xa, rồi trượt êm tới chỗ mới để không giật. */
   private spread(L: Mark[]): void {

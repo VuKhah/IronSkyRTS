@@ -279,6 +279,7 @@ export class Battle implements Desk {
     const s = board.sel;
     if (s?.k === "div" && w.divs[s.id].side === this.me) return this.send(w.divs[s.id], px, py);
     if (s?.k === "wing" && w.air.wings[s.id].side === this.me) return hud.strikeAt(s.id, px, py);
+    if (s?.k === "rig") return hud.dropRig(s.id, px, py);
     if (s?.k === "fleet" && w.navy!.fleets[s.id].side === this.me) {
       const at = this.cam.pick(px, py);
       if (at && w.map.inside(at.x, at.z) && w.navy!.sea.at(at.x, at.z) > 0) return sendFleet(hud, w.navy!.fleets[s.id], at.x, at.z);

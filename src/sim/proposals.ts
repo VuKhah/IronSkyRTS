@@ -7,6 +7,7 @@ import type { Wing } from "./air";
 import { seenWorks } from "./engineer";
 import { centerOf, clamp, dist, type P2 } from "./fmath";
 import { alive, assess, give, orderAttack, orderHold, orderRetreat, planHold, shell, tell } from "./general";
+import { ORBITAL } from "./orbital";
 import type { Division, Proposal, Province, Side } from "./types";
 import type { World } from "./world";
 import { working } from "./bases";
@@ -96,7 +97,8 @@ export class Staff {
       case "clear": {
         const L = seenWorks(w, side, w.provs[prov], 40);
         const c = L.length ? centerOf(L) : w.provs[prov];
-        const no = w.air.cruise(side, { x: c.x, z: c.z }, 4);
+        const l = w.orbital.pick(side, c);
+        const no = l ? w.orbital.order(side, l.id, "fire", { x: c.x, z: c.z }) : "Xe Tên lửa Quỹ đạo chưa sẵn sàng.";
         if (no) return no;
         orderAttack(w, d, prov, { force: "grind" });
         return "";
@@ -240,7 +242,7 @@ export class Staff {
           continue;
         }
         const works = seenWorks(w, d.side, P, 40).length;
-        if (g.style === "grind" && works >= 2 && !w.air.whyNoCruise(d.side, 4)) out.push({ kind: "clear", title: `Dọn công sự ở ${P.name}`, what: `Bốn tên lửa hành trình phá hào, rồi ${d.name} ${PLAN_HOW.grind}.`, gain: this.worth(P, d.side), price: `80 quân phí, 4 tên lửa. ${this.bill(d, W.ratio * 1.3)}`, sure, intelAt: at, line: [[d.c.x, d.c.z], [P.x, P.z]], x: P.x, z: P.z, prov: P.id, score: base + 12 });
+        if (g.style === "grind" && works >= 2 && w.orbital.pick(d.side, P)) out.push({ kind: "clear", title: `Dọn công sự ở ${P.name}`, what: `Xe Tên lửa Quỹ đạo phá hào, rồi ${d.name} ${PLAN_HOW.grind}.`, gain: this.worth(P, d.side), price: `${ORBITAL.shot} quân phí, 1 tên lửa, xe phóng lộ chỗ. ${this.bill(d, W.ratio * 1.3)}`, sure, intelAt: at, line: [[d.c.x, d.c.z], [P.x, P.z]], x: P.x, z: P.z, prov: P.id, score: base + 12 });
         const mate = g.style === "encircle" ? w.divs.find((q) => q !== d && q.side === d.side && !q.dead && dist(q.c, P) < 200 && w.t - q.lastHitAt < 25) : undefined;
         if (mate && W.known) out.push({ kind: "encircle", title: `Khép vây ở ${P.name}`, what: `${mate.name} đang ghìm chúng. ${d.name} vòng sang sườn bên kia, đánh từ hai phía.`, gain: `Địch bị kẹp giữa. ${this.worth(P, d.side)}`, price: this.bill(d, W.ratio * 1.4), sure: this.sure(W.ratio * 1.4, 1, P), intelAt: at, line: [[d.c.x, d.c.z], [P.x, P.z]], x: P.x, z: P.z, prov: P.id, score: base + 18 });
         if (W.ratio < 0.8) continue;

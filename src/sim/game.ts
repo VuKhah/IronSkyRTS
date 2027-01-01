@@ -83,6 +83,7 @@ export class Game {
     }
     w.script = new Script(w);
     setup.build(w, w.script);
+    for (const s of [0, 1] as const) if (setup.sides[s].missiles) w.orbital.gift(s);
     const sec = (at: number, run: () => void) => (v: World): void => {
       if (v.tick % 10 === at) run();
     };
@@ -92,6 +93,7 @@ export class Game {
       () => w.air.tick(),
       () => w.navy?.tick(),
       () => w.recon.tick(),
+      () => w.orbital.tick(),
       sec(1, () => tickProvinces(w)),
       sec(2, () => {
         tickArmy(w);

@@ -25,6 +25,8 @@ export function listen(b: Battle): () => void {
   let pen = false;
   /** không đoàn đang được kéo đường bay ra từ ký hiệu của nó */
   let wing = -1;
+  /** Xe Tên lửa Quỹ đạo đang được kéo mũi tên ra từ ký hiệu của nó */
+  let rig = -1;
   const ink = (x: number, y: number): void => {
     const p = b.board.aim?.sky ? b.cam.pick(x, y, (a, c) => b.w.air.height(a, c)) : b.cam.pick(x, y);
     const T = b.board.trail;
@@ -38,6 +40,7 @@ export function listen(b: Battle): () => void {
     drawing = false;
     wing = -1;
     grab = -1;
+    rig = -1;
   };
   const at = (ev: MouseEvent): [number, number] => [ev.clientX, ev.clientY];
 
@@ -62,9 +65,10 @@ export function listen(b: Battle): () => void {
       return;
     }
     wing = F.size === 1 && ev.button === 0 && (!b.board.aim || b.board.aim.air) && !b.hud.busy && !b.ended ? b.board.grabWing(x, y) : -1;
-    if (wing < 0 && F.size === 1 && ev.button === 0 && !b.board.aim && !b.hud.busy && !b.ended) grab = b.board.grab(x, y);
+    rig = wing < 0 && F.size === 1 && ev.button === 0 && !b.board.aim && !b.hud.busy && !b.ended ? b.board.grabRig(x, y) : -1;
+    if (wing < 0 && rig < 0 && F.size === 1 && ev.button === 0 && !b.board.aim && !b.hud.busy && !b.ended) grab = b.board.grab(x, y);
     // chạm giữ thay cho chuột phải
-    if (ev.pointerType !== "mouse" && F.size === 1 && grab < 0 && wing < 0)
+    if (ev.pointerType !== "mouse" && F.size === 1 && grab < 0 && wing < 0 && rig < 0)
       hold = window.setTimeout(() => {
         const f = F.get(ev.pointerId);
         if (!f || f.moved || F.size > 1) return;
@@ -105,6 +109,10 @@ export function listen(b: Battle): () => void {
         b.board.aim = b.hud.drawFlight(wing);
         const R = b.w.air.runway(b.w.air.wings[wing]);
         b.board.trail = [[R.x, R.z]];
+      } else if (rig >= 0) {
+        drawing = true;
+        b.board.aim = b.hud.drawRig(rig);
+        b.board.hover = { x, y };
       } else if (grab >= 0) {
         drawing = true;
         const d = b.w.divs[grab];
@@ -146,11 +154,16 @@ export function listen(b: Battle): () => void {
     }
     if (drawing) {
       const d = b.w.divs[grab];
+      const q = rig;
       endDraw();
+      if (q >= 0) {
+        if (ev.type === "pointerup") b.hud.dropRig(q, x, y);
+        return;
+      }
       if (ev.type === "pointerup" && d && !d.dead) b.send(d, x, y);
       return;
     }
-    grab = wing = -1;
+    grab = wing = rig = -1;
     if (ev.type !== "pointerup" || f.moved || held) return;
     if (f.button === 2) b.quick(x, y);
     else b.tap(x, y);

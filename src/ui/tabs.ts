@@ -3,6 +3,7 @@
  * Mép trái là người (Quân, Ký), mép phải là tình hình, góc phải dưới là ra tay (chiêu thức bày sẵn, Xây), tin ở giữa trên.
  * Trong ô chỉ có hình: bấm trái là làm, bấm phải (hoặc rê chuột, chạm giữ) là đọc. Thứ bị khóa trong màn thì không hiện.
  */
+import { ORBITAL } from "../sim/orbital";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { PLAN_NAME } from "../content/generals";
 import { BUILDABLE, STRUCTS } from "../content/structures";
@@ -112,7 +113,7 @@ export const TABS: Tab[] = [
       out.push(grid("bon-cot", [
         ...CARGO_ICON.map((c, i) => cell(c, num(T[i]), mota(CARGO_NAME[i], `${num(T[i])} trong kho.`), (t[i] ?? 0) < -0.05 ? "xuong" : "")),
         cell("quan", String(Math.floor(P.cars)), mota("Xe để bù", "Tự chở ra cho sư đoàn mất xe.")), cell("linh", String(Math.floor(P.men)), mota("Lính để bù", "Tự ra với sư đoàn mất người.")),
-        ...(h.hasArsenal() ? [cell("tenlua", String(Math.floor(P.missiles)), mota("Tên lửa hành trình", "Bắn từ khay chiêu thức ở góc phải dưới."))] : []),
+        ...(h.hasArsenal() || h.hasRig() ? [cell("tenlua", String(Math.floor(P.missiles)), mota("Tên lửa quỹ đạo", "Xe Tên lửa Quỹ đạo bắn, mỗi lần một quả."))] : []),
         cell("ga", String(Object.values(by).reduce((a, b) => a + b, 0)), mota("Đang chạy", run ? `${run}.` : "Chưa có chuyến nào trên đường."))
       ]));
       const fix = w.abilities.why(me, "repair");
@@ -173,7 +174,7 @@ export const TABS: Tab[] = [
     }
   },
   {
-    id: "chieu", icon: "chieu", name: "Chiêu thức", short: "Chiêu", about: "Việc lớn, mỗi việc có một mặt xấu.", show: (h) => h.d.w.abilities.allowed.size > 0 || h.hasArsenal() || h.d.w.nukes.allowed[h.d.me], count: () => 0,
+    id: "chieu", icon: "chieu", name: "Chiêu thức", short: "Chiêu", about: "Việc lớn, mỗi việc có một mặt xấu.", show: (h) => h.d.w.abilities.allowed.size > 0 || h.hasArsenal() || h.hasRig() || h.d.w.nukes.allowed[h.d.me], count: () => 0,
     body: (h) => {
       const { w, me } = h.d;
       const L: HTMLElement[] = [];
@@ -184,11 +185,16 @@ export const TABS: Tab[] = [
         const no = w.abilities.why(me, id);
         L.push(tile({ pic: ic(I[id], "i bu"), no, wait: left((w.abilities.readyAt[me][id] ?? -1) - w.t), mo: mota(A.name, A.about, { bad: A.bad, no }), f: () => (no ? h.toast(no) : A.aim ? h.aimAbility(id) : h.d.order({ k: "ability", id })) }));
       }
-      if (h.hasArsenal())
-        for (const k of [1, 2, 4]) {
-          const no = w.air.whyNoCruise(me, k);
-          L.push(tile({ pic: pic("cruise"), cap: `×${k}`, cost: 20 * k, no, mo: mota(`${k} tên lửa hành trình`, `Còn ${Math.floor(w.sides[me].missiles)} quả. Bay sát đất, trúng chính xác khi có mắt của ta gần mục tiêu. Phòng không bắn hạ được.`, { cost: 20 * k, no }), f: () => (no ? h.toast(no) : h.aimCruise(k)) }));
-        }
+      for (const l of w.orbital.list) {
+        if (l.side !== me || l.dead) continue;
+        const no = w.orbital.why(me, l.id);
+        L.push(tile({ pic: pic("cruise"), cost: ORBITAL.shot, no, wait: l.state === "raise" ? mmss(l.until - w.t) : left(l.readyAt - w.t), mo: mota("Xe Tên lửa Quỹ đạo", `Ở ${placeOf(w, l.x, l.z)}. Kho còn ${Math.floor(w.sides[me].missiles)} quả. Một quả lớn rơi thẳng xuống, phóng là lộ chỗ.`, { cost: ORBITAL.shot, no }), f: () => (no ? (h.toast(no), h.select({ k: "rig", id: l.id }, true)) : h.aimRig(l.id, "fire")) }));
+      }
+      if (h.hasArsenal() && w.orbital.count(me) < ORBITAL.max) {
+        const no = w.orbital.whyNotBuy(me);
+        L.push(tile({ pic: ic("cong", "i bu"), cost: ORBITAL.cost, no, mo: mota("Lắp Xe Tên lửa Quỹ đạo", `Ở Nhà Tác Đạn, xong sau ${ORBITAL.time} giây.`, { cost: ORBITAL.cost, no }), f: () => (no ? h.toast(no) : h.d.order({ k: "launcher" })) }));
+      }
+      for (const b of w.orbital.buying) if (b.side === me) L.push(tile({ pic: pic("cruise"), c: "dang-lap", wait: mmss(Math.max(0, b.at - w.t)), mo: mota("Xe Tên lửa Quỹ đạo", "Đang lắp ở Nhà Tác Đạn."), f: () => {} }));
       if (w.nukes.allowed[me]) {
         const no = w.nukes.why(me);
         L.push(tile({ pic: pic("nuke"), c: "hat", cost: NUKE.cost, no, mo: mota("Nhiệt hạch", "Không ai trình tờ này. Chỉ có Tư lệnh.", { cost: NUKE.cost, no }), f: () => (no ? h.toast(no) : h.aimNuke()) }));

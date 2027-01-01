@@ -1,4 +1,5 @@
 /** TRÊN TRỜI VÀ TRÊN ĐƯỜNG TIẾP TẾ: máy bay, trực thăng, tên lửa, bom, đoàn tàu, xe tải, kiện dù, đường băng, mưa tuyết, sét, lốc, nấm nhiệt hạch. */
+import { ORBITAL } from "../sim/orbital";
 import * as THREE from "three";
 import { MISSILES, PLANES } from "../content/planes";
 import { type Flyer, Cargo } from "../sim/flak";
@@ -167,6 +168,7 @@ export class SkyView {
     this.planes(v, dt, al);
     this.helis(v, dt, al);
     this.missiles(v, dt, al);
+    this.launchers(v, dt, al);
     this.convoys(v, dt, al);
     this.scoutPlanes(v, al);
     this.sheet(dt);
@@ -233,6 +235,36 @@ export class SkyView {
     if (c) actors.put("truc", "canh", this.M.multiply(this.T.makeTranslation(c.x, c.y, c.z)).multiply(this.T.makeRotationY(this.spin * k)), side, burn, 0.4, 0);
   }
 
+  /** Xe Tên lửa Quỹ đạo: quả đạn nằm trên lưng xe, dựng đứng dần lúc chuẩn bị phóng. */
+  private launchers(v: View, dt: number, al: number): void {
+    const { s } = this;
+    const { w, actors, fx } = s;
+    for (const l of w.orbital.list) {
+      if (l.dead || !(s.reveal || l.side === s.me || (l.seenAt >= 0 && w.t - l.seenAt < 3)) || !this.inside(v, l.x, l.z, 20)) continue;
+      const x = l.px + (l.x - l.px) * al;
+      const z = l.pz + (l.z - l.pz) * al;
+      const a = lerpA(l.pa, l.a, al);
+      const sx = Math.sin(a);
+      const cz = Math.cos(a);
+      const f = w.map.y(x + sx * 4, z + cz * 4);
+      const b = w.map.y(x - sx * 4, z - cz * 4);
+      const y = (f + b) / 2;
+      const tilt = Math.atan2(f - b, 8);
+      const burn = Math.max(0, 0.5 - l.hp / ORBITAL.hp);
+      this.at(x, y, z, a, tilt, 0, 1.45);
+      actors.putAll("xetai", this.M, l.side, burn, 0.3, 1);
+      s.marks.add(x, y + 5.5, z, l.side, DOT.car);
+      // vừa phóng xong thì lưng xe trống tới khi nạp lại
+      if (l.state !== "fold" && (w.t >= l.readyAt || l.readyAt - w.t < 20)) {
+        const up = l.up * 1.5 + tilt * (1 - l.up);
+        const half = 3.2;
+        const back = -3.4;
+        this.at(x + sx * (back + Math.cos(up) * half), y + 3.5 + Math.sin(up) * half, z + cz * (back + Math.cos(up) * half), a, up, 0, 1.5);
+        actors.putAll("hanhtrinh", this.M, l.side, burn, 0.2, 1);
+      }
+      if (l.state === "move" && rnd() < dt * 5) fx.dust(x - sx * 4, z - cz * 4, 1, ENV.uWet.value > 0.4 || ENV.uSnow.value > 0.5);
+    }
+  }
   private missiles(v: View, dt: number, al: number): void {
     const { s } = this;
     const { fx, actors } = s;
@@ -241,12 +273,12 @@ export class SkyView {
       const x = m.px + (m.x - m.px) * al;
       const y = m.py + (m.y - m.py) * al;
       const z = m.pz + (m.z - m.pz) * al;
-      if (!this.inside(v, x, z, m.kind === "nuke" ? 120 : 30)) continue;
+      if (!this.inside(v, x, z, m.kind === "nuke" || m.kind === "orbital" ? 120 : 30)) continue;
       if ((m.kind === "cruise" || m.kind === "swarm") && !this.sees(m)) continue;
       const pitch = Math.asin(Math.max(-1, Math.min(1, m.dy)));
-      const k = m.kind === "nuke" ? 1.5 : m.kind === "cruise" ? 0.85 : m.kind === "swarm" ? 0.55 : 0.8;
+      const k = m.kind === "nuke" ? 1.5 : m.kind === "cruise" ? 0.85 : m.kind === "swarm" ? 0.55 : m.kind === "orbital" ? 1.5 : 0.8;
       this.at(x, y, z, m.a, pitch, 0, k);
-      actors.putAll(m.kind === "nuke" ? "nhiethach" : m.kind === "cruise" ? "hanhtrinh" : "tenlua", this.M, m.side, 0, 0.2, 1);
+      actors.putAll(m.kind === "nuke" ? "nhiethach" : m.kind === "cruise" || m.kind === "orbital" ? "hanhtrinh" : "tenlua", this.M, m.side, 0, 0.2, 1);
       let t = this.trails.get(m.id);
       if (!t) this.trails.set(m.id, (t = { x: m.px, y: m.py, z: m.pz, seen: 0 }));
       t.seen = this.frame;
@@ -259,7 +291,7 @@ export class SkyView {
       const n = Math.min(24, Math.floor(d / step));
       for (let i = 1; i <= n; i++) {
         const u = (i * step) / d;
-        const w = m.kind === "nuke" ? 2.6 : m.kind === "cruise" ? 0.55 : m.kind === "swarm" ? 0.5 : 1;
+        const w = m.kind === "nuke" ? 2.6 : m.kind === "cruise" ? 0.55 : m.kind === "swarm" ? 0.5 : m.kind === "orbital" ? 2 : 1;
         fx.puff({ x: t.x + dx * u, y: t.y + dy * u, z: t.z + dz * u, vx: h() * 0.5, vy: 0.15, vz: h() * 0.5, r0: 0.34 * w, r1: 1.25 * w, dai: (m.kind === "cruise" ? 0.9 : 2) + rnd() * 0.8, c: [0.5, 0.49, 0.47], a: 0.46, n: 0.85, ng: 0.16 });
       }
       if (n) {
@@ -527,8 +559,8 @@ export class SkyView {
           if (e.k === "flak" && rnd() < 0.3) fx.puff({ x: e.tx!, y: e.r!, z: e.tz!, r0: 0.3, r1: 1.5, dai: 1.6, c: [0.09, 0.09, 0.09], a: 0.7, n: 0.9, ng: 0.12 });
           break;
         case "launch":
-          if (e.kind === "sam" || e.kind === "cruise" || e.kind === "swarm" || e.kind === "nuke") {
-            const k = e.kind === "nuke" ? 3 : 1;
+          if (e.kind === "sam" || e.kind === "cruise" || e.kind === "swarm" || e.kind === "nuke" || (e.kind === "orbital" && y < 60)) {
+            const k = e.kind === "nuke" ? 3 : e.kind === "orbital" ? 2.2 : 1;
             for (let i = 0; i < 6 * k; i++) fx.puff({ x: x + h() * k, y, z: z + h() * k, vx: h() * 9 * k, vy: 0.8, vz: h() * 9 * k, ma: 2, r0: 0.7 * k, r1: 2.6 * k, dai: 2.2, c: [0.44, 0.42, 0.39], a: 0.6, n: 0.9, ng: 0.35 });
             fx.flash(x, y + 1, z, 500 * k);
           }

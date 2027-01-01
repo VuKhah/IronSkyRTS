@@ -29,6 +29,7 @@ import type { Commander } from "./commander";
 import type { Navy } from "./naval";
 import type { Diplomacy } from "./diplomacy";
 import type { Nukes } from "./nuke";
+import { Orbitals } from "./orbital";
 import type { Script } from "./script";
 
 export const DT = 0.1;
@@ -156,6 +157,7 @@ export class World {
   navy: Navy | null = null;
   diplomacy: Diplomacy | null = null;
   nukes!: Nukes;
+  readonly orbital = new Orbitals(this);
   script: Script | null = null;
   readonly brains: [Commander | null, Commander | null] = [null, null];
   /** đường thắng nào đang bật; sông mất cầu thì có sửa lại được không */
@@ -192,7 +194,10 @@ export class World {
     this.hash = [Array.from({ length: this.hw * this.hh }, () => []), Array.from({ length: this.hw * this.hh }, () => [])];
     this.setProvinces();
     for (const s of setup.map.structs ?? []) addStruct(this, s);
-    this.blast = (x, z, R, men, cars, by, bomb) => blastStructs(this, x, z, R, men, cars, by ? by.side : -1, bomb);
+    this.blast = (x, z, R, men, cars, by, bomb) => {
+      blastStructs(this, x, z, R, men, cars, by ? by.side : -1, bomb);
+      this.orbital.blast(x, z, R, cars);
+    };
   }
   private setProvinces(): void {
     const { map } = this;
@@ -445,6 +450,7 @@ export class World {
       f(u.hp);
     }
     this.navy?.hash(f);
+    this.orbital.hash(f);
     f(this.rng.s);
     return h >>> 0;
   }

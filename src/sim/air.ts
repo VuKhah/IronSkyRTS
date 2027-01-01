@@ -10,7 +10,7 @@ import { working } from "./bases";
 import { dig, explode } from "./combat";
 import { compass } from "./engineer";
 import { centerOf, clamp, datan2, dcos, dexp, dist, dsin, len, type P2, wrap } from "./fmath";
-import { Flak, type Flyer, STRUCT_KEY, type Threat } from "./flak";
+import { falls, Flak, type Flyer, STRUCT_KEY, type Threat } from "./flak";
 import { exploit, tell } from "./general";
 import { Helis } from "./helis";
 import { type Pt, stripOf } from "./mapdef";
@@ -674,36 +674,7 @@ export class Air {
     this.tellWing(K, "Rõ! Tất cả quay về!", 7);
     return "";
   }
-  /** Vì sao chưa bắn được tên lửa hành trình; rỗng là bắn được. */
-  whyNoCruise(side: Side, n: number): string {
-    const { w } = this;
-    if (!w.structs.some((s) => s.side === side && s.kind === "arsenal" && working(w, s))) return "Cần Nhà Tác Đạn.";
-    if (w.sides[side].missiles < n) return `Chỉ còn ${Math.floor(w.sides[side].missiles)} tên lửa trong kho.`;
-    if (w.sides[side].money < n * 20) return `Thiếu quân phí: cần ${n * 20}.`;
-    return "";
-  }
-  /** Tên lửa hành trình bay bám đất. Có đội trinh sát hay mắt nhìn gần mục tiêu thì mới trúng thật chính xác. */
-  cruise(side: Side, aim: { x: number; z: number; struct?: number; ship?: number; bridge?: number }, n = 1): string {
-    const { w } = this;
-    n = clamp(Math.round(n), 1, 6);
-    const no = this.whyNoCruise(side, n);
-    if (no) return no;
-    let from = w.structs[0];
-    let m = 1e9;
-    for (const s of w.structs)
-      if (s.side === side && s.kind === "arsenal" && working(w, s) && dist(s, aim) < m) {
-        m = dist(s, aim);
-        from = s;
-      }
-    if (m > 760) return "Quá xa, ngoài 7,6 km.";
-    const S = w.sides[side];
-    S.missiles -= n;
-    S.money -= n * 20;
-    S.spent += n * 20;
-    this.volley(side, { x: from.x, z: from.z, y: w.map.ground(from.x, from.z) + 5 }, aim, n);
-    w.news((1 - side) as Side, "cruise", "Tên lửa hành trình đang tới!", 6, aim.x, aim.z);
-    return "";
-  }
+  /** Tên lửa hành trình bay bám đất, chỉ kịch bản gọi (đợt tập kích ở màn 6). Có mắt nhìn gần mục tiêu thì mới trúng thật chính xác. */
   volley(side: Side, from: { x: number; y: number; z: number }, aim: { x: number; z: number; struct?: number; ship?: number; bridge?: number }, n: number): void {
     const { w } = this;
     const q = aim.struct !== undefined ? w.structs[aim.struct] : aim.bridge !== undefined ? w.map.bridges[aim.bridge] : aim;
@@ -816,7 +787,7 @@ export class Air {
     }
     if (!K.strike) K.doing = K.cap ? "Canh trời" : "Trực chiến";
     const F = this.ready(K, "falcon");
-    const seen = this.flak.seen(f, 2.5).filter((e) => e.kind !== "cruise" && e.kind !== "nuke");
+    const seen = this.flak.seen(f, 2.5).filter((e) => e.kind !== "cruise" && !falls(e.kind));
     const ours = w.units;
     const R = this.runway(K);
     const L = this.threatsOf(K);
@@ -1530,7 +1501,7 @@ export class Air {
     let e: Flyer | null = null;
     let bp = -1e9;
     for (const q of this.flak.seen(m.side, 2.5)) {
-      if (q.kind === "cruise" || q.kind === "nuke" || L.some((p) => len(p.x - q.x, p.z - q.z) < p.r * 0.85)) continue;
+      if (q.kind === "cruise" || falls(q.kind) || L.some((p) => len(p.x - q.x, p.z - q.z) < p.r * 0.85)) continue;
       let p = -dist(m, q) * 0.35 + (q.kind === "valk" ? 30 : q.kind === "heli" ? 16 : 14);
       if (this.planes.some((o) => o !== m && o.side === m.side && o.target === q && o.ok)) p -= 12;
       if (m.target === q) p += 9;

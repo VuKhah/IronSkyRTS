@@ -132,8 +132,8 @@ export function hullPanel(h: Hud, id: number): { cls: string; nodes: HTMLElement
   }
   if (!s.H.dives) {
     for (const q of w.air.wings) if (q.side === me && !q.dead) L.append(tile({ pic: pic("valk"), cap: shortName(q.name), mo: mota(`${q.name} ném bom`), f: () => h.strike(q.id, { x: c.x, z: c.z, ship: id, name: s.H.short }) }));
-    const no = w.air.whyNoCruise(me, 4);
-    if (h.hasArsenal()) L.append(tile({ pic: pic("cruise"), cap: "×4", cost: 80, no, mo: mota("4 tên lửa hành trình", "", { cost: 80, no }), f: () => h.cruise(4, { x: c.x, z: c.z, ship: id }) }));
+    const no = h.noRig(c);
+    if (h.hasRig()) L.append(tile({ pic: pic("cruise"), cap: "Quỹ đạo", no, mo: mota("Xe Tên lửa Quỹ đạo", "Rơi vào chỗ tàu đang đứng lúc phóng. Tàu chạy thì trượt.", { no }), f: () => (no ? h.toast(no) : h.orbit({ x: c.x, z: c.z, ship: id, name: s.H.short })) }));
   }
   nodes.push(L);
   return { cls: "nho", nodes };
