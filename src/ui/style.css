@@ -235,6 +235,7 @@ small b { color: var(--chu); font-weight: 700; }
 .mo-ta b { font-size: 15.5px; }
 .mo-ta em { float: right; margin-left: 12px; font-style: normal; font-weight: 700; color: #7a5a10; }
 .mo-ta em .i { width: 15px; height: 15px; margin-right: 3px; vertical-align: -2px; }
+.mo-ta .nhan { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #0000001a; font: 600 12px/1.5 var(--chu-ui); vertical-align: 1px; }
 .mo-ta p { margin-top: 2px; }
 .mo-ta .xau { color: #8a4a1c; }
 .mo-ta .no { color: #a8322a; font-weight: 700; }

@@ -1,4 +1,5 @@
 /** Vài hàm dựng giao diện. Không dùng thư viện: ít thứ để hỏng, và chạy được ngay trên điện thoại cũ. */
+import type { Tags } from "../content/tags";
 import { ICON } from "./icons";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = "", h?: string): HTMLElementTagNameMap[K] => {
@@ -27,11 +28,11 @@ export function btn(h: string, f: (b: HTMLButtonElement) => void, c = "", title 
   };
   return b;
 }
-/** Dòng nhãn nhóm quân, nối vào cuối lời chú. */
-export const nhan = (tags: readonly string[]): string => ` Nhóm: ${tags.join(" · ")}.`;
+/** Nhãn VIỆC của quân. Quân chủng đứng đầu danh sách chỉ để lọc trong Xưởng, trong trận không hiện. */
+const viec = (tags?: Tags): string => (tags ?? []).slice(1).map((t) => `<i class="nhan">${t}</i>`).join("");
 /** Lời mô tả của một nút: tên, chuyện nó làm, mặt xấu, và vì sao chưa dùng được. */
-export const mota = (name: string, text = "", o: { cost?: number; bad?: string; no?: string } = {}): string =>
-  `<b>${name}</b>${o.cost ? `<em>${ic("tien")}${o.cost}</em>` : ""}${text ? `<p>${text}</p>` : ""}${o.bad ? `<p class="xau">${o.bad}</p>` : ""}${o.no ? `<p class="no">${o.no}</p>` : ""}`;
+export const mota = (name: string, text = "", o: { cost?: number; bad?: string; no?: string; tags?: Tags } = {}): string =>
+  `<b>${name}</b>${viec(o.tags)}${o.cost ? `<em>${ic("tien")}${o.cost}</em>` : ""}${text ? `<p>${text}</p>` : ""}${o.bad ? `<p class="xau">${o.bad}</p>` : ""}${o.no ? `<p class="no">${o.no}</p>` : ""}`;
 /** Ô hình: bấm trái là làm, bấm phải là đọc. */
 export function tile(o: { pic: string; mo: string; f(): void; cap?: string; cost?: number; no?: string; wait?: string; on?: boolean; c?: string }): HTMLButtonElement {
   const b = btn(`${o.pic}${o.cap ? `<span>${o.cap}</span>` : ""}${o.cost ? `<em>${o.cost}</em>` : ""}${o.wait ? `<i>${o.wait}</i>` : ""}`, o.f, `o-hinh ${o.no ? "cho" : ""} ${o.c ?? ""}`, o.mo);

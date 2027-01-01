@@ -1,15 +1,15 @@
 /** Bảng chi tiết của thứ đang chọn: sư đoàn, không đoàn, hạm đội, công trình, vùng, địch đã thấy. */
 import { GENERALS } from "../content/generals";
-import { STRUCT_TAGS, STRUCTS } from "../content/structures";
+import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import { whyNot } from "../sim/orders";
-import { LAUNCHER_TAGS, ORBITAL } from "../sim/orbital";
+import { ORBITAL } from "../sim/orbital";
 import { SIZE_NAME } from "../sim/recon";
 import { SUPPLY_KEYS, type Battalion, type Division } from "../sim/types";
 import { CARGO_NAME } from "../sim/supply";
 import { NATION, type Sel } from "./board";
 import { odds, placeOf, SURE_COLOR } from "./desk";
-import { cmd, el, ic, mmss, mota, nhan, num, tile } from "./dom";
+import { cmd, el, ic, mmss, mota, num, tile } from "./dom";
 import { fleetPanel, hullPanel } from "./fleet";
 import type { Hud } from "./hud";
 import { CARGO_ICON } from "./icons";
@@ -79,7 +79,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
     const state = !n ? "Đã mất" : b.routed > w.t ? "Đang tan hàng" : b.morale < 30 ? "Dao động" : b.morale < 60 ? "Nao núng" : "Vững tinh thần";
     const t = tile({
       pic: pic(b.kind), c: `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""}`, on: splitting ? h.split!.bns.includes(b.id) : undefined,
-      mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.${nhan(UNITS[b.kind].tags)}`),
+      mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.`, { tags: UNITS[b.kind].tags }),
       f: () => {
         if (h.split?.d !== d.id) return n ? h.to(b.c.x, b.c.z) : undefined;
         const S = h.split.bns;
@@ -146,7 +146,7 @@ export function struct(h: Hud, i: number): HTMLElement[] {
   const mine = s.side === me;
   const state = s.gone ? "Đã mất hẳn" : s.built < 1 ? `Đang xây, xong ${Math.round(s.built * 100)}%` : !s.ok ? "Hư, ngừng hoạt động" : w.t < s.offUntil ? "Tạm ngừng" : s.hp < s.hp0 * 0.7 ? "Bị hư nhẹ" : "Đang chạy";
   const hinh = el("div", "m m-hinh", `${s.kind === "decoy" ? ic("hoi", "i bu") : pic("ct_" + s.kind)}<span class="muc ${s.hp < s.hp0 * 0.5 ? "do" : ""}"><i style="width:${Math.round(Math.max(0, s.hp / s.hp0) * 100)}%"></i></span>`);
-  hinh.dataset.mo = mota(S.name, S.about + nhan(S.tags ?? STRUCT_TAGS));
+  hinh.dataset.mo = mota(S.name, S.about, { tags: S.tags });
   const ten = el("div", "m m-ten", `<h2>${s.name}</h2><small>${mine ? "Của ta" : s.side < 0 ? "Chưa của ai" : w.peace.has(s.nation) ? "Nước đứng ngoài" : "Của địch"}. ${state}.${s.note ? ` <b>${s.note}</b>` : ""}</small>`);
   if (mine && (s.kind === "depot" || s.kind === "station" || s.kind === "hq" || s.kind === "port"))
     ten.append(col("hang-kho", CARGO_ICON.map((c, k) => { const e = el("span", "", `${ic(c)}<b>${num(s.stock[k])}</b>`); e.dataset.mo = mota(CARGO_NAME[k], "Đang có trong công trình này."); return e; })));
@@ -181,7 +181,7 @@ export function rig(h: Hud, id: number): HTMLElement[] {
   const no = w.orbital.why(me, id);
   const what = l.state === "raise" ? `Đang dựng bệ, phóng sau ${Math.ceil(l.until - w.t)} giây` : l.state === "fold" ? "Đang thu bệ" : l.state === "move" ? "Đang chạy" : no || "Sẵn sàng phóng";
   const hinh = el("div", "m m-hinh", `${pic("cruise")}<span class="muc ${l.hp < ORBITAL.hp * 0.5 ? "do" : ""}"><i style="width:${Math.round((l.hp / ORBITAL.hp) * 100)}%"></i></span>`);
-  hinh.dataset.mo = mota("Xe Tên lửa Quỹ đạo", "Thuộc thẳng Tư lệnh, không tốn suất. Bắn tới mọi nơi cách xe hơn 1,5 km. Chỉ tên lửa phòng không ở gần mục tiêu chặn được." + nhan(LAUNCHER_TAGS));
+  hinh.dataset.mo = mota("Xe Tên lửa Quỹ đạo", "Thuộc thẳng Tư lệnh, không tốn suất. Bắn tới mọi nơi cách xe hơn 1,5 km. Chỉ tên lửa phòng không ở gần mục tiêu chặn được.");
   const ten = el("div", "m m-ten", `<h2>Xe Tên lửa Quỹ đạo</h2><small>Ở ${placeOf(w, l.x, l.z)}. ${what}. Kho còn ${Math.floor(w.sides[me].missiles)} quả.</small>`);
   const lenh = el("div", "m m-lenh");
   lenh.append(

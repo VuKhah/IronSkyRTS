@@ -19,7 +19,7 @@ import type { Division, Ev, Side } from "../sim/types";
 import { TILT } from "../view/camera";
 import { type Aim, NATION, type Sel } from "./board";
 import { type Desk, freshness, odds, placeOf, SURE_COLOR } from "./desk";
-import { btn, el, esc, ic, mmss, mota, nhan, num } from "./dom";
+import { btn, el, esc, ic, mmss, mota, num } from "./dom";
 import { dial, GOC, RES } from "./dial";
 import { WAVE_ICON } from "./icons";
 import { panel } from "./panels";
@@ -1212,7 +1212,7 @@ export class Hud {
         const b = btn(`<h3>${t.name}<em>${t.cost}</em></h3><span class="gom">${[...n].map(([k, v]) => `<span>${pic(k)}<b>×${v}</b></span>`).join("")}</span>`, () => ((T = t.id), draw()), "", mota(t.name, `${t.about} ${[...n].map(([k, v]) => `${v} ${UNITS[k].short.toLowerCase()}`).join(", ")}.`, { cost: t.cost }));
         b.querySelectorAll<HTMLElement>(".gom > span").forEach((e, i) => {
           const [k, v] = [...n][i];
-          e.dataset.mo = mota(UNITS[k].name, `${v} tiểu đoàn.${nhan(UNITS[k].tags)}`);
+          e.dataset.mo = mota(UNITS[k].name, `${v} tiểu đoàn.`, { tags: UNITS[k].tags });
         });
         b.setAttribute("aria-pressed", String(T === t.id));
         a.append(b);

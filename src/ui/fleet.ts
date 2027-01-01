@@ -3,8 +3,7 @@ import type { FleetAct, Fleet, Ship } from "../sim/naval";
 import { bearing } from "../sim/naval";
 import type { Aim } from "./board";
 import { placeOf } from "./desk";
-import { SHIP_TAGS } from "../content/ships";
-import { cmd, el, mmss, mota, nhan, tile } from "./dom";
+import { cmd, el, mmss, mota, tile } from "./dom";
 import type { Hud } from "./hud";
 import { head } from "./panels";
 import { pic } from "./pics";
@@ -69,7 +68,7 @@ export function fleetPanel(h: Hud, id: number): { cls: string; nodes: HTMLElemen
   tuong.dataset.mo = mota(f.general, `Chỉ huy ${f.name}. Còn ${up.length}/${L.length} tàu.`);
   const doing = one ? (one.own ? { go: "Đi riêng", attack: "Đánh mục tiêu riêng", fire: "Bắn vào chỗ được chỉ", stop: "Dừng máy", port: "Về cảng" }[one.own.act] : one.H.dives ? { go: "Đang đi", lurk: "Nằm im rình", flee: "Lẩn đi", load: "Nạp ngư lôi" }[one.mood] : "Theo đội") : "";
   const ten = el("div", "m m-ten", one ? `<h2>${one.name}</h2><small>${one.H.name}. ${doing}</small>` : `<h2>${f.name}</h2><small>${what}</small>`);
-  ten.dataset.mo = one ? mota(one.name, `${one.H.about}${one.H.tubes ? ` Còn ${one.torps} loạt ngư lôi.` : ""}${one.H.waves ? ` Còn ${one.waves} đợt tên lửa.` : ""}`) : mota(f.name, `${what}. ${f.doing || ""}`);
+  ten.dataset.mo = one ? mota(one.name, `${one.H.about}${one.H.tubes ? ` Còn ${one.torps} loạt ngư lôi.` : ""}${one.H.waves ? ` Còn ${one.waves} đợt tên lửa.` : ""}`, { tags: one.H.tags }) : mota(f.name, `${what}. ${f.doing || ""}`);
   const bad = [...(up.some((q) => q.jam > w.t) ? ["Kẹt bánh lái"] : []), ...(up.some((q) => q.fire > 0.1) ? ["Có tàu cháy"] : [])];
   if (bad.length) ten.append(el("div", "buff", bad.map((q) => `<span class="xau">${q}</span>`).join("")));
   const quan = el("div", "m luoi tau");
@@ -122,7 +121,7 @@ export function hullPanel(h: Hud, id: number): { cls: string; nodes: HTMLElement
   const k = c.hp / s.hp0;
   const peace = w.peace.has(s.nation);
   const hinh = el("div", "m m-hinh tau", `${pic("ship_" + s.kind)}<span class="muc do"><i style="width:${Math.round(k * 100)}%"></i></span>`);
-  hinh.dataset.mo = mota(s.H.name, s.H.about + nhan(s.H.tags ?? SHIP_TAGS));
+  hinh.dataset.mo = mota(s.H.name, s.H.about, { tags: s.H.tags });
   const nodes = [hinh, el("div", "m m-ten", `<h2>${s.H.name}</h2><small>${age < 4 ? "Đang thấy" : `Thấy ${mmss(age)} trước`}, gần ${placeOf(w, c.x, c.z)}. ${k > 0.75 ? "Còn nguyên" : k > 0.4 ? "Đã bị thương" : "Sắp chìm"}.</small>`)];
   if (peace) return { cls: "nho", nodes };
   const L = el("div", "m m-lenh");
