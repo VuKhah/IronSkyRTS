@@ -79,7 +79,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
     const state = !n ? "Đã mất" : b.routed > w.t ? "Đang tan hàng" : b.morale < 30 ? "Dao động" : b.morale < 60 ? "Nao núng" : "Vững tinh thần";
     const t = tile({
       pic: pic(b.kind), c: `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""}`, on: splitting ? h.split!.bns.includes(b.id) : undefined,
-      mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.`),
+      mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.${(UNITS[b.kind].tags ?? []).map((t) => ` Nhãn: ${t}.`).join("")}`),
       f: () => {
         if (h.split?.d !== d.id) return n ? h.to(b.c.x, b.c.z) : undefined;
         const S = h.split.bns;
