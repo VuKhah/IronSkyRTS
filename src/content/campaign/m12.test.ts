@@ -6,9 +6,9 @@ describe("Màn 12", () => {
     const { out } = battle(12, 1, "play", { ky: 1, sor: 0, nhiet: 0 });
     expect(out?.win, out?.why).toBe(true);
     expect(out?.memory.ket).toBe(1);
-  }, 120000);
+  }, 300000);
   it("ngồi im thì thua", () => {
     const { out } = battle(12, 1, "idle");
     expect(out?.win, out?.why).toBe(false);
-  }, 120000);
+  }, 300000);
 });

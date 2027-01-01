@@ -69,7 +69,7 @@ export const M03: Mission = {
         h.lamp = L[i].has.den;
         if (L[i].has.dien) addStruct(w, { id: `dien${i}`, kind: "power", name: "Trạm điện", x: P.x + (i % 2 ? -26 : 26), z: P.z - 22, side: 1 }).seen[0] = -1;
       });
-      const d21 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 21", general: "Old Fox", x: 408, z: 232, prov: pv(w, "kiem").id, size: 0.75 });
+      const d21 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 21", general: "Old Fox", x: 408, z: 232, prov: pv(w, "kiem").id, size: 0.55 });
       drive(w, d21, "hold", "kiem");
 
       s.goal("nha", "Tìm và phá Nhà Công Nghệ thật", { until: END });

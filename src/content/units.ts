@@ -22,8 +22,8 @@ export interface UnitSpec {
 export const UNITS: Record<UnitKind, UnitSpec> = {
   tank: { name: "Xe tăng Titan", short: "Tăng", hp: 100, speed: 7.4, turn: 1.7, reload: 3.5, range: 62, sight: 64, size: 3, cost: 27, worth: 3 },
   ifv: { name: "Xe bộ binh Lynx", short: "Cơ giới", hp: 74, speed: 8.2, turn: 2, reload: 11, range: 48, sight: 60, size: 3, cost: 12, worth: 1.6 },
-  arty: { name: "Pháo tự hành", short: "Pháo", hp: 70, speed: 5.6, turn: 1.2, reload: 3.1, range: 280, sight: 40, size: 2, cost: 30, worth: 0.5 },
-  rocket: { name: "Xe oanh tạc", short: "Rocket", hp: 60, speed: 6.8, turn: 1.5, reload: 34, range: 250, sight: 40, size: 2, cost: 30, worth: 0.5 },
+  arty: { name: "Pháo tự hành", short: "Pháo", hp: 70, speed: 5.6, turn: 1.2, reload: 3.1, range: 350, sight: 40, size: 2, cost: 30, worth: 0.5 },
+  rocket: { name: "Xe oanh tạc", short: "Rocket", hp: 60, speed: 6.8, turn: 1.5, reload: 34, range: 450, sight: 40, size: 2, cost: 30, worth: 0.5 },
   aa: { name: "SkyGuard", short: "Phòng không", hp: 75, speed: 7, turn: 1.7, reload: 1, range: 46, sight: 50, size: 2, cost: 25, worth: 0.5 },
   hq: { name: "Xe chỉ huy", short: "Chỉ huy", hp: 60, speed: 9, turn: 2.2, reload: 0.5, range: 36, sight: 58, size: 1, cost: 0, worth: 0.5 },
   inf: { name: "Bộ binh", short: "Bộ binh", hp: 100, speed: 4.4, turn: 7, reload: 0.24, range: 50, sight: 54, size: 12, cost: 2.4, worth: 0.5 },

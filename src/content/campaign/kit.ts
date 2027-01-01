@@ -91,8 +91,8 @@ export const only = (w: World, o: { build?: StructKind[]; recon?: string[]; abil
   if (o.recon) for (const k of ["scan", "team", "sweep", "spy", "counter", "sat"]) if (!o.recon.includes(k)) w.noRecon.add(k);
 };
 /** Một tốp đặc công địch đi đêm tới cầu: tới nơi mà không ai cản trong tám giây thì cầu sập. */
-export const raidBridge = (w: World, o: { name: string; x: number; z: number; bridge: string; at: Pt }): Division => {
-  const d = addDivision(w, { side: 1, template: "raid", name: o.name, general: "Duty Officer", x: o.x, z: o.z });
+export const raidBridge = (w: World, o: { name: string; x: number; z: number; bridge: string; at: Pt; size?: number }): Division => {
+  const d = addDivision(w, { side: 1, template: "raid", size: o.size ?? 1, name: o.name, general: "Duty Officer", x: o.x, z: o.z });
   w.brains[1]?.hands.add(d.id);
   orderHold(w, d, -1, { at: { x: o.at[0], z: o.at[1] } });
   const b = w.map.bridges.find((q) => q.id === o.bridge)!;

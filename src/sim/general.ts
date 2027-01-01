@@ -97,6 +97,12 @@ export function shell(w: World, d: Division, x: number, z: number, r: number, n:
   const each = Math.max(1, Math.ceil(n / L.length));
   for (const b of L) w.fireMission(b, { x, z, r, n: each, kind });
 }
+/** Pháo đã vào trận địa chưa: mọi khẩu đứng yên và với tới q. Không có pháo thì khỏi đợi. */
+const gunsReady = (w: World, d: Division, q: P2): boolean => alive(w, d.arty).every((b) => w.alive(b).every((u) => !u.path && dist(u, q) < UNITS.arty.range && dist(u, b.task) < 40));
+/** Pháo chừa quanh cầu của mình chừng này. */
+const BRIDGE_PAD = 40;
+/** Đợi pháo thêm nhiều nhất từng này giây, quá thì đánh luôn kẻo lỡ thời cơ. */
+const GUN_WAIT = 20;
 export const shelling = (w: World, d: Division): boolean => alive(w, d.arty).some((b) => b.queue.length > 0);
 
 /** Chỗ đáng oanh tạc nhất quanh q: đông lính, xe nhẹ, đang đứng yên; ở trong hào thì thôi vì rocket không phá nổi hào. */
@@ -125,7 +131,7 @@ function rockets(w: World, d: Division, x: number, z: number): boolean {
     const L = w.alive(b).filter((u) => u.reload <= 0 && !u.volley);
     if (!L.length || b.queue.length) continue;
     const m = rocketTarget(w, d, { x, z });
-    if (!m) return false;
+    if (!m || L.some((u) => dist(u, m) > UNITS.rocket.range)) return false;
     b.queue.push({ x: m.x, z: m.z, r: 12.5, n: L.length, kind: "he" });
     d.rocketAt = w.t + 20;
     return true;
@@ -280,6 +286,7 @@ function next(w: World, d: Division): void {
   const h = d.plan!;
   h.i++;
   h.phaseAt = w.t;
+  h.gunsAt = undefined;
   const p = h.phases[h.i];
   h.phase = p?.name ?? "";
   p?.enter();
@@ -365,6 +372,7 @@ export function planAttack(w: World, d: Division, force?: PlanKind): void {
     phases.push({
       name: "Pháo dập, thả khói",
       max: 11,
+      guns: true,
       enter() {
         flare(w, d);
         shell(w, d, aim.x, aim.z, 9, 5);
@@ -405,6 +413,7 @@ export function planAttack(w: World, d: Division, force?: PlanKind): void {
     phases.push({
       name: "Pháo mở cửa",
       max: 12,
+      guns: true,
       enter() {
         shell(w, d, P.x - a.x * 4, P.z - a.z * 4, 9, 6);
         rockets(w, d, P.x - a.x * 2, P.z - a.z * 2);
@@ -564,6 +573,7 @@ export function planAttack(w: World, d: Division, force?: PlanKind): void {
     });
     phases.push({
       name: "Một nửa bắn, một nửa tiến",
+      guns: true,
       max: 52,
       enter() {
         shell(w, d, aim.x, aim.z, 9, 4);
@@ -839,7 +849,7 @@ export function thinkGeneral(w: World, d: Division): void {
   if (d.headDead) return;
   const nearP = foes.filter((e) => dist(e, P) < 54);
   d.foePower = w.power(nearP);
-  autoFire(w, d, foes, P, h);
+  autoFire(w, d, P, h);
   d.doing = h.phase;
   if (h.k === "march") return onMarch(w, d, h, P, foes);
   if (h.k === "wait") {
@@ -893,7 +903,15 @@ export function thinkGeneral(w: World, d: Division): void {
   if (!ph) return;
   const t = w.t - h.phaseAt;
   if ((t > 1.5 && ph.done()) || t > ph.max) {
-    if (h.i < h.phases.length - 1) next(w, d);
+    const then = h.phases[h.i + 1];
+    if (then?.guns && !gunsReady(w, d, P)) {
+      h.gunsAt ??= w.t;
+      if (w.t - h.gunsAt < GUN_WAIT && w.t - d.lastHitAt > 3) {
+        if (w.t - h.gunsAt < 1) tell(w, d, "Đợi pháo vào trận địa đã.", 4);
+        return;
+      }
+    }
+    if (then) next(w, d);
     else if (t > ph.max) {
       d.failed = h.k;
       tell(w, d, "Giằng co quá lâu. Đổi cách đánh.", 6);
@@ -1034,8 +1052,9 @@ function keepGround(w: World, d: Division, h: Plan, P: Goal, foes: Intel[], near
 function observer(w: World, d: Division, q: P2): Unit | null {
   let best: Unit | null = null;
   let bp = 1e9;
-  for (const b of d.all)
-    for (const u of b.units) {
+  for (const own of [true, false]) {
+    if (best) break;
+    for (const u of own ? d.all.flatMap((b) => b.units) : w.near(d.side, q.x, q.z, 95)) {
       if (!u.up || !u.seen.some((i) => dist(w.units[i], q) < 16)) continue;
       const p = (u.role === "lead" ? 0 : u.vehicle ? 30 : 12) + dist(u, q) * 0.2;
       if (p < bp) {
@@ -1043,14 +1062,29 @@ function observer(w: World, d: Division, q: P2): Unit | null {
         best = u;
       }
     }
+  }
   return best;
 }
 
-/** Pháo tự tìm chỗ địch dồn cục: bắn thử MỘT quả, người quan sát chỉnh lại, rồi mới bắn hiệu lực. */
-function autoFire(w: World, d: Division, foes: Intel[], P: P2, h: Plan): void {
-  if ((h.k === "ambush" && !h.sprung) || h.k === "street") return;
+/**
+ * Pháo tự tìm mục tiêu: BẤT KỲ địch nào phe ta đang thấy, trong tầm pháo, dù sư đoàn nào thấy. Chỗ dồn cục và chỗ gần quân mình được ưu tiên.
+ * Bắn thử MỘT quả, người quan sát chỉnh lại, rồi mới bắn hiệu lực. */
+function autoFire(w: World, d: Division, P: P2, h: Plan): void {
+  if (h.k === "ambush" && !h.sprung) return;
   const arty = alive(w, d.arty);
-  const safe = (q: P2, R = 13): boolean => !w.near(d.side, q.x, q.z, R).length;
+  const rk = alive(w, d.rk).find((b) => w.alive(b).some((u) => u.reload <= 0 && !u.volley));
+  const gun = arty[0];
+  // mất hết pháo giữa lúc đang bắn thử thì thôi việc đó
+  if (!gun) d.ranging = null;
+  const rocketNow = !!rk && w.t >= d.rocketAt;
+  const gunNow = !!gun && w.t >= d.shellAt && !shelling(w, d);
+  // chưa ai bắn được thì khỏi dò cả vùng trong tầm cho tốn máy
+  if (!d.ranging && !rocketNow && !gunNow) return;
+  const o = (gun ?? rk!).c;
+  const foes = w.foes(d.side, o.x, o.z, Math.max(gun ? UNITS.arty.range : 0, rk ? UNITS.rocket.range : 0), 10).filter((e) => !w.peace.has(w.units[e.id].nation) && w.units[e.id].alt <= 3);
+  // không nã sát quân mình, cũng không nã sát cây cầu đang dùng ở đất mình: địch mò tới cầu thì phải có người ra gác
+  const ours = w.map.bridges.filter((b) => b.ok && w.provs.length && w.provs.reduce((p, q) => (dist(q, b) < dist(p, b) ? q : p)).owner === d.side);
+  const safe = (q: P2, R = 13): boolean => !w.near(d.side, q.x, q.z, R).length && !ours.some((b) => dist(b, q) < BRIDGE_PAD);
   const B = d.ranging;
   if (B) {
     if (B.hit ? w.t < B.hit.t + 3 : w.t - B.t0 < 15) return;
@@ -1073,7 +1107,8 @@ function autoFire(w: World, d: Division, foes: Intel[], P: P2, h: Plan): void {
       w.signal(u, "point", q.x, q.z);
       w.say(u, `Lệch ${Math.max(30, Math.round(dist(q, B.hit)) * 10)} mét. Chỉnh lại, bắn hiệu lực!`, 4);
     }
-    shell(w, d, q.x, q.z, 5, 6);
+    // mục tiêu lẻ thì vài phát, dồn cục thì cả loạt
+    shell(w, d, q.x, q.z, 5, left.length > 1 ? 6 : 3);
     return;
   }
   // thấy chớp pháo, khói rocket địch: phản pháo vào đúng chỗ đó (nó khôn thì đã chạy rồi)
@@ -1089,9 +1124,12 @@ function autoFire(w: World, d: Division, foes: Intel[], P: P2, h: Plan): void {
       break;
     }
   let b: (P2 & { p: number }) | null = null;
-  let bp = 1.9;
+  let c: (P2 & { p: number }) | null = null;
+  let bp = 0;
+  let cp = 0;
   for (const e of foes) {
-    if (dist(e, P) > 90 || !safe(e)) continue;
+    // đang đánh giáp lá cà trong phố thì không nã vào phố đó
+    if (w.t - e.t > 6 || (h.k === "street" && dist(e, P) < 60) || !safe(e)) continue;
     let p = 0;
     const L: P2[] = [];
     for (const f of foes)
@@ -1099,17 +1137,23 @@ function autoFire(w: World, d: Division, foes: Intel[], P: P2, h: Plan): void {
         p += (f.kind === "inf" ? 0.6 : 1.3) * (f.v > 3 ? 0.7 : 1);
         L.push(f);
       }
-    if (p > bp) {
-      bp = p;
-      b = { ...centerOf(L), p };
+    const q = { ...centerOf(L), p };
+    // chỗ sư đoàn mình đang đánh vẫn đáng bắn hơn chỗ của bạn
+    const k = dist(e, P) > 90 ? p * 0.6 : p;
+    if (rocketNow && p > 2.6 && k > cp && dist(q, rk!.c) < UNITS.rocket.range) {
+      cp = k;
+      c = q;
+    }
+    if (gunNow && k > bp && dist(q, gun.c) < UNITS.arty.range) {
+      bp = k;
+      b = q;
     }
   }
-  if (!b) return;
-  if (b.p > 2.6 && w.t >= d.rocketAt && rockets(w, d, b.x, b.z)) {
+  if (c && rockets(w, d, c.x, c.z)) {
     tell(w, d, "Chúng dồn cục rồi. Xe oanh tạc, phủ kín chỗ đó!", 6);
     return;
   }
-  if (!arty.length || shelling(w, d) || w.t < d.shellAt || dist(b, arty[0].c) > UNITS.arty.range) return;
+  if (!b) return;
   d.shellAt = w.t + (spec(d).style === "grind" ? 9 : 15);
   const T = (d.ranging = { x: b.x, z: b.z, t0: w.t, hit: null as { x: number; z: number; t: number } | null });
   const u = observer(w, d, b);

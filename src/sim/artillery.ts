@@ -59,9 +59,15 @@ export function thinkGuns(w: World, b: Battalion, us: Unit[]): void {
   if (b.routed > 0 && w.t > b.routed) b.routed = 0;
   if (gunsFlee(w, b, us)) return;
   if (v.k === "march" && v.delay && w.t < (v.at ?? 0) + v.delay) return;
-  for (const u of us) {
+  // đang có việc bắn thì thay nhau tiến: một khẩu chạy, khẩu kia bắn. Tụt lại quá nửa tầm so với quân đi trước thì thôi bắn, cùng chạy lên
+  const busy = us.length > 1 && (b.queue.length > 0 || us.some((u) => w.t - u.shotAt < 12)) && dist(b.c, b.div.c) < UNITS[b.kind].range / 2;
+  // khẩu còn cách chỗ mới xa nhất được đi trước
+  let moving = us.some((u) => u.path);
+  const gap = (u: Unit): number => dist(u, { x: v.x - v.hz * (u.i - 0.5) * 11 + u.offX, z: v.z + v.hx * (u.i - 0.5) * 11 + u.offZ });
+  for (const u of busy ? [...us].sort((p, q) => gap(q) - gap(p) || p.i - q.i) : us) {
+    if (busy && moving) break;
     const m = w.map.snap(0, v.x - v.hz * (u.i - 0.5) * 11 + u.offX, v.z + v.hx * (u.i - 0.5) * 11 + u.offZ);
-    if (dist(u, m) > 8 && !u.path && !(b.queue.length && dist(u, m) < 26)) driveTo(w, u, m.x, m.z, { K: 2 });
+    if (dist(u, m) > 8 && !u.path && !(b.queue.length && dist(u, m) < 26) && driveTo(w, u, m.x, m.z, { K: 2 })) moving = true;
   }
 }
 
@@ -105,8 +111,8 @@ export function runGun(w: World, u: Unit): void {
   w.rounds.push({ id: ++w.roundId, x, z, x0: u.x, z0: u.z, t: 0, fly: artyFlight(dist(u, { x, z })), kind: m.kind, side: u.side, from: u.id, load: null });
   w.ev.push({ k: "arty", id: u.id, x, z, side: u.side });
   if (--m.n <= 0) b.queue.shift();
-  if (++u.shotsSince >= 5) {
-    // bắn năm phát là phải dời trận địa, không thì ăn phản pháo
+  if (++u.shotsSince >= 5 && !b.units.some((m) => m !== u && m.up && m.path)) {
+    // bắn năm phát là phải dời trận địa, không thì ăn phản pháo; khẩu kia đang chạy thì nán lại bắn đỡ
     u.shotsSince = 0;
     u.offX = w.rand(-13, 13);
     u.offZ = w.rand(-13, 13);

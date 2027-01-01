@@ -29,7 +29,7 @@ export const M01: Mission = {
       const d1 = addDivision(w, { side: 0, template: "mixed", name: "Sư đoàn 1", general: "Sledgehammer", x: 112, z: 286, prov: 0 });
       const d2 = addDivision(w, { side: 0, template: "infantry", name: "Sư đoàn 2", general: "Bulwark", x: 196, z: 344, prov: 1 });
       const k1 = w.air.addWing({ side: 0, name: "Không đoàn 1", general: "Thunderclap", base: "bay", falcon: 4, valk: 3 });
-      const d7 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 7", general: "Bulwark", x: 494, z: 236, prov: pv(w, "cang").id, size: 0.75 });
+      const d7 = addDivision(w, { side: 1, template: "infantry", name: "Sư đoàn 7", general: "Bulwark", x: 494, z: 236, prov: pv(w, "cang").id, size: 0.6 });
       // sư đoàn giữ cảng không ra cứu hai chốt ngoài: người mới phải được thắng trận đầu tiên của mình
       drive(w, d7, "hold", "cang");
       addDivision(w, { side: 1, template: "infantry", name: "Trung đoàn 21", general: "Duty Officer", x: 334, z: 152, prov: pv(w, "doi").id, size: 0.4 });

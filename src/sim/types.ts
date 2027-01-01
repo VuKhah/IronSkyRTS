@@ -314,6 +314,8 @@ export interface PlanLine {
 export interface Phase {
   name: string;
   max: number;
+  /** bước này mở màn bằng pháo: tướng đợi pháo vào trận địa rồi mới bắt đầu */
+  guns?: boolean;
   enter(): void;
   done(): boolean;
 }
@@ -335,6 +337,8 @@ export interface Plan {
   blown?: boolean;
   sprung?: boolean;
   counterAt?: number;
+  /** bắt đầu đợi pháo vào trận địa từ lúc nào */
+  gunsAt?: number;
   counterRest?: number;
   chaseAt?: number;
   q2?: P2;

@@ -59,7 +59,7 @@ export const M02: Mission = {
         drive(w, probe, "attack", "bac");
         s.say("Sledgehammer", "Có khách. Một trung đoàn thôi, chúng thử xem mình còn thức không.", { x: 600, z: 146 });
       });
-      s.at(165, () => raidBridge(w, { name: "Đặc công 1", x: 432, z: 14, bridge: "chinh", at: [312, 246] }));
+      s.at(165, () => raidBridge(w, { name: "Đặc công 1", size: 1.5, x: 432, z: 14, bridge: "chinh", at: [312, 246] }));
       s.at(180, () => {
         s.say("Lam", "Người dân ở bìa rừng phía bắc nghe tiếng chân. Hướng Cầu Trầm, chừng một trung đội.", { x: 366, z: 150 });
         w.news(0, "ask", "Đặc công địch đang tới Cầu Trầm.", 7, 350, 170);
@@ -88,7 +88,7 @@ export const M02: Mission = {
       s.when(() => w.t >= (fell ? 400 : 455), () => {
         s.say("Warhound", fell ? "Cầu của các anh gãy rồi. Tôi không cần chờ đủ mười phút nữa." : "Tôi cho các anh mười phút. Các anh dùng hết bảy phút rưỡi rồi.");
         const weak = d1.strength * (bac.owner === 0 ? 1 : 0.4) <= d2.strength * (nam.owner === 0 ? 1 : 0.4) ? "bac" : "nam";
-        const d14 = addDivision(w, { side: 1, template: "armor", name: "Sư đoàn 14", general: "Duty Officer", x: 786, z: 268, prov: pv(w, "do").id, size: fell ? 1 : 0.62 });
+        const d14 = addDivision(w, { side: 1, template: "armor", name: "Sư đoàn 14", general: "Duty Officer", x: 786, z: 268, prov: pv(w, "do").id, size: fell ? 1 : 0.45 });
         drive(w, d14, "attack", weak);
         w.news(0, "ask", `Xe tăng Karveth đang tiến về ${pv(w, weak).name}.`, 8, 740, 268);
       });
