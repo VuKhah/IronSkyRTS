@@ -291,7 +291,7 @@ export class Hud {
   }
   layers(): HTMLElement[] {
     const { d } = this;
-    const L = ([["net", "duong", "Giao thông", "Đường ray, đường bộ, tuyến tiếp tế.", "G"], ["units", "quan", "Đơn vị", "Ký hiệu quân ta và quân địch đã thấy.", "U"], ["see", "mat", "Tầm nhìn", "Chỗ nào ta đang thấy thì sáng.", "V"]] as const).map(([k, icon, name, about, key]) => {
+    const L = ([["net", "duong", "Giao thông", "Đường ray, đường bộ, tuyến tiếp tế.", "G"], ["units", "quan", "Đơn vị", "Ẩn hay hiện ký hiệu trên đầu quân. Quân vẫn ở đó.", "U"], ["see", "mat", "Tầm nhìn", "Chỗ ta đang thấy thì sáng. Xanh: vùng trời phòng không che. Nét đứt: ra đa quét tới.", "V"]] as const).map(([k, icon, name, about, key]) => {
       const b = btn(ic(icon), () => (d.toggle(k), this.refresh()), "vuong", mota(name, `${about} Phím ${key}.`));
       b.setAttribute("aria-pressed", String(d.layer[k]));
       return b;

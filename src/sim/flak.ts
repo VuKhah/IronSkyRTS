@@ -396,6 +396,28 @@ export class Flak {
       w.putSmoke(u.x, u.z, 7);
     }
   }
+  /** Vùng trời phe này đang che và đang quét, để vẽ lên bàn. Chỉ đọc: gọi bao nhiêu lần trận cũng không đổi. */
+  cover(side: Side): { guns: { x: number; z: number; r: number }[]; radars: { x: number; z: number; r: number }[] } {
+    const { w } = this;
+    const guns: { x: number; z: number; r: number }[] = [];
+    const radars = this.shipRadars.filter((r) => r.side === side).map(({ x, z, r }) => ({ x, z, r }));
+    const off = (key: number): boolean => (this.bats.get(key)?.dark ?? -1) > w.t;
+    for (const u of w.units) {
+      if (u.side !== side || u.kind !== "aa" || !u.up || u.ride >= 0 || w.t < u.bn.routed || off(u.id)) continue;
+      // đang chạy thì chỉ bắn được pháo, không phóng được tên lửa
+      guns.push({ x: u.x, z: u.z, r: u.radar && Math.abs(u.v) < 1.5 ? FLAK.truck.sam : FLAK.truck.gun });
+      if (u.radar) radars.push({ x: u.x, z: u.z, r: FLAK.truck.radar });
+    }
+    for (const s of w.structs) {
+      if (s.side !== side || !working(w, s) || off(STRUCT_KEY + s.i)) continue;
+      const base = s.kind === "port" || s.kind === "airbase" || s.kind === "hq";
+      if (s.radarOn && (base || s.kind === "radar")) radars.push({ x: s.x, z: s.z, r: base ? FLAK.base.radar : RADAR_REACH });
+      if (base || s.kind === "flak") guns.push({ x: s.x, z: s.z, r: base ? FLAK.base.gun : FLAK.flak.gun });
+      else if (s.kind === "sam" && this.anyRadar(side, s.x, s.z)) guns.push({ x: s.x, z: s.z, r: FLAK.sam.sam });
+    }
+    for (const s of w.navy?.ships ?? []) if (s.side === side && s.hp > 0 && s.H.flak && s.deep < 0.5) guns.push({ x: s.x, z: s.z, r: Math.max(FLAK[s.H.flak].sam, FLAK[s.H.flak].gun) });
+    return { guns, radars };
+  }
   /** Tháp tên lửa, pháo phòng không, và súng sẵn có của cảng, sân bay, Tổng Hành Dinh. */
   towers(): void {
     const { w } = this;

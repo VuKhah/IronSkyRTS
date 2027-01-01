@@ -164,13 +164,11 @@ export class SkyView {
     this.spin += dt * 34;
     if (this.frame % 30 === 1) for (const q of this.strips) q.mesh.visible = s.reveal || knownTo(w.structs[q.i], s.me);
     this.events(v);
-    if (s.showUnits) {
-      this.planes(v, dt, al);
-      this.helis(v, dt, al);
-      this.missiles(v, dt, al);
-      this.convoys(v, dt, al);
-      this.scoutPlanes(v, al);
-    }
+    this.planes(v, dt, al);
+    this.helis(v, dt, al);
+    this.missiles(v, dt, al);
+    this.convoys(v, dt, al);
+    this.scoutPlanes(v, al);
     this.sheet(dt);
     this.twister(v, dt);
     this.burnt(v, dt);

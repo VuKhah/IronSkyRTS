@@ -147,7 +147,8 @@ export class Battle implements Desk {
     this.scene.render(dt, this.al, run);
     this.board.net = this.layer.net;
     this.board.units = this.layer.units;
-    this.scene.showUnits = this.layer.units;
+    this.scene.showMarks = this.layer.units;
+    this.board.see = this.layer.see;
     this.board.draw(dt);
     if (this.bag.length) {
       this.hud.events(this.bag);

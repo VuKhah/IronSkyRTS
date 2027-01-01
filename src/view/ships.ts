@@ -78,7 +78,6 @@ export class ShipView {
     const N = this.s.w.navy;
     if (!N) return;
     this.events(v);
-    if (!this.s.showUnits) return;
     for (const q of N.ships) {
       if (q.gone || !this.seen(q)) continue;
       const x = q.px + (q.x - q.px) * al;

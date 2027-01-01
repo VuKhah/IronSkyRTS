@@ -93,6 +93,8 @@ export class Board {
   private readonly linkPts = new Map<number, Pt[]>();
   net = true;
   units = true;
+  /** nút Tầm nhìn: vẽ thêm vùng trời phòng không che và vùng ra đa quét */
+  see = false;
   sel: Sel | null = null;
   /** tàu đang chọn trong hạm đội, -1 là cả đội */
   pickShip = -1;
@@ -275,6 +277,7 @@ export class Board {
     this.hits = [];
     this.icons.length = 0;
     const level = cam.level;
+    if (this.see) this.drawCover();
     if (this.aim) this.drawAim();
     if (this.net) this.drawNet(level !== "near");
     this.drawProvinces();
@@ -288,6 +291,36 @@ export class Board {
     this.drawEdges();
     if (this.aim) this.drawCursor();
     this.bubbles = this.bubbles.filter((b) => (b.t += dt) < 5.5);
+  }
+
+  /** Các vòng tô chung một mảng, nên chỗ chồng nhau không đậm lên và chỗ hở thấy ngay. */
+  private drawCover(): void {
+    const { g } = this;
+    const C = this.w.air.flak.cover(this.me);
+    const rings = (L: readonly { x: number; z: number; r: number }[]): Path2D => {
+      const P = new Path2D();
+      for (const o of L) {
+        for (let i = 0; i <= 40; i++) {
+          const a = (i / 40) * Math.PI * 2;
+          const q = this.cam.screen(o.x + Math.sin(a) * o.r, 0, o.z + Math.cos(a) * o.r);
+          i ? P.lineTo(q.x, q.y) : P.moveTo(q.x, q.y);
+        }
+        P.closePath();
+      }
+      return P;
+    };
+    const R = rings(C.radars);
+    g.lineWidth = 1.4;
+    g.strokeStyle = "#d9e6ea99";
+    g.setLineDash([9, 8]);
+    g.stroke(R);
+    g.setLineDash([]);
+    const A = rings(C.guns);
+    g.fillStyle = "#5fb4ff2b";
+    g.fill(A);
+    g.lineWidth = 1.8;
+    g.strokeStyle = "#8fcaffcc";
+    g.stroke(A);
   }
 
   // ---------- lớp 2 ----------

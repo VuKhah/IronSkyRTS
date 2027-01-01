@@ -54,7 +54,8 @@ export class BattleScene {
   me: 0 | 1 = 0;
   /** xem trọn cả hai phe (khi xem lại, khi thử) */
   reveal = false;
-  showUnits = true;
+  /** chấm ký hiệu trên đầu quân; tắt thì quân vẫn hiện, chỉ mất ký hiệu */
+  showMarks = true;
   spin = 0;
   extra: ((v: View, dt: number, al: number) => void)[] = [];
 
@@ -375,7 +376,7 @@ export class BattleScene {
     if (this.ground.shadeDirty || this.flora.dirty) this.ground.drawShade(this.flora.shadeScene);
     const real = paper < 0.98;
     this.ground.group.visible = this.flora.group.visible = this.statics.pool.group.visible = real;
-    this.cars.pool.group.visible = this.men.group.visible = this.actors.group.visible = real && this.showUnits;
+    this.cars.pool.group.visible = this.men.group.visible = this.actors.group.visible = real;
     (this.paper.material as THREE.ShaderMaterial).uniforms.a.value = paper;
     (this.paper.material as THREE.ShaderMaterial).uniforms.uNight.value = ENV.uNight.value;
     this.paper.visible = paper > 0.001;
@@ -405,7 +406,7 @@ export class BattleScene {
     // chấm vẽ sau khi làm mịn để giữ nét
     this.r.autoClear = false;
     if (real) this.smooth?.apply(this.r);
-    if (real && this.showUnits) this.marks.draw(this.r, camera.cam, camera.span, 1 - paper);
+    if (real && this.showMarks) this.marks.draw(this.r, camera.cam, camera.span, 1 - paper);
     this.r.autoClear = true;
   }
   private readonly shotSeen = new Map<number, number>();
