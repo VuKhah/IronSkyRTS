@@ -27,6 +27,8 @@ export function btn(h: string, f: (b: HTMLButtonElement) => void, c = "", title 
   };
   return b;
 }
+/** Dòng nhãn nhóm quân, nối vào cuối lời chú. */
+export const nhan = (tags: readonly string[]): string => ` Nhóm: ${tags.join(" · ")}.`;
 /** Lời mô tả của một nút: tên, chuyện nó làm, mặt xấu, và vì sao chưa dùng được. */
 export const mota = (name: string, text = "", o: { cost?: number; bad?: string; no?: string } = {}): string =>
   `<b>${name}</b>${o.cost ? `<em>${ic("tien")}${o.cost}</em>` : ""}${text ? `<p>${text}</p>` : ""}${o.bad ? `<p class="xau">${o.bad}</p>` : ""}${o.no ? `<p class="no">${o.no}</p>` : ""}`;

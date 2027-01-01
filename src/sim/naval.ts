@@ -5,11 +5,12 @@
  */
 import { GENERALS } from "../content/generals";
 import { FLAK } from "../content/planes";
-import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, TORP } from "../content/ships";
+import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, SHIP_TAGS, TORP } from "../content/ships";
 import { STRUCTS } from "../content/structures";
 import { thinkFleet, thinkSub } from "./admiral";
 import { hurtStruct, working } from "./bases";
 import { explode } from "./combat";
+import { shield } from "./effects";
 import { clamp, datan2, dcos, dexp, dist, dsin, headingTo, len, type P2, PI, wrap } from "./fmath";
 import { SHIP_KEY } from "./flak";
 import { Landing } from "./landing";
@@ -968,6 +969,7 @@ export class Navy {
     const l = x * dsin(s.a) + z * dcos(s.a);
     const n = x * dcos(s.a) - z * dsin(s.a);
     const was = s.hp;
+    dmg *= shield(s.H.tags ?? SHIP_TAGS, Math.abs(s.v) < 0.5);
     s.hp -= dmg;
     s.hitAt = w.t;
     w.ev.push({ k: "shiphit", id: s.id, side: s.side, x: p.x, z: p.z, n: how === "torp" ? 3 : how === "shell" ? 1 : 2, kind: how });

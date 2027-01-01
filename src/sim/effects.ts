@@ -1,12 +1,23 @@
 /** Gom mọi hiệu ứng đang tác động lên một tiểu đoàn, mỗi giây một lần. Trần +80%, sàn -50% cho hỏa lực. */
-import { EFFECTS, type Effect, type EffectId } from "../content/effects";
+import { EFFECTS, type Effect, type EffectId, GROUP_FX, type GroupFx } from "../content/effects";
 import { GENERALS, type GeneralSpec, type Skill } from "../content/generals";
-import type { UnitKind } from "../content/units";
+import type { Tag } from "../content/tags";
+import { type UnitKind, UNITS } from "../content/units";
 import { clamp, dist } from "./fmath";
 import type { Battalion } from "./types";
 import type { World } from "./world";
 
 const SKILL_OF: Record<UnitKind, Skill> = { tank: "armor", ifv: "armor", inf: "infantry", arty: "arty", rocket: "arty", aa: "aa", hq: "armor", heli: "ground" };
+
+/** Giáp của nhóm cho thứ không thuộc tiểu đoàn nào: nhân vào sát thương phải chịu. */
+export function shield(tags: readonly Tag[], still = false): number {
+  let g = 1;
+  for (const t of tags) {
+    const e: GroupFx | undefined = GROUP_FX[t];
+    if (e && (!e.still || still)) g += e.guard ?? 0;
+  }
+  return clamp(g, 0.4, 2);
+}
 
 export function weigh(w: World, b: Battalion): void {
   let n = 0;
@@ -42,12 +53,7 @@ export function weigh(w: World, b: Battalion): void {
   const why: [string, number][] = [];
   const winterMan = G?.good === "winter" || H?.good === "winter";
   const grit = G?.good === "grit" || H?.good === "grit";
-  const on = (id: EffectId, k = 1): void => {
-    const e: Effect = EFFECTS[id];
-    let m = k * (S.scale[id] ?? 1);
-    if (winterMan && e.tag === "mùa đông") m *= 0.5;
-    if (grit && (id === "noAmmo" || id === "noFuel")) m *= 0.5;
-    if (S.energy && id === "noFuel") m *= 0.85;
+  const add = (e: Effect, m: number): void => {
     const a = (e.atk ?? 0) * m;
     const g = (e.guard ?? 0) * m;
     const p = (e.pace ?? 0) * m;
@@ -58,6 +64,20 @@ export function weigh(w: World, b: Battalion): void {
     const v = a || -g || p || (e.calm ?? 0) * 0.1;
     if (Math.abs(v) > 0.005) why.push([e.name, Math.round(v * 100)]);
   };
+  const on = (id: EffectId, k = 1): void => {
+    const e: Effect = EFFECTS[id];
+    let m = k * (S.scale[id] ?? 1);
+    if (winterMan && e.tag === "mùa đông") m *= 0.5;
+    if (grit && (id === "noAmmo" || id === "noFuel")) m *= 0.5;
+    if (S.energy && id === "noFuel") m *= 0.85;
+    add(e, m);
+  };
+  // nhóm quân
+  const still = b.units.every((u) => u.hp <= 0 || (!u.path && Math.abs(u.v) < 0.5));
+  for (const t of UNITS[b.kind].tags) {
+    const e: GroupFx | undefined = GROUP_FX[t];
+    if (e && (!e.still || still)) add(e, 1);
+  }
   // gói và tướng
   if (S.pack === "mech") on("packMech");
   if (S.pack === "landing") on("packLanding");

@@ -3,8 +3,10 @@
  * Quả đạn vọt khỏi tầm nhìn rồi rơi gần thẳng đứng, nên chỉ tên lửa phòng không ở gần mục tiêu mới chặn được.
  * Phóng là lộ chỗ: phóng xong xe tự thu bệ và chạy đi nấp.
  */
+import type { Tags } from "../content/tags";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
+import { shield } from "./effects";
 import type { Missile } from "./flak";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
 import type { Pt } from "./mapdef";
@@ -31,6 +33,7 @@ export interface OrbitalAim extends P2 {
   bridge?: number;
   ship?: number;
 }
+export const LAUNCHER_TAGS: Tags = ["Lục quân"];
 export type LauncherState = "idle" | "move" | "raise" | "fold";
 export interface Launcher {
   id: number;
@@ -338,7 +341,7 @@ export class Orbitals {
   }
   private hurt(l: Launcher, dmg: number): void {
     const { w } = this;
-    if (l.dead || (l.hp -= dmg) > 0) return;
+    if (l.dead || (l.hp -= dmg * shield(LAUNCHER_TAGS, l.state !== "move")) > 0) return;
     l.hp = 0;
     l.dead = true;
     l.aim = null;

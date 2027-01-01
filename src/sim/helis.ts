@@ -1,6 +1,7 @@
 /** TRỰC THĂNG CỦA SƯ ĐOÀN: bay sát đất, nấp sau đồi hay rìa rừng, nhô lên bắn vào sườn xe tăng rồi lặn xuống, đổi chỗ. Hai chiếc thay nhau nhô. */
 import { PLANES, FLAK } from "../content/planes";
 import type { Air } from "./air";
+import { shield } from "./effects";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
 import type { Flyer, Threat } from "./flak";
 import { tell } from "./general";
@@ -85,6 +86,7 @@ export class Helis {
     const { w } = this;
     const { u } = m;
     if (u.hp <= 0) return;
+    dmg *= shield(PLANES.heli.tags);
     u.hp -= dmg;
     if (dmg > 1.6) m.hitAt = w.t;
     if (u.hp > 0) return;

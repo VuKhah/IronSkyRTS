@@ -1,8 +1,9 @@
 /** CÔNG TRÌNH: máu, sập, tự sửa, mắt canh, pháo phòng thủ, và việc quân bộ bắn phá công trình địch. */
-import { STRUCTS } from "../content/structures";
+import { STRUCT_TAGS, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
 import { clamp, datan2, dcos, dsin, headingTo, len, segDist, wrap } from "./fmath";
 import { explode, hurtVehicle } from "./combat";
+import { shield } from "./effects";
 import type { StructDef, StructKind } from "./mapdef";
 import type { Prop } from "./terrain";
 import type { Nation, Side, Unit } from "./types";
@@ -103,7 +104,7 @@ export function hurtStruct(w: World, s: Struct, dmg: number, by: Side | -1): voi
   if (by >= 0 && s.seen[by as Side] < 0) s.seen[by as Side] = w.t;
   s.hitAt = w.t;
   const was = s.hp;
-  s.hp = Math.max(0, s.hp - dmg);
+  s.hp = Math.max(0, s.hp - dmg * shield(STRUCTS[s.kind].tags ?? STRUCT_TAGS, true));
   if (s.hp > 0 || was <= 0) {
     if (was > s.hp0 * 0.5 && s.hp <= s.hp0 * 0.5) w.ev.push({ k: "crack", id: s.prop?.id ?? -1, x: s.x, z: s.z });
     return;

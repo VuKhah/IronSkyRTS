@@ -2,7 +2,9 @@
  * MỌI HIỆU ỨNG NẰM Ở MỘT DANH SÁCH NÀY. Hướng (tốt hay xấu) là luật cố định, mức thì màn chơi, phe và tướng nhân lên được.
  * atk: hỏa lực. guard: sát thương phải chịu (âm là đỡ được). pace: tốc độ. calm: tinh thần đổi mỗi giây.
  */
-export type FxTag = "gói" | "tướng" | "địa hình" | "vượt sông" | "đêm" | "mưa" | "nóng" | "mùa đông" | "thiếu đồ" | "tinh thần" | "chuẩn bị" | "chính trị" | "trên không";
+import type { Tag } from "./tags";
+
+export type FxTag = "nhóm quân" | "gói" | "tướng" | "địa hình" | "vượt sông" | "đêm" | "mưa" | "nóng" | "mùa đông" | "thiếu đồ" | "tinh thần" | "chuẩn bị" | "chính trị" | "trên không";
 export interface Effect {
   tag: FxTag;
   name: string;
@@ -70,3 +72,17 @@ export const EFFECTS = {
   skyOurs: { tag: "trên không", name: "Ta làm chủ bầu trời", calm: 0.3 }
 } as const satisfies Record<string, Effect>;
 export type EffectId = keyof typeof EFFECTS;
+
+/** 1 giáp đỡ được bao nhiêu phần sát thương (số tạm). */
+export const ARMOR_POINT = 0.05;
+/** still: chỉ có tác dụng khi đứng yên (tiểu đoàn thì cả tiểu đoàn). */
+export interface GroupFx extends Effect {
+  still?: boolean;
+}
+/**
+ * HỆ SỐ CỦA CẢ NHÓM: sửa một dòng là mọi thứ mang nhãn đó đổi theo.
+ * Giáp (guard) tới mọi thứ có máu. atk, pace, calm mới tới tiểu đoàn trên bộ, chưa tới tàu, máy bay, công trình.
+ */
+export const GROUP_FX: Partial<Record<Tag, GroupFx>> = {
+  "Trận Địa": { tag: "nhóm quân", name: "Trận Địa, đứng yên", guard: -1 * ARMOR_POINT, still: true }
+};

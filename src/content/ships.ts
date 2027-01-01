@@ -1,7 +1,11 @@
 /** Khung tàu. Mọi thứ riêng của từng lớp nằm ở bảng này, luật chỉ đọc bảng chứ không hỏi tên lớp. Mọi con số là số tạm. */
 import type { FLAK } from "./planes";
+import type { Tags } from "./tags";
 
 export type HullId = "frigate" | "gunship" | "missile" | "battleship" | "aaship" | "carrier" | "sub" | "tanker" | "transport";
+
+/** Nhãn của tàu không khai riêng. */
+export const SHIP_TAGS: Tags = ["Hải quân"];
 
 /** Hình nướng theo tỉ lệ của bản thử; vào trận thu lại chừng này để tàu vẫn rất to so với xe mà không lấp hết vịnh. */
 export const SHIP_K = 0.62;
@@ -28,6 +32,8 @@ export interface HullSpec {
   /** tên hình trong kho */
   model: string;
   about: string;
+  /** không ghi thì chỉ là Hải quân */
+  tags?: Tags;
   /** nửa dài, nửa rộng (đơn vị trên bản đồ) */
   L: number;
   B: number;
@@ -101,7 +107,7 @@ export const HULLS: Record<HullId, HullSpec> = {
     tubes: 0, torps: 0, tubeLoad: 0, light: 0, heavy: 0, waves: 0, pods: 2, lures: 2, flak: "capital", mounts: 3, keep: 158, worth: 26, cost: 620
   },
   aaship: {
-    id: "aaship", name: "Phòng không hạm", short: "Phòng không hạm", model: "pkh", about: "Lưới lửa của cả hạm đội: năm giàn tên lửa, gây nhiễu, nghe được dưới nước. Sợ nhất là pháo.",
+    id: "aaship", tags: ["Hải quân", "Phòng không"], name: "Phòng không hạm", short: "Phòng không hạm", model: "pkh", about: "Lưới lửa của cả hạm đội: năm giàn tên lửa, gây nhiễu, nghe được dưới nước. Sợ nhất là pháo.",
     L: 18, B: 3, hp: 285, speed: 8, turn: 0.17, acc: 1.5, brake: 2.4, radar: 215, sonar: 165,
     guns: [], range: 0, shell: 260, beat: 0,
     tubes: 3, torps: 2, tubeLoad: 28, light: 0, heavy: 2, waves: 2, pods: 4, lures: 4, jam: [120, 0.5], flak: "frigate", mounts: 4, keep: 178, worth: 14, cost: 420
@@ -119,13 +125,13 @@ export const HULLS: Record<HullId, HullSpec> = {
     tubes: 3, torps: 3, tubeLoad: 20, light: 0, heavy: 0, waves: 0, pods: 0, lures: 2, flak: null, mounts: 0, keep: 110, worth: 12, cost: 300, dives: true
   },
   tanker: {
-    id: "tanker", name: "Tàu dầu", short: "Tàu dầu", model: "tauhang", about: "Nặng, chậm, và đầy dầu.",
+    id: "tanker", tags: ["Hải quân", "Hậu cần"], name: "Tàu dầu", short: "Tàu dầu", model: "tauhang", about: "Nặng, chậm, và đầy dầu.",
     L: 14, B: 3, hp: 620, speed: 5.2, turn: 0.13, acc: 0.6, brake: 1, radar: 90, sonar: 0,
     guns: [], range: 0, shell: 260, beat: 0,
     tubes: 0, torps: 0, tubeLoad: 0, light: 0, heavy: 0, waves: 0, pods: 0, lures: 0, flak: null, mounts: 0, keep: 400, worth: 6, cost: 0, meek: true
   },
   transport: {
-    id: "transport", name: "Tàu chở quân", short: "Tàu chở quân", model: "taudobo", about: "Chở một phần sư đoàn vào bờ. Không tự vệ được.",
+    id: "transport", tags: ["Hải quân", "Hậu cần"], name: "Tàu chở quân", short: "Tàu chở quân", model: "taudobo", about: "Chở một phần sư đoàn vào bờ. Không tự vệ được.",
     L: 11, B: 2.8, hp: 255, speed: 7, turn: 0.18, acc: 1.4, brake: 2.4, radar: 90, sonar: 0,
     guns: [], range: 0, shell: 260, beat: 0,
     tubes: 0, torps: 0, tubeLoad: 0, light: 0, heavy: 0, waves: 0, pods: 1, lures: 1, flak: null, mounts: 0, keep: 400, worth: 4, cost: 0, meek: true

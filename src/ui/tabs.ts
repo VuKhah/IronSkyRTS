@@ -6,7 +6,7 @@
 import { ORBITAL } from "../sim/orbital";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { PLAN_NAME } from "../content/generals";
-import { BUILDABLE, STRUCTS } from "../content/structures";
+import { BUILDABLE, STRUCT_TAGS, STRUCTS } from "../content/structures";
 import { SLOTS, slotsUsed } from "../sim/army";
 import { TREATIES, type Treaty } from "../sim/diplomacy";
 import { NUKE } from "../sim/nuke";
@@ -14,7 +14,7 @@ import { repBand } from "../sim/provinces";
 import { RECON, SIZE_NAME } from "../sim/recon";
 import type { Division } from "../sim/types";
 import { CARGO_NAME, RIDES } from "../sim/supply";
-import { btn, cmd, el, esc, ic, mmss, mota, num, tile } from "./dom";
+import { btn, cmd, el, esc, ic, mmss, mota, nhan, num, tile } from "./dom";
 import { placeOf, SURE_COLOR } from "./desk";
 import type { Hud } from "./hud";
 import { CARGO_ICON } from "./icons";
@@ -211,7 +211,7 @@ export const TABS: Tab[] = [
         const S = STRUCTS[k];
         if (h.lockedBuild(k)) continue;
         const no = w.sides[me].money < S.cost! ? `Thiếu quân phí: cần ${S.cost}, đang có ${num(w.sides[me].money)}.` : "";
-        L.push(tile({ pic: pic("ct_" + k), cost: S.cost, no, mo: mota(S.name, S.about, { cost: S.cost, no }), f: () => h.aimBuild(k) }));
+        L.push(tile({ pic: pic("ct_" + k), cost: S.cost, no, mo: mota(S.name, S.about + nhan(S.tags ?? STRUCT_TAGS), { cost: S.cost, no }), f: () => h.aimBuild(k) }));
       }
       const out = [grid("bon-cot nha", L)];
       for (const b of w.building) {

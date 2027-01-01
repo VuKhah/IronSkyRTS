@@ -2,9 +2,11 @@
  * HẬU CẦN: hàng vào bản đồ qua CỬA (Tổng Hành Dinh, cảng, sân bay), chạy theo ĐOẠN (ray, đường, biển) tới TRẠM, rồi xe tải chở tới sư đoàn.
  * Mọi chuyến đều là một đoàn thật chạy trên bản đồ: bị phục kích, bị ném bom, đứng chờ vì ray đứt. Người chơi không điều chuyến nào; hậu cần tự lo.
  */
+import type { Tags } from "../content/tags";
 import { UNITS, type UnitKind } from "../content/units";
 import { STOCK_MAX, type Struct, working } from "./bases";
 import { hurtMan, hurtVehicle } from "./combat";
+import { shield } from "./effects";
 import { clamp, datan2, dist, len, type P2, segDist } from "./fmath";
 import type { Pt } from "./mapdef";
 import type { Battalion, Division, Nation, Side } from "./types";
@@ -19,15 +21,16 @@ interface Ride {
   hp: number;
   cap: number;
   name: string;
+  tags: Tags;
 }
 export const RIDES: Record<ConvoyKind, Ride> = {
-  train: { speed: 26, hp: 420, cap: 9, name: "Đoàn tàu" },
-  truck: { speed: 11.5, hp: 90, cap: 3.5, name: "Đoàn xe tải" },
-  ship: { speed: 9, hp: 420, cap: 12, name: "Tàu thủy tiếp tế" },
-  heli: { speed: 17, hp: 90, cap: 2, name: "Trực thăng tiếp tế" },
-  plane: { speed: 30, hp: 520, cap: 12, name: "Máy bay vận tải" },
-  container: { speed: 13, hp: 1500, cap: 14, name: "Tàu container" },
-  drop: { speed: 42, hp: 260, cap: 2, name: "Máy bay thả dù" }
+  train: { speed: 26, hp: 420, cap: 9, name: "Đoàn tàu", tags: ["Lục quân", "Hậu cần"] },
+  truck: { speed: 11.5, hp: 90, cap: 3.5, name: "Đoàn xe tải", tags: ["Lục quân", "Hậu cần"] },
+  ship: { speed: 9, hp: 420, cap: 12, name: "Tàu thủy tiếp tế", tags: ["Hải quân", "Hậu cần"] },
+  heli: { speed: 17, hp: 90, cap: 2, name: "Trực thăng tiếp tế", tags: ["Không quân", "Hậu cần"] },
+  plane: { speed: 30, hp: 520, cap: 12, name: "Máy bay vận tải", tags: ["Không quân", "Hậu cần"] },
+  container: { speed: 13, hp: 1500, cap: 14, name: "Tàu container", tags: ["Hải quân", "Hậu cần"] },
+  drop: { speed: 42, hp: 260, cap: 2, name: "Máy bay thả dù", tags: ["Không quân", "Hậu cần"] }
 };
 /** Trạm nuôi được sư đoàn trong 3,5 km bằng xe tải; xa hơn, tới 4 km, phải dùng trực thăng. */
 export const TRUCK_REACH = 350;
@@ -621,7 +624,7 @@ export class Supply {
   // ---------- bị đánh ----------
   hurt(c: Convoy, dmg: number, by: Side | -1): void {
     if (c.dead || dmg <= 0) return;
-    c.hp -= dmg;
+    c.hp -= dmg * shield(RIDES[c.kind].tags);
     if (c.hp > 0) return;
     if (c.kind === "container" || c.kind === "plane") {
       // quá lớn để chìm hẳn, chỉ mất hàng

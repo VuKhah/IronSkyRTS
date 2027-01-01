@@ -1,5 +1,6 @@
 /** Số liệu công trình. Mọi con số là số tạm, chỉ cơ chế được chốt (Docs/0-hien-tai/thiet-ke/03, 10). */
 import type { StructKind } from "../sim/mapdef";
+import type { Tags } from "./tags";
 
 export interface StructSpec {
   name: string;
@@ -22,8 +23,12 @@ export interface StructSpec {
   /** chỉ xây được trên đất của mình */
   home?: boolean;
   about: string;
+  /** không ghi thì chỉ là Công trình */
+  tags?: Tags;
 }
 
+/** Nhãn của công trình không khai riêng. */
+export const STRUCT_TAGS: Tags = ["Công trình"];
 export const STRUCTS: Record<StructKind, StructSpec> = {
   hq: { name: "Tòa Tư Lệnh", hp: 1400, w: 22, d: 15, h: 7, sight: 70, known: true, raze: false, about: "Cửa nhận viện trợ. Mất là thua." },
   port: { name: "Cảng", hp: 900, w: 20, d: 10, h: 6, sight: 60, known: true, raze: false, about: "Cửa nhận hàng đường biển, nơi sửa tàu." },
@@ -33,10 +38,10 @@ export const STRUCTS: Record<StructKind, StructSpec> = {
   fuel: { name: "Kho dầu", hp: 380, w: 15, d: 11, h: 5, sight: 40, known: true, raze: false, about: "Cháy thì mất dầu của cả vùng." },
   mine: { name: "Mỏ", hp: 460, w: 14, d: 11, h: 8, sight: 40, known: true, raze: false, about: "Cho thêm quân phí." },
   radar: { name: "Ra đa", hp: 260, w: 8, d: 7, h: 5, sight: 95, known: false, raze: true, cost: 50, time: 18, home: true, about: "Thấy máy bay từ xa. Tên lửa phòng không cần nó." },
-  sam: { name: "Tên lửa phòng không", hp: 240, w: 7, d: 7, h: 3, sight: 45, known: false, raze: true, cost: 90, time: 24, home: true, about: "Bắn máy bay trong 1,3 km. Tắt ra đa là mù." },
-  flak: { name: "Pháo phòng không", hp: 200, w: 6, d: 6, h: 2.4, sight: 50, known: false, raze: true, cost: 45, time: 16, home: true, about: "Che một vùng hẹp, bắn được cả tên lửa hành trình." },
+  sam: { name: "Tên lửa phòng không", hp: 240, w: 7, d: 7, h: 3, sight: 45, known: false, raze: true, cost: 90, time: 24, home: true, about: "Bắn máy bay trong 1,3 km. Tắt ra đa là mù.", tags: ["Công trình", "Phòng không"] },
+  flak: { name: "Pháo phòng không", hp: 200, w: 6, d: 6, h: 2.4, sight: 50, known: false, raze: true, cost: 45, time: 16, home: true, about: "Che một vùng hẹp, bắn được cả tên lửa hành trình.", tags: ["Công trình", "Phòng không"] },
   tower: { name: "Lô cốt", hp: 520, w: 7, d: 7, h: 4.6, sight: 66, known: false, raze: true, cost: 70, time: 22, home: true, about: "Một khẩu pháo tăng trong bê tông." },
-  coast: { name: "Pháo bờ", hp: 620, w: 11, d: 9, h: 5, sight: 110, known: false, raze: true, cost: 140, time: 40, home: true, about: "Hai nòng lớn, bắn tàu và bắn đường ven biển." },
+  coast: { name: "Pháo bờ", hp: 620, w: 11, d: 9, h: 5, sight: 110, known: false, raze: true, cost: 140, time: 40, home: true, about: "Hai nòng lớn, bắn tàu và bắn đường ven biển.", tags: ["Công trình", "Pháo binh"] },
   tech: { name: "Nhà Công Nghệ", hp: 620, w: 14, d: 10, h: 6, sight: 50, known: false, raze: true, gone: true, cost: 400, time: 60, home: true, about: "Vệ tinh, tên lửa chính xác, và một nửa đường tới nhiệt hạch." },
   energy: { name: "Nhà Năng Lượng", hp: 700, w: 16, d: 12, h: 8, sight: 50, known: false, raze: true, gone: true, cost: 400, time: 60, home: true, about: "Sửa chữa nhanh hơn, đỡ tốn dầu, và nửa còn lại của nhiệt hạch." },
   recon: { name: "Nhà Trinh Sát", hp: 360, w: 11, d: 9, h: 5, sight: 80, known: false, raze: true, cost: 200, time: 40, home: true, about: "Mở máy bay quét, đội trinh sát, lùng sục." },

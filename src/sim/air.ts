@@ -8,6 +8,7 @@ import { BOMB, PLANES, type PlaneKind } from "../content/planes";
 import { nearHome } from "./artillery";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
+import { shield } from "./effects";
 import { compass } from "./engineer";
 import { centerOf, clamp, datan2, dcos, dexp, dist, dsin, len, type P2, wrap } from "./fmath";
 import { falls, Flak, type Flyer, STRUCT_KEY, type Threat } from "./flak";
@@ -325,6 +326,7 @@ export class Air {
   hitPlane(m: Plane, dmg: number, by: Side | -1, key: number, _kind: string): void {
     if (!m.ok) return;
     const { w } = this;
+    dmg *= shield(PLANES[m.kind].tags);
     m.hp -= dmg;
     if (dmg > 1.6) m.hitAt = w.t;
     if (key >= 0 && key < 300000 && by >= 0) {

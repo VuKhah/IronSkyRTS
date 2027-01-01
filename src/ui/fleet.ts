@@ -3,7 +3,8 @@ import type { FleetAct, Fleet, Ship } from "../sim/naval";
 import { bearing } from "../sim/naval";
 import type { Aim } from "./board";
 import { placeOf } from "./desk";
-import { cmd, el, mmss, mota, tile } from "./dom";
+import { SHIP_TAGS } from "../content/ships";
+import { cmd, el, mmss, mota, nhan, tile } from "./dom";
 import type { Hud } from "./hud";
 import { head } from "./panels";
 import { pic } from "./pics";
@@ -121,7 +122,7 @@ export function hullPanel(h: Hud, id: number): { cls: string; nodes: HTMLElement
   const k = c.hp / s.hp0;
   const peace = w.peace.has(s.nation);
   const hinh = el("div", "m m-hinh tau", `${pic("ship_" + s.kind)}<span class="muc do"><i style="width:${Math.round(k * 100)}%"></i></span>`);
-  hinh.dataset.mo = mota(s.H.name, s.H.about);
+  hinh.dataset.mo = mota(s.H.name, s.H.about + nhan(s.H.tags ?? SHIP_TAGS));
   const nodes = [hinh, el("div", "m m-ten", `<h2>${s.H.name}</h2><small>${age < 4 ? "Đang thấy" : `Thấy ${mmss(age)} trước`}, gần ${placeOf(w, c.x, c.z)}. ${k > 0.75 ? "Còn nguyên" : k > 0.4 ? "Đã bị thương" : "Sắp chìm"}.</small>`)];
   if (peace) return { cls: "nho", nodes };
   const L = el("div", "m m-lenh");
