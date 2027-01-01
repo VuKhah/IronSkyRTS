@@ -286,6 +286,7 @@ export const TABS: Tab[] = [
           cmd("rut", "Gọi về", () => (back ? h.toast(back) : h.recall(k.id)), { no: back, mo: "Bỏ đợt đang bay, thôi canh trời. Bom đã thả thì không gọi lại được." })
         );
         card.append(head, may, L);
+        if (!no) card.append(el("div", "trong-tron keo-bay", `Kéo ký hiệu ${shortName(k.name)} trên bàn tới mục tiêu: vừa chọn chỗ vừa vẽ đường.`));
         out.push(card);
       }
       return out;

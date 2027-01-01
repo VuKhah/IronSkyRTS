@@ -35,9 +35,11 @@ export interface Aim {
   /** những thứ đánh được, sáng lên trên bàn để khỏi phải dò */
   spots?: () => { x: number; z: number }[];
   /** có hàm này thì kéo một ngón là vẽ đường chứ không phải kéo bàn */
-  draw?: (pts: Pt[]) => void;
+  draw?: (pts: Pt[], px: number, py: number) => void;
   /** đường của máy bay: vẽ ở tầng bay, để nét vẽ, con trỏ và máy bay trùng nhau trên màn hình */
   sky?: boolean;
+  /** đang chọn chỗ cho máy bay: kéo từ ký hiệu không đoàn vẫn vẽ được đường */
+  air?: boolean;
   /** đích của đường đang vẽ */
   goal?: P2;
   cancel?: () => void;
@@ -57,6 +59,8 @@ interface Hit {
   f: () => void;
   /** sư đoàn của ta: nắm vào rồi kéo là vẽ mũi tên lệnh */
   own?: number;
+  /** không đoàn của ta: kéo ra là vẽ đường bay */
+  wing?: number;
 }
 interface Mark {
   key: string;
@@ -71,6 +75,7 @@ interface Mark {
   hit: () => void;
   top: number;
   own?: number;
+  wing?: number;
 }
 export const NATION = ["#6aa8e0", "#de6457", "#a894d8", "#d6b45e"];
 const NATION_DIM = ["#3f6c96", "#8d3f36", "#6c5f93", "#8d7436"];
@@ -167,6 +172,11 @@ export class Board {
       }
     }
     return id;
+  }
+  /** Không đoàn của ta dưới con trỏ: kéo từ đó ra là vẽ đường bay. */
+  grabWing(px: number, py: number): number {
+    const h = this.hits.filter((q) => Math.hypot(q.x - px, q.y - py) < q.r).sort((a, b) => b.top - a.top || Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    return h?.wing ?? -1;
   }
   over(px: number, py: number): boolean {
     return this.hits.some((h) => Math.hypot(h.x - px, h.y - py) < h.r);
@@ -619,7 +629,7 @@ export class Board {
       if (!out && !this.on(q)) continue;
       const up = k.planes.filter((p) => p.ok).length;
       const papers = k.proposal && k.side === this.me ? k.proposal.id : -1;
-      L.push({ key: `k${k.id}`, x: out ? bx : q.x, y: by, ax: q.x, ay: q.y, w: 74, h: 50, top: 3, hit: () => this.onSelect({ k: "wing", id: k.id }), draw: (x, y) => this.box(x, y, { name: k.name.replace("Không đoàn ", "KĐ"), color: NATION[k.nation], glyph: "may", face: k.general, part: up / Math.max(1, k.planes.length), sel: this.sel?.k === "wing" && this.sel.id === k.id, paper: papers, small: near, note: k.strike ? "đang đánh" : k.cap ? "canh trời" : "" }) });
+      L.push({ key: `k${k.id}`, x: out ? bx : q.x, y: by, ax: q.x, ay: q.y, w: 74, h: 50, top: 3, wing: k.side === this.me ? k.id : undefined, hit: () => this.onSelect({ k: "wing", id: k.id }), draw: (x, y) => this.box(x, y, { name: k.name.replace("Không đoàn ", "KĐ"), color: NATION[k.nation], glyph: "may", face: k.general, part: up / Math.max(1, k.planes.length), sel: this.sel?.k === "wing" && this.sel.id === k.id, paper: papers, small: near, note: k.strike ? "đang đánh" : k.cap ? "canh trời" : "" }) });
     }
     if (w.navy) this.seaMarks(L, lift, near);
     this.spread(L);
@@ -640,7 +650,7 @@ export class Board {
         g.fill();
       }
       m.draw(x, y);
-      if (!this.aim) this.hits.push({ x, y, r: near ? 24 : 30, top: m.top, f: m.hit, own: m.own });
+      if (!this.aim || (this.aim.air && m.wing !== undefined)) this.hits.push({ x, y, r: near ? 24 : 30, top: m.top, f: m.hit, own: m.own, wing: m.wing });
     }
     if (!this.calm) this.drawBubbles(L);
   }
@@ -1154,7 +1164,7 @@ export class Board {
         g.strokeStyle = c;
         g.stroke();
       }
-      return;
+      if (!aim.label || !this.hover) return;
     }
     const h = this.hover ?? { x: this.W / 2, y: this.H / 2 };
     const at = this.cam.pick(h.x, h.y);
@@ -1166,7 +1176,7 @@ export class Board {
     if (aim.prov && P && aim.prov(pr)) end = { x: P.x, z: P.z };
     if (aim.from && (!aim.prov || (P && aim.prov(pr)))) this.bow(aim.from, end, c, 5, [12, 7]);
     for (const r of [aim.r2, aim.r]) {
-      if (!r) continue;
+      if (!r || aim.draw) continue;
       this.disc(at.x, at.z, r);
       g.fillStyle = `${c}1c`;
       g.strokeStyle = c;
@@ -1174,7 +1184,7 @@ export class Board {
       g.fill();
       g.stroke();
     }
-    if (!aim.prov) stamp(g, "hong", h.x, h.y, 14, c, 2.4);
+    if (!aim.prov && !aim.draw) stamp(g, "hong", h.x, h.y, 14, c, 2.4);
     const t = aim.label?.(at.x, at.z, pr);
     if (!t) return;
     // chữ nằm trên một nền tối dưới con trỏ, để không lẫn với tên vùng

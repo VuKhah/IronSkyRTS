@@ -505,7 +505,7 @@ export class Air {
     if (risky) warn.push("quân ta ở dưới vệt bom");
     const P = w.provs[w.map.provAt(aim.x, aim.z)];
     if (P && P.owner >= 0 && w.peace.has(P.nation)) warn.push("ném là nước này thành kẻ thù");
-    if (w.mindful[K.side] && nearHome(w, aim.x, aim.z, HOME_PAD)) warn.push("có nhà dân, đang khóa pháo");
+    if (nearHome(w, aim.x, aim.z, HOME_PAD)) warn.push(w.mindful[K.side] ? "có nhà dân, đang khóa pháo" : "có nhà dân");
     if (blind) warn.push("chưa ai soi chỗ đó");
     if (loss >= 0.5) warn.push(`có thể mất ${Math.max(1, Math.round(loss))} trên ${n} chiếc`);
     return { ok: !warn.length, why: "", blind, aim, hx, hz, form: head[Math.min(6, at)], ip, out, bombers: V.map((m) => m.id), sead, guards, loss, n, block: block.map((o) => o.p), hand: { track, ip: at, at: { x: aim.x, z: aim.z }, line, warn, risky } };

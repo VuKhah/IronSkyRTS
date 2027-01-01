@@ -265,6 +265,7 @@ export class Battle implements Desk {
     const { board, hud } = this;
     if (hud.busy || this.ended) return;
     if (board.aim) return hud.aimTap(px, py);
+    if (hud.moveFlight(px, py)) return;
     if (hud.asking) hud.endConfirm();
     if (!board.tap(px, py)) hud.closeAll();
   }

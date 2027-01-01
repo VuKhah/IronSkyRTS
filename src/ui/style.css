@@ -164,6 +164,7 @@ small b { color: var(--chu); font-weight: 700; }
 .dau-kd span { display: grid; min-width: 0; line-height: 1.15; }
 .dau-kd small { font-size: 12.5px; color: var(--mo); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tung-may { grid-column: 1 / span 2; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.keo-bay { grid-column: 1 / span 2; font-size: 13px; line-height: 1.25; }
 .mot-may { position: relative; min-width: 0; min-height: 0; height: 40px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 8px; background: linear-gradient(#475459, #2b3538); }
 .mot-may .anh { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .mot-may small { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10.5px; line-height: 13px; text-align: center; background: #12181ab8; }
@@ -600,3 +601,6 @@ canvas.con { display: block; width: 142px; height: 98px; border-radius: 10px; cu
 }
 .thap #sd.khung-tuong > .x { right: 4px; top: auto; bottom: calc(var(--cao-do) + 16px); }
 .thap.mo-giay #tin { visibility: hidden; }
+.thap .keo-bay { display: none; }
+.thap .tung-may { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.thap .mot-may { height: 36px; }

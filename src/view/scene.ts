@@ -429,7 +429,11 @@ export class BattleScene {
       }
       this.fx.tracers.push({ a: this.a.clone(), b: this.b.clone(), t: 0, T: left, arc: d * (rk ? 0.14 : 0.2), len: rk ? 1.6 : 1.1, r: p.kind === "naval" ? 0.2 : 0.11, color: rk ? [12, 6, 2] : [5, 3.6, 2], smoke: rk ? 14 : 0, acc: 0 });
     }
-    if (this.shotSeen.size > 600) this.shotSeen.clear();
+    // chỉ quên viên đã nổ: quên cả viên đang bay thì nó bị vẽ lại lần nữa
+    if (this.shotSeen.size > 600) {
+      const live = new Set(this.w.rounds.map((p) => p.id));
+      for (const id of this.shotSeen.keys()) if (!live.has(id)) this.shotSeen.delete(id);
+    }
   }
   /** Hai đoạn nhìn thấy của một viên bay cao, từ this.a tới this.b. */
   private loft(d: number, left: number, rk: boolean): void {
