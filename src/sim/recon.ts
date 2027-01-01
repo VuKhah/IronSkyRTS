@@ -367,6 +367,11 @@ export class Recon {
         w.ev.push({ k: "found", id: s.i, x: s.x, z: s.z, side, kind: s.kind, text: s.name, pri: 4 });
       }
   }
+  /** Máy bay chiến đấu lượn trên một chỗ cũng tính là đã soi chỗ đó. */
+  glance(side: Side, q: P2, r: number): void {
+    this.look({ side, kind: "scan", x: q.x, z: q.z, r, t: this.w.t });
+    this.reveal(side, q, r);
+  }
   private look(l: Look): void {
     const o = this.looks.find((q) => q.side === l.side && q.kind === l.kind && dist(q, l) < 12);
     if (o) o.t = l.t;

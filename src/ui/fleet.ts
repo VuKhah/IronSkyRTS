@@ -131,7 +131,7 @@ export function hullPanel(h: Hud, id: number): { cls: string; nodes: HTMLElement
     L.append(tile({ pic: face(f.general, 48), cap: shortName(f.name), c: "the", mo: mota(`${f.name} đánh nó`, b ? `Nó ở ${bearing(b, c)}, cách ${(Math.hypot(b.x - c.x, b.z - c.z) / 100).toFixed(1).replace(".", ",")} km.` : ""), f: () => (h.d.order({ k: "fleet", f: f.id, act: "attack", x: c.x, z: c.z, ship: id }), h.d.sound("lenh")) }));
   }
   if (!s.H.dives) {
-    for (const q of w.air.wings) if (q.side === me && !q.dead) L.append(tile({ pic: pic("valk"), cap: shortName(q.name), no: q.strike ? "Đang có một đợt trên trời." : "", mo: mota(`${q.name} ném bom`), f: () => h.strike(q.id, { x: c.x, z: c.z, ship: id, name: s.H.short }) }));
+    for (const q of w.air.wings) if (q.side === me && !q.dead) L.append(tile({ pic: pic("valk"), cap: shortName(q.name), mo: mota(`${q.name} ném bom`), f: () => h.strike(q.id, { x: c.x, z: c.z, ship: id, name: s.H.short }) }));
     const no = w.air.whyNoCruise(me, 4);
     if (h.hasArsenal()) L.append(tile({ pic: pic("cruise"), cap: "×4", cost: 80, no, mo: mota("4 tên lửa hành trình", "", { cost: 80, no }), f: () => h.cruise(4, { x: c.x, z: c.z, ship: id }) }));
   }

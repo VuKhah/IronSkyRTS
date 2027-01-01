@@ -163,9 +163,14 @@ small b { color: var(--chu); font-weight: 700; }
 .dau-kd { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 0 2px; background: none; border: 0; text-align: left; }
 .dau-kd span { display: grid; min-width: 0; line-height: 1.15; }
 .dau-kd small { font-size: 12.5px; color: var(--mo); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.hai-may { display: flex; gap: 4px; }
-.hai-may .loai-may { width: 58px; height: 42px; }
-.ba-lenh { grid-column: 1 / span 2; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 5px; }
+.tung-may { grid-column: 1 / span 2; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.mot-may { position: relative; min-width: 0; min-height: 0; height: 40px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 8px; background: linear-gradient(#475459, #2b3538); }
+.mot-may .anh { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.mot-may small { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10.5px; line-height: 13px; text-align: center; background: #12181ab8; }
+.mot-may small:empty { display: none; }
+.mot-may.ban-viec .anh { opacity: .45; }
+.mot-may.bat { border-color: #ffd257; box-shadow: 0 0 8px #ffd25780; }
+.ba-lenh { grid-column: 1 / span 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .trong-tron { color: var(--mo); font-size: 14.5px; padding: 2px 2px 3px; }
 .luoi-o { display: grid; gap: 6px; }
 .luoi-o.ba-cot { grid-template-columns: repeat(3, 1fr); }

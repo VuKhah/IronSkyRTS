@@ -709,13 +709,15 @@ export class Hud {
     }
     return L;
   }
-  /** Mục tiêu gần chỗ bấm nhất. */
+  /** Mục tiêu gần con trỏ nhất, đo bằng điểm ảnh: thấy con trỏ ở đâu thì bắt ở đó, dù đang phóng mức nào. */
   target(x: number, z: number): AirAim | null {
-    const near = Math.max(20, this.d.cam.span * 0.045);
+    const { w, cam } = this.d;
+    const at = cam.screen(x, w.map.ground(x, z), z);
     let best: AirAim | null = null;
-    let m = near;
+    let m = 36;
     for (const { bias, ...a } of this.targets()) {
-      const d = Math.hypot(a.x - x, a.z - z) + bias;
+      const p = cam.screen(a.x, w.map.ground(a.x, a.z), a.z);
+      const d = Math.hypot(p.x - at.x, p.y - at.y) + bias;
       if (d < m) {
         m = d;
         best = a;
@@ -723,123 +725,167 @@ export class Hud {
     }
     return best;
   }
+  /** Mục tiêu dưới con trỏ, không có thì chính chỗ đó: Tư lệnh chỉ đâu đánh đó. */
+  private spot(x: number, z: number): AirAim {
+    return this.target(x, z) ?? { x, z, name: `khu đất ở ${placeOf(this.d.w, x, z)}` };
+  }
+  /** Những chiếc đang được chọn đích danh, theo từng không đoàn. Rỗng là để bảng tự cử. */
+  private readonly chosen = new Map<number, Set<number>>();
+  team(id: number): number[] {
+    const K = this.d.w.air.wings[id];
+    const S = this.chosen.get(id);
+    return S ? K.planes.filter((m) => m.ok && S.has(m.id)).map((m) => m.id) : [];
+  }
+  flipPlane(id: number, plane: number): void {
+    const S = this.chosen.get(id) ?? new Set<number>();
+    this.chosen.set(id, S);
+    if (!S.delete(plane)) S.add(plane);
+    this.dirty = true;
+    // đang xem trước một đợt thì tính lại theo số vừa chọn
+    if (this.raid?.id === id) {
+      this.raid.team = this.team(id);
+      this.review();
+    }
+  }
   aimStrike(id: number): void {
     const K = this.d.w.air.wings[id];
-    const R = this.d.w.air.runway(K);
-    const L = this.targets();
-    if (!L.length) return this.toast("Chưa thấy mục tiêu nào. Cử trinh sát đi soi trước đã.");
     this.startAim({
-      text: `Chọn mục tiêu cho ${K.name}: những chỗ đang sáng`, from: R, color: "#ff9a8c", r: 9, label: (x, z) => this.target(x, z)?.name ?? "", spots: () => this.targets(),
+      text: `${K.name} ném bom ở đâu? Chỗ sáng là mục tiêu đã thấy, chỗ khác cũng chọn được`, from: this.d.w.air.runway(K), color: "#ff9a8c", r: 9, label: (x, z) => this.target(x, z)?.name ?? "Ném xuống chỗ này", spots: () => this.targets(),
+      pick: (x, z) => this.strike(id, this.spot(x, z))
+    });
+  }
+  aimLook(id: number): void {
+    const { w } = this.d;
+    const K = w.air.wings[id];
+    const n = this.team(id).length;
+    this.startAim({
+      text: n ? `${n} chiếc đã chọn đi soi chỗ nào?` : "Một chiếc đi soi chỗ nào?", from: w.air.runway(K), color: "#9be0c4", r: 60, label: (x, z) => placeOf(w, x, z),
       pick: (x, z) => {
-        const t = this.target(x, z);
-        if (!t) return this.toast("Chưa thấy gì ở đó để đánh. Ta không thả bom mò.");
-        this.strike(id, t);
+        this.raid = null;
+        this.prep({ id, look: true, t: { x, z, name: placeOf(w, x, z) }, n: 1, team: this.team(id), path: [] });
       }
     });
-    // không mục tiêu nào nằm trong tầm mắt thì đưa bàn tới cho thấy sân bay và mục tiêu gần nhất
-    const { cam } = this.d;
-    const seen = L.some((q) => { const p = cam.screen(q.x, 0, q.z); return p.x > 40 && p.x < cam.w - 40 && p.y > 70 && p.y < cam.h - 90; });
-    const q = L.reduce((a, b) => (Math.hypot(b.x - R.x, b.z - R.z) < Math.hypot(a.x - R.x, a.z - R.z) ? b : a));
-    if (!seen) this.fit([[R.x, R.z], [q.x, q.z]]);
   }
   strikeAt(id: number, px: number, py: number): void {
     const at = this.d.cam.pick(px, py);
-    const t = at && this.target(at.x, at.z);
-    if (t) this.strike(id, t);
-    else this.toast("Chưa thấy gì ở đó để đánh.");
+    if (at && this.d.w.map.inside(at.x, at.z)) this.strike(id, this.spot(at.x, at.z));
   }
-  /** Đợt không kích đang soạn: đánh ai, mấy chiếc, đường tự vẽ (rỗng là để tướng). */
-  private raid: { id: number; t: AirAim; n: number; path: Pt[] } | null = null;
+  /** Chuyến bay đang soạn: đánh hay soi chỗ nào, mấy chiếc hoặc đúng những chiếc nào, đường tự vẽ (rỗng là để tướng). */
+  private raid: { id: number; look: boolean; t: AirAim; n: number; team: number[]; path: Pt[] } | null = null;
   strike(id: number, t: AirAim): void {
     const { w } = this.d;
     const K = w.air.wings[id];
-    if (K.strike) return this.toast("Đang có một đợt trên trời. Chờ họ về đã.");
-    const no = w.air.stuck(K);
+    this.prep({ id, look: false, t, n: w.air.ready(K, "valk").length, team: this.team(id), path: [] });
+  }
+  private prep(S: NonNullable<Hud["raid"]>): void {
+    const { air } = this.d.w;
+    const K = air.wings[S.id];
+    const own = new Set(S.team);
+    const V = (S.look ? air.free(K) : air.ready(K, "valk")).filter((m) => !own.size || own.has(m.id));
+    const no = air.stuck(K) || (V.length ? "" : own.size ? (S.look ? "Những chiếc đã chọn chưa sẵn sàng." : "Trong số đã chọn không có Valkyrie nào sẵn sàng ném bom.") : S.look ? "Chưa có máy bay nào sẵn sàng." : "Máy bay ném bom chưa sẵn sàng.");
     if (no) return this.toast(no);
-    const n = w.air.ready(K, "valk").length;
-    if (!n) return this.toast("Máy bay ném bom chưa sẵn sàng.");
-    this.raid = { id, t, n, path: [] };
+    if (this.d.board.aim) this.endAim();
+    this.raid = S;
     this.review(true);
   }
-  /** Xem trước đợt đang soạn. Mỗi lần đổi số máy bay hay đường bay là tính lại tổn thất. */
+  /** Xem trước chuyến đang soạn. Mỗi lần đổi số máy bay hay đường bay là tính lại. Tướng chỉ báo nguy cơ, nút Bay lúc nào cũng bấm được. */
   private review(look = false): void {
     const { w } = this.d;
     const S = this.raid;
     if (!S) return;
-    const { id, t, path } = S;
+    const { id, t, path, team } = S;
     const K = w.air.wings[id];
-    const most = w.air.ready(K, "valk").length;
-    S.n = Math.max(1, Math.min(most, S.n));
-    const P = w.air.plan(K, t, true, { n: S.n, path });
-    if (!P.bombers.length) {
-      this.endConfirm();
-      return this.toast(P.why);
+    const B: HTMLElement[] = [];
+    let text = "";
+    let line: Pt[] = [];
+    let risky = false;
+    if (S.look) {
+      const L = team.length ? w.air.free(K).filter((m) => team.includes(m.id)) : [];
+      line = w.air.wayTo(K, t, path, L.length && L.every((m) => m.state === "fly") ? L[0] : undefined).line;
+      text = `${team.length ? `${L.length} chiếc đã chọn` : "Một chiếc"} đi soi ${t.name}, xong tự về.`;
+    } else {
+      const most = w.air.ready(K, "valk").length;
+      S.n = Math.max(1, Math.min(most, S.n));
+      const P = w.air.planHand(K, t, { n: S.n, team, path });
+      if (!P.bombers.length || !P.hand) {
+        this.endConfirm();
+        return this.toast(P.why);
+      }
+      line = P.hand.line;
+      risky = P.hand.warn.length > 0;
+      text = `${shortName(K.name)} đánh ${t.name}${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}. <b class="${risky ? "lieu" : "chac"}">${risky ? `${K.general} báo: ${P.hand.warn.join(", ")}.` : "Ít khả năng mất máy bay."}</b>`;
+      if (team.length) B.push(el("b", "so-may", `${P.bombers.length + P.sead.length + P.guards.length} chiếc đã chọn`));
+      else {
+        const step = el("div", "so-may");
+        const set = (k: number) => (): void => ((S.n += k), this.review());
+        const less = btn("−", set(-1), "", "Bớt một chiếc");
+        const more = btn("+", set(1), "", "Thêm một chiếc");
+        less.disabled = S.n <= 1;
+        more.disabled = S.n >= most;
+        step.append(less, el("b", "", `${S.n}<small>/${most}</small>`), more);
+        B.push(step);
+      }
     }
     const go = (): void => {
       this.endConfirm();
-      this.d.order({ k: "strike", wing: id, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship, force: !P.ok, n: S.n, ...(path.length ? { path } : {}) });
+      const by = { ...(team.length ? { team } : {}), ...(path.length ? { path } : {}) };
+      this.d.order(S.look ? { k: "look", wing: id, x: t.x, z: t.z, ...by } : { k: "strike", wing: id, x: t.x, z: t.z, struct: t.struct, bridge: t.bridge, ship: t.ship, hand: true, n: S.n, ...by });
+      this.chosen.delete(id);
+      this.dirty = true;
       this.d.sound("lenh");
     };
-    const lose = P.blind ? "Chưa ai soi phòng không quanh đó" : P.loss < 0.5 ? "Ít khả năng mất máy bay" : `Có thể mất ${Math.max(1, Math.round(P.loss))} trên ${P.n} chiếc`;
-    const sure = !P.ok ? "lieu" : P.blind ? "mo" : P.loss / P.n < 0.12 ? "chac" : P.loss / P.n < 0.25 ? "ngang" : "lieu";
-    const step = el("div", "so-may");
-    const set = (k: number) => (): void => ((S.n += k), this.review());
-    const less = btn("−", set(-1), "", "Bớt một chiếc");
-    const more = btn("+", set(1), "", "Thêm một chiếc");
-    less.disabled = S.n <= 1;
-    more.disabled = S.n >= most;
-    step.append(less, el("b", "", `${S.n}<small>/${most}</small>`), more);
     const own = path.length > 0;
-    const B = [step, btn(own ? "Vẽ lại" : "Vẽ đường bay", () => this.aimPath(), "", mota("Vẽ đường bay", "Kéo một đường trên bàn. Không vẽ thì tướng chọn đường ít bị bắn nhất."))];
+    B.push(btn(own ? "Vẽ lại" : "Vẽ đường bay", () => this.aimPath(), "", mota("Vẽ đường bay", "Kéo một đường trên bàn, máy bay bay đúng đường đó. Không vẽ thì tướng chọn.")));
     if (own) B.push(btn("Để tướng chọn", () => ((S.path = []), this.review(true))));
-    B.push(btn(P.ok ? "Bay" : "Vẫn bay", go, P.ok ? "chinh" : "do"));
-    const text = P.ok ? `${shortName(K.name)} đánh ${t.name}${P.sead.length ? `, ${P.sead.length} Falcon dập phòng không trước` : ""}.` : `${K.general} can: "${P.why}"`;
-    const R = w.air.runway(K);
-    const line: Pt[] = [...(own ? [[R.x, R.z] as Pt] : []), [P.form.x, P.form.z], ...P.via.map((q): Pt => [q.x, q.z]), [P.ip.x, P.ip.z], [t.x, t.z]];
-    this.ask2(`${text} <b class="${sure}">${lose}.</b>`, B, line);
+    B.push(btn("Bay", go, risky ? "do" : "chinh"));
+    this.ask2(text, B, line);
     this.d.board.paper!.color = "#4aa8ee";
+    this.d.board.paper!.sky = true;
     this.raid = S;
-    if (look) this.fit([[R.x, R.z], ...line]);
+    if (look) this.fit(line);
   }
-  /** Kéo tay vẽ đường bay cho đợt đang soạn. Hủy thì quay lại tờ xem trước, không mất mục tiêu đã chọn. */
+  /** Kéo tay vẽ đường bay cho chuyến đang soạn. Hủy thì quay lại tờ xem trước, không mất mục tiêu đã chọn. */
   private aimPath(): void {
     const S = this.raid;
     if (!S) return;
-    const { w } = this.d;
     this.startAim({
-      text: `Kéo một đường từ sân bay tới ${S.t.name}`, color: "#4aa8ee", goal: S.t,
+      text: `Kéo một đường từ sân bay tới ${S.t.name}`, color: "#4aa8ee", goal: S.t, sky: true,
       pick: () => this.toast("Giữ và kéo trên bàn để vẽ đường bay."),
       draw: (L) => {
         let long = 0;
         for (let i = 1; i < L.length; i++) long += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
         if (long < 60) return this.toast("Đường ngắn quá. Kéo dài hơn từ sân bay tới mục tiêu.");
-        // rút còn vài điểm cách đều: máy bay lượn rộng, điểm dày quá cũng không bám được
-        const gap = Math.max(42, long / 18);
-        const R = w.air.runway(w.air.wings[S.id]);
+        // chỉ bớt điểm cho lệnh gọn, không đổi hình nét vẽ
+        const gap = Math.max(10, long / 140);
         const out: Pt[] = [];
-        let run = 0;
-        for (let i = 1; i < L.length; i++)
-          if ((run += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])) >= gap) {
-            run = 0;
-            out.push([Math.round(L[i][0]), Math.round(L[i][1])]);
-          }
-        S.path = out.filter((p) => Math.hypot(p[0] - R.x, p[1] - R.z) > 60 && Math.hypot(p[0] - S.t.x, p[1] - S.t.z) > 100);
+        for (const p of L) {
+          const l = out[out.length - 1];
+          if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) >= gap) out.push([Math.round(p[0]), Math.round(p[1])]);
+        }
         this.endAim();
+        S.path = out;
+        // đi soi thì vẽ tới đâu là soi ở đó
+        if (S.look) {
+          const e = L[L.length - 1];
+          S.t = { x: e[0], z: e[1], name: placeOf(this.d.w, e[0], e[1]) };
+        }
         this.raid = S;
         this.review(true);
-        if (!S.path.length) this.toast("Đường nằm sát hai đầu nên bay thẳng. Tướng chọn hướng vào.");
       },
       cancel: () => ((this.raid = S), this.review())
     });
   }
   recall(id: number): void {
-    this.d.order({ k: "recall", wing: id });
+    const team = this.team(id);
+    this.d.order({ k: "recall", wing: id, ...(team.length ? { team } : {}) });
+    this.chosen.delete(id);
+    this.dirty = true;
     this.d.sound("lenh");
   }
   /** Có gì để gọi về không. */
   canRecall(id: number): boolean {
     const K = this.d.w.air.wings[id];
-    return !!K.cap || (!!K.strike && K.strike.i < 3) || K.planes.some((m) => m.ok && m.state !== "home" && (m.job?.k === "patrol" || m.job?.k === "chase"));
+    return !!K.cap || K.strikes.some((D) => D.i < 3) || K.planes.some((m) => m.ok && m.state !== "home" && (m.job?.k === "patrol" || m.job?.k === "chase" || m.job?.k === "scout"));
   }
   flipAir(): void {
     if (TABS.find((t) => t.id === "bay")!.show(this)) this.wins.includes("bay") ? this.closeTab("bay") : this.openTab("bay");
@@ -847,7 +893,13 @@ export class Hud {
   aimCap(id: number): void {
     const { w } = this.d;
     const K = w.air.wings[id];
-    this.startAim({ text: `${K.name} canh trời ở đâu?`, from: w.air.runway(K), color: "#a9d7ff", r: 60, label: (x, z) => placeOf(w, x, z), pick: (x, z) => (this.endAim(), this.d.order({ k: "cap", wing: id, x, z }), this.d.sound("lenh")) });
+    this.startAim({ text: `${K.name} canh trời ở đâu?`, from: w.air.runway(K), color: "#a9d7ff", r: 60, label: (x, z) => placeOf(w, x, z), pick: (x, z) => {
+      const team = this.team(id);
+      this.endAim();
+      this.d.order({ k: "cap", wing: id, x, z, ...(team.length ? { team } : {}) });
+      this.chosen.delete(id);
+      this.d.sound("lenh");
+    } });
   }
   aimCruise(n: number): void {
     const { w, me } = this.d;

@@ -24,7 +24,7 @@ export function listen(b: Battle): () => void {
   /** đang vẽ đường bay bằng ngón này */
   let pen = false;
   const ink = (x: number, y: number): void => {
-    const p = b.cam.pick(x, y);
+    const p = b.board.aim?.sky ? b.cam.pick(x, y, (a, c) => b.w.air.height(a, c)) : b.cam.pick(x, y);
     const T = b.board.trail;
     const l = T[T.length - 1];
     if (p && (!l || Math.hypot(p.x - l[0], p.z - l[1]) > 6)) T.push([p.x, p.z]);
@@ -104,7 +104,11 @@ export function listen(b: Battle): () => void {
       }
     }
     if (!f.moved || held) return;
-    if (pen) ink(x, y);
+    if (pen) {
+      // chuột quét nhanh thì trình duyệt gộp nhiều điểm vào một lần báo: lấy lại đủ để nét không bị gãy
+      for (const q of ev.getCoalescedEvents?.() ?? []) ink(q.clientX, q.clientY);
+      ink(x, y);
+    }
     else if (drawing) b.board.hover = { x, y };
     else {
       b.cam.pan(x - f.x, y - f.y);

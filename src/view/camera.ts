@@ -3,6 +3,8 @@ import * as THREE from "three";
 
 export const TILT = 0.87;
 const FOV = 24;
+/** cao hơn mọi ngọn núi và mọi tầng bay, sâu hơn mọi đáy biển */
+const TOP = 160;
 export type ZoomLevel = "near" | "main" | "far";
 
 export class Camera {
@@ -134,21 +136,28 @@ export class Camera {
   }
   private readonly ray = new THREE.Raycaster();
   private readonly v = new THREE.Vector3();
-  /** Điểm trên mặt đất dưới con trỏ. */
-  pick(px: number, py: number): { x: number; z: number } | null {
+  /**
+   * Điểm đầu tiên tia nhìn qua con trỏ chạm phải: mặt đất, hoặc mặt `up` nếu đưa vào (tầng máy bay bay).
+   * Đi dọc tia từng bước rồi chia đôi; đoán dần độ cao thì trật ở sườn dốc.
+   */
+  pick(px: number, py: number, up = this.ground): { x: number; z: number } | null {
     this.ray.setFromCamera(new THREE.Vector2((px / this.w) * 2 - 1, 1 - (py / this.h) * 2), this.cam);
     const { origin: o, direction: d } = this.ray.ray;
     if (d.y > -0.05) return null;
-    let y = 0;
-    let x = 0;
-    let z = 0;
-    for (let i = 0; i < 4; i++) {
-      const t = (y - o.y) / d.y;
-      x = o.x + d.x * t;
-      z = o.z + d.z * t;
-      y = this.ground(x, z);
+    const over = (t: number): number => o.y + d.y * t - up(o.x + d.x * t, o.z + d.z * t);
+    let a = (TOP - o.y) / d.y;
+    const end = (-TOP - o.y) / d.y;
+    let b = a;
+    while (b < end && over(b) > 0) {
+      a = b;
+      b += 1.5;
     }
-    return { x, z };
+    for (let i = 0; i < 12; i++) {
+      const m = (a + b) / 2;
+      if (over(m) > 0) a = m;
+      else b = m;
+    }
+    return { x: o.x + d.x * b, z: o.z + d.z * b };
   }
   /** Điểm trên màn hình của một chỗ trên đất. */
   screen(x: number, y: number, z: number): { x: number; y: number } {

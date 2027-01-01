@@ -26,9 +26,10 @@ export type Order =
   | { k: "scout"; id: number; act: "go" | "mine"; x?: number; z?: number }
   | { k: "spy" }
   | { k: "counter"; prov: number }
-  | { k: "strike"; wing: number; x: number; z: number; struct?: number; bridge?: number; ship?: number; force?: boolean; n?: number; path?: Pt[] }
-  | { k: "recall"; wing: number }
-  | { k: "cap"; wing: number; x: number; z: number }
+  | { k: "strike"; wing: number; x: number; z: number; struct?: number; bridge?: number; ship?: number; force?: boolean; hand?: boolean; n?: number; team?: number[]; path?: Pt[] }
+  | { k: "recall"; wing: number; team?: number[] }
+  | { k: "look"; wing: number; x: number; z: number; team?: number[]; path?: Pt[] }
+  | { k: "cap"; wing: number; x: number; z: number; team?: number[] }
   | { k: "cruise"; x: number; z: number; n: number; struct?: number; ship?: number; bridge?: number }
   | { k: "build"; kind: StructKind; x: number; z: number }
   | { k: "ability"; id: AbilityId; x?: number; z?: number }
@@ -178,17 +179,32 @@ export function apply(w: World, side: Side, o: Order): string {
       if (!K || K.side !== side || K.dead) return "Không có không đoàn này.";
       const s = o.struct !== undefined ? w.structs[o.struct] : null;
       if (s && s.side === side) return "Đó là công trình của ta.";
-      if (s && w.peace.has(s.nation)) return "Không đánh nước đang đứng ngoài.";
+      if (!o.hand && s && w.peace.has(s.nation)) return "Không đánh nước đang đứng ngoài.";
       const b = o.bridge !== undefined ? w.map.bridges[o.bridge] : null;
-      return w.air.order(K, { x: s?.x ?? b?.x ?? o.x, z: s?.z ?? b?.z ?? o.z, name: s?.name ?? b?.name ?? w.provs[w.map.provAt(o.x, o.z)]?.name ?? "mục tiêu", struct: o.struct, bridge: o.bridge, ship: o.ship }, o.force, { n: o.n, path: o.path });
+      if (o.hand) {
+        const at = { x: s?.x ?? b?.x ?? o.x, z: s?.z ?? b?.z ?? o.z };
+        if (!Number.isFinite(at.x) || !Number.isFinite(at.z) || !w.map.inside(at.x, at.z)) return "Ngoài rìa bản đồ.";
+        const P = w.provs[w.map.provAt(at.x, at.z)];
+        const calm = s ? (w.peace.has(s.nation) ? s.nation : -1) : P && P.owner >= 0 && w.peace.has(P.nation) ? P.nation : -1;
+        if (calm >= 0 && !w.diplomacy) return "Màn này không đánh nước đang đứng ngoài được.";
+        const no = w.air.orderHand(K, { ...at, name: s?.name ?? b?.name ?? P?.name ?? "vùng biển", struct: o.struct, bridge: o.bridge, ship: o.ship }, { n: o.n, team: o.team, path: o.path });
+        if (!no && calm >= 0) w.diplomacy!.betray(side, calm);
+        return no;
+      }
+      return w.air.order(K, { x: s?.x ?? b?.x ?? o.x, z: s?.z ?? b?.z ?? o.z, name: s?.name ?? b?.name ?? w.provs[w.map.provAt(o.x, o.z)]?.name ?? "mục tiêu", struct: o.struct, bridge: o.bridge, ship: o.ship }, o.force);
     }
     case "recall": {
       const K = w.air.wings[o.wing];
-      return K && K.side === side && !K.dead ? w.air.recall(K) : "Không có không đoàn này.";
+      return K && K.side === side && !K.dead ? w.air.recall(K, o.team) : "Không có không đoàn này.";
+    }
+    case "look": {
+      const K = w.air.wings[o.wing];
+      if (!K || K.side !== side || K.dead) return "Không có không đoàn này.";
+      return Number.isFinite(o.x) && Number.isFinite(o.z) ? w.air.scout(K, o.x, o.z, { team: o.team, path: o.path }) : "Ngoài rìa bản đồ.";
     }
     case "cap": {
       const K = w.air.wings[o.wing];
-      return K && K.side === side && !K.dead ? w.air.patrol(K, o.x, o.z) : "Không có không đoàn này.";
+      return K && K.side === side && !K.dead ? w.air.patrol(K, o.x, o.z, undefined, o.team) : "Không có không đoàn này.";
     }
     case "cruise":
       return w.air.cruise(side, { x: o.x, z: o.z, struct: o.struct, ship: o.ship, bridge: o.bridge }, o.n);

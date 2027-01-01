@@ -130,8 +130,7 @@ export function wing(h: Hud, id: number): HTMLElement[] {
   const lenh = el("div", "m m-lenh");
   if (K.side === me) {
     const no = w.air.stuck(K) || "";
-    const no1 = no || (K.strike ? "Đang có một đợt trên trời. Chờ họ về đã." : "");
-    lenh.append(cmd("danh", "Không kích", () => (no1 ? h.toast(no1) : h.aimStrike(id)), { c: "chinh", no: no1, mo: "Chọn công trình, cầu, hay quân đang thấy." }), cmd("bay", "Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), { no, mo: "Tiêm kích bay vòng che một vùng." }));
+    lenh.append(cmd("danh", "Không kích", () => (no ? h.toast(no) : h.aimStrike(id)), { c: "chinh", no, mo: "Chọn mục tiêu, hoặc một chỗ bất kỳ." }), cmd("mat", "Trinh sát", () => (no ? h.toast(no) : h.aimLook(id)), { no, mo: "Cử máy bay tới nhìn một chỗ rồi về. Muốn chọn từng chiếc thì mở bảng Không quân." }), cmd("bay", "Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), { no, mo: "Tiêm kích bay vòng che một vùng." }));
     const back = h.canRecall(id) ? "" : "Không có máy bay nào để gọi về.";
     lenh.append(cmd("rut", "Gọi về", () => (back ? h.toast(back) : h.recall(id)), { no: back, mo: "Bỏ đợt đang bay, thôi canh trời." }));
   }
@@ -162,7 +161,7 @@ export function struct(h: Hud, i: number): HTMLElement[] {
 function strikes(h: Hud, t: { x: number; z: number; name: string; struct?: number }): HTMLElement[] {
   const { w, me } = h.d;
   const L: HTMLElement[] = [];
-  for (const k of w.air.wings) if (k.side === me && !k.dead) L.push(tile({ pic: pic("valk"), cap: shortName(k.name), no: k.strike ? "Đang có một đợt trên trời." : "", mo: mota(`${k.name} ném bom`, "Xem trước đường bay và khả năng mất máy bay."), f: () => h.strike(k.id, t) }));
+  for (const k of w.air.wings) if (k.side === me && !k.dead) L.push(tile({ pic: pic("valk"), cap: shortName(k.name), mo: mota(`${k.name} ném bom`, "Xem trước đường bay và khả năng mất máy bay."), f: () => h.strike(k.id, t) }));
   if (h.hasArsenal() && t.struct !== undefined)
     for (const n of [2, 4]) {
       const no = w.air.whyNoCruise(me, n);

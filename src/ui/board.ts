@@ -36,6 +36,8 @@ export interface Aim {
   spots?: () => { x: number; z: number }[];
   /** có hàm này thì kéo một ngón là vẽ đường chứ không phải kéo bàn */
   draw?: (pts: Pt[]) => void;
+  /** đường của máy bay: vẽ ở tầng bay, để nét vẽ, con trỏ và máy bay trùng nhau trên màn hình */
+  sky?: boolean;
   /** đích của đường đang vẽ */
   goal?: P2;
   cancel?: () => void;
@@ -99,7 +101,7 @@ export class Board {
   /** lời tướng nổi cạnh ký hiệu */
   bubbles: { d: number; text: string; t: number }[] = [];
   /** tờ đang mở: vẽ mũi tên của nó */
-  paper: { line?: Pt[]; x: number; z: number; color?: string } | null = null;
+  paper: { line?: Pt[]; x: number; z: number; color?: string; sky?: boolean } | null = null;
   focus: { x: number; z: number } | null = null;
   me: Side = 0;
   reveal = false;
@@ -229,6 +231,15 @@ export class Board {
     };
     draw("#10191fa8", width + 3, h + 4);
     draw(color, width, h);
+  }
+  /** Nét của đường bay, ở đúng tầng máy bay bay. `down` thì quãng cuối chúc dần xuống mặt đất, như bom rơi. */
+  private flight(L: readonly Pt[], down = true): { x: number; y: number }[] {
+    const e = L[L.length - 1];
+    return L.map((q) => {
+      const k = down ? Math.min(1, Math.hypot(q[0] - e[0], q[1] - e[1]) / 45) : 1;
+      const y = this.w.map.ground(q[0], q[1]);
+      return this.cam.screen(q[0], y + (this.w.air.height(q[0], q[1]) - y) * k, q[1]);
+    });
   }
   /** Mũi tên cong nhẹ giữa hai chỗ. */
   private bow(a: P2, b: P2, color: string, width: number, dash: number[] = []): void {
@@ -588,8 +599,12 @@ export class Board {
         }
     }
     for (const k of w.air.wings) {
-      if (!k.strike || (k.side !== this.me && !this.reveal)) continue;
-      for (const l of k.strike.lines) this.arrow(l.pts.map((q) => cam.screen(q[0], 14, q[1])), l.kind === "sead" ? "#ffd27a" : "#a9d7ff", 2.4, [9, 6]);
+      if (k.side !== this.me && !this.reveal) continue;
+      for (const D of k.strikes) {
+        if (D.i >= 3) continue;
+        for (const l of D.lines) this.arrow(this.flight(l.pts), l.kind === "sead" ? "#ffd27a" : "#a9d7ff", 2.4, [9, 6]);
+      }
+      for (const m of k.planes) if (m.state !== "gone" && m.job?.k === "scout" && !m.job.until) this.arrow(this.flight(m.job.line, false), "#9be0c4", 2.4, [9, 6]);
     }
     for (const s of w.recon.sights[this.me].values()) this.foeMark(L, s, lift);
     if (this.reveal) for (const d of w.divs) if (d.side !== this.me && !d.dead) this.divMark(L, d, lift, near);
@@ -966,7 +981,13 @@ export class Board {
     if (p.line && p.line.length > 1) {
       const a = p.line[0];
       const b = p.line[p.line.length - 1];
-      if (p.line.length > 2) this.arrow(p.line.map((q) => this.s(q[0], q[1], 2)), p.color ?? "#ece5d0", 5, [12, 7]);
+      if (p.sky) {
+        this.disc(b[0], b[1], 10);
+        this.g.strokeStyle = p.color ?? "#ece5d0";
+        this.g.lineWidth = 3;
+        this.g.stroke();
+        this.arrow(this.flight(p.line), p.color ?? "#ece5d0", 5, [12, 7]);
+      } else if (p.line.length > 2) this.arrow(p.line.map((q) => this.s(q[0], q[1], 2)), p.color ?? "#ece5d0", 5, [12, 7]);
       else this.bow({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }, "#ece5d0", 6, [12, 7]);
     } else {
       this.disc(p.x, p.z, 24);
@@ -1125,7 +1146,14 @@ export class Board {
         g.strokeStyle = c;
         g.stroke();
       }
-      if (this.trail.length > 1) this.arrow(this.trail.map((q) => this.s(q[0], q[1], 2)), c, 5);
+      if (this.trail.length > 1) this.arrow(aim.sky ? this.flight(this.trail, false) : this.trail.map((q) => this.s(q[0], q[1], 2)), c, 5);
+      if (this.hover) {
+        g.beginPath();
+        g.arc(this.hover.x, this.hover.y, 7, 0, 7);
+        g.lineWidth = 2.5;
+        g.strokeStyle = c;
+        g.stroke();
+      }
       return;
     }
     const h = this.hover ?? { x: this.W / 2, y: this.H / 2 };
