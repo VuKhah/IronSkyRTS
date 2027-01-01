@@ -13,14 +13,14 @@ import { repBand } from "../sim/provinces";
 import { RECON, SIZE_NAME } from "../sim/recon";
 import type { Division } from "../sim/types";
 import { CARGO_NAME, RIDES } from "../sim/supply";
-import { btn, el, esc, ic, mmss, mota, num, tile } from "./dom";
+import { btn, cmd, el, esc, ic, mmss, mota, num, tile } from "./dom";
 import { placeOf, SURE_COLOR } from "./desk";
 import type { Hud } from "./hud";
 import { CARGO_ICON } from "./icons";
 import { pic } from "./pics";
 import { face } from "./portrait";
 
-export type TabId = "ky" | "quan" | "hau" | "tinh" | "chieu" | "xay" | "nuoc" | "tin" | "lop";
+export type TabId = "bay" | "ky" | "quan" | "hau" | "tinh" | "chieu" | "xay" | "nuoc" | "tin" | "lop";
 export interface Tab {
   id: TabId;
   icon: string;
@@ -252,5 +252,38 @@ export const TABS: Tab[] = [
   },
   {
     id: "lop", icon: "lop", name: "Lớp bản đồ", short: "Lớp", about: "Bật tắt giao thông, đơn vị, tầm nhìn.", show: (h) => h.thin, count: () => 0, body: (h) => [grid("bon-cot", h.layers())]
+  },
+  // thêm mục mới thì để cuối: lời chỉ dẫn trong các màn gọi mục theo số thứ tự
+  {
+    id: "bay", icon: "bay", name: "Không quân", short: "K. quân", about: "Chỉ định không kích, canh trời, gọi về. Phím B.", show: (h) => h.d.w.air.wings.some((k) => k.side === h.d.me && !k.dead), count: () => 0,
+    body: (h) => {
+      const { w, me } = h.d;
+      const out: HTMLElement[] = [];
+      for (const k of w.air.wings) {
+        if (k.side !== me || k.dead) continue;
+        const now = k.strike ? `Đánh ${k.strike.aim.name}: ${k.strike.phase.toLowerCase()}` : k.cap ? `Canh trời ở ${placeOf(w, k.cap.x, k.cap.z)}, còn ${mmss(k.cap.until - w.t)}` : w.air.stuck(k) || k.doing;
+        const card = el("div", "kd-o");
+        const head = btn(`${face(k.general, 36)}<span><b>${shortName(k.name)}</b><small>${esc(now)}</small></span>`, () => h.select({ k: "wing", id: k.id }, true), "dau-kd", mota(k.name, `${k.general}. Bấm để tới sân bay.`));
+        const may = el("div", "hai-may");
+        for (const [kind, name, about] of [["valk", "Valkyrie", "Ném bom."], ["falcon", "Falcon", "Tiêm kích, dập phòng không, canh trời."]] as const) {
+          const of = k.planes.filter((p) => p.kind === kind && p.ok).length;
+          const e = el("div", "loai-may", `${pic(kind)}<b>${w.air.ready(k, kind).length}<small>/${of}</small></b>`);
+          e.dataset.mo = mota(name, `${about} ${w.air.ready(k, kind).length} chiếc sẵn sàng trên tổng số ${of}.`);
+          may.append(e);
+        }
+        const no = w.air.stuck(k);
+        const no1 = no || (k.strike ? "Đang có một đợt trên trời. Chờ họ về đã." : w.air.ready(k, "valk").length ? "" : k.planes.some((p) => p.kind === "valk" && p.ok) ? "Máy bay ném bom chưa sẵn sàng." : "Không đoàn này không còn máy bay ném bom.");
+        const back = h.canRecall(k.id) ? "" : "Không có máy bay nào để gọi về.";
+        const L = el("div", "ba-lenh");
+        L.append(
+          cmd("danh", "Không kích", () => (no1 ? h.toast(no1) : h.aimStrike(k.id)), { c: "chinh", no: no1, mo: "Chọn mục tiêu, số máy bay, và đường bay nếu muốn tự vẽ." }),
+          cmd("khien", "Canh trời", () => (no ? h.toast(no) : h.aimCap(k.id)), { no, mo: "Tiêm kích bay vòng che một vùng." }),
+          cmd("rut", "Gọi về", () => (back ? h.toast(back) : h.recall(k.id)), { no: back, mo: "Bỏ đợt đang bay, thôi canh trời. Bom đã thả thì không gọi lại được." })
+        );
+        card.append(head, may, L);
+        out.push(card);
+      }
+      return out;
+    }
   }
 ];

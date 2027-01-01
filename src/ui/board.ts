@@ -32,6 +32,12 @@ export interface Aim {
   /** chữ dưới con trỏ */
   label?: (x: number, z: number, prov: number) => string;
   pick(x: number, z: number, prov: number): void;
+  /** những thứ đánh được, sáng lên trên bàn để khỏi phải dò */
+  spots?: () => { x: number; z: number }[];
+  /** có hàm này thì kéo một ngón là vẽ đường chứ không phải kéo bàn */
+  draw?: (pts: Pt[]) => void;
+  /** đích của đường đang vẽ */
+  goal?: P2;
   cancel?: () => void;
 }
 /** Lệnh đã ra nhưng lõi chưa nhận (đang tạm dừng): vẽ nét đứt để người chơi biết là đã ghi. */
@@ -84,6 +90,8 @@ export class Board {
   /** tàu đang chọn trong hạm đội, -1 là cả đội */
   pickShip = -1;
   aim: Aim | null = null;
+  /** đường đang vẽ dở bằng tay */
+  trail: Pt[] = [];
   /** con trỏ (điểm ảnh); null khi không có chuột */
   hover: { x: number; y: number } | null = null;
   pending: Pending[] = [];
@@ -91,7 +99,7 @@ export class Board {
   /** lời tướng nổi cạnh ký hiệu */
   bubbles: { d: number; text: string; t: number }[] = [];
   /** tờ đang mở: vẽ mũi tên của nó */
-  paper: { line?: Pt[]; x: number; z: number } | null = null;
+  paper: { line?: Pt[]; x: number; z: number; color?: string } | null = null;
   focus: { x: number; z: number } | null = null;
   me: Side = 0;
   reveal = false;
@@ -958,7 +966,7 @@ export class Board {
     if (p.line && p.line.length > 1) {
       const a = p.line[0];
       const b = p.line[p.line.length - 1];
-      if (p.line.length > 2) this.arrow(p.line.map((q) => this.s(q[0], q[1], 2)), "#ece5d0", 5, [12, 7]);
+      if (p.line.length > 2) this.arrow(p.line.map((q) => this.s(q[0], q[1], 2)), p.color ?? "#ece5d0", 5, [12, 7]);
       else this.bow({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }, "#ece5d0", 6, [12, 7]);
     } else {
       this.disc(p.x, p.z, 24);
@@ -1075,6 +1083,21 @@ export class Board {
   // ---------- đang ngắm ----------
   private drawAim(): void {
     const { g, aim } = this;
+    if (aim?.spots) {
+      const k = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 4);
+      const c = aim.color ?? "#ece5d0";
+      for (const q of aim.spots()) {
+        const p = this.s(q.x, q.z, 2);
+        if (!this.on(p)) continue;
+        g.beginPath();
+        g.arc(p.x, p.y, 17 + k * 4, 0, 7);
+        g.fillStyle = `${c}30`;
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeStyle = c;
+        g.stroke();
+      }
+    }
     if (!aim?.prov) return;
     const at = this.hover ? this.cam.pick(this.hover.x, this.hover.y) : null;
     const now = at && this.w.map.inside(at.x, at.z) ? this.w.map.provAt(at.x, at.z) : 255;
@@ -1094,6 +1117,17 @@ export class Board {
   private drawCursor(): void {
     const { g, aim } = this;
     if (!aim) return;
+    if (aim.draw) {
+      const c = aim.color ?? "#ece5d0";
+      if (aim.goal) {
+        this.disc(aim.goal.x, aim.goal.z, 10);
+        g.lineWidth = 3;
+        g.strokeStyle = c;
+        g.stroke();
+      }
+      if (this.trail.length > 1) this.arrow(this.trail.map((q) => this.s(q[0], q[1], 2)), c, 5);
+      return;
+    }
     const h = this.hover ?? { x: this.W / 2, y: this.H / 2 };
     const at = this.cam.pick(h.x, h.y);
     if (!at || !this.w.map.inside(at.x, at.z)) return;

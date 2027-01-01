@@ -93,23 +93,26 @@ describe("xe và bộ binh", () => {
     expect(b.man.hp).toBe(0);
   });
   it("cả trận: không xe nào chồng lên lính đang đứng, không ai bị đẩy vọt đi", () => {
-    const w = new World({ map: FIELD, seed: 7 });
-    addDivision(w, { side: 0, template: "mixed", name: "SĐ1", general: "Pincer", x: 120, z: 160, prov: 0 });
-    addDivision(w, { side: 1, template: "mixed", name: "SĐ2", general: "Bulwark", x: 390, z: 160, prov: 1 });
-    orderAttack(w, w.divs[0], 1);
+    // gộp ba trận: một trận riêng lẻ dao động quá nhiều quanh ngưỡng
     let over = 0;
     let fast = 0;
     let all = 0;
-    for (let i = 0; i < 1500; i++) {
-      w.step();
-      w.ev.length = 0;
-      const M = w.units.filter((u) => u.kind === "inf" && u.up && u.ride === -1 && !(u.cover && u.cover.hole));
-      const C = w.units.filter((u) => u.vehicle && u.hp > 0 && u.alt < 1);
-      for (const m of M) {
-        all++;
-        const st = Math.sqrt((m.x - m.px) ** 2 + (m.z - m.pz) ** 2);
-        if (st > 0.95 && st < 6) fast++;
-        for (const c of C) if (Math.abs(c.v) > 1.5 && Math.abs(c.x - m.x) < 4 && Math.abs(c.z - m.z) < 4 && inside(c, m)) over++;
+    for (const seed of [7, 8, 9]) {
+      const w = new World({ map: FIELD, seed });
+      addDivision(w, { side: 0, template: "mixed", name: "SĐ1", general: "Pincer", x: 120, z: 160, prov: 0 });
+      addDivision(w, { side: 1, template: "mixed", name: "SĐ2", general: "Bulwark", x: 390, z: 160, prov: 1 });
+      orderAttack(w, w.divs[0], 1);
+      for (let i = 0; i < 1500; i++) {
+        w.step();
+        w.ev.length = 0;
+        const M = w.units.filter((u) => u.kind === "inf" && u.up && u.ride === -1 && !(u.cover && u.cover.hole));
+        const C = w.units.filter((u) => u.vehicle && u.hp > 0 && u.alt < 1);
+        for (const m of M) {
+          all++;
+          const st = Math.sqrt((m.x - m.px) ** 2 + (m.z - m.pz) ** 2);
+          if (st > 0.95 && st < 6) fast++;
+          for (const c of C) if (Math.abs(c.v) > 1.5 && Math.abs(c.x - m.x) < 4 && Math.abs(c.z - m.z) < 4 && inside(c, m)) over++;
+        }
       }
     }
     expect(over / all).toBeLessThan(0.0002);

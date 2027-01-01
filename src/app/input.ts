@@ -21,7 +21,17 @@ export function listen(b: Battle): () => void {
     clearTimeout(hold);
     hold = 0;
   };
+  /** đang vẽ đường bay bằng ngón này */
+  let pen = false;
+  const ink = (x: number, y: number): void => {
+    const p = b.cam.pick(x, y);
+    const T = b.board.trail;
+    const l = T[T.length - 1];
+    if (p && (!l || Math.hypot(p.x - l[0], p.z - l[1]) > 6)) T.push([p.x, p.z]);
+  };
   const endDraw = (): void => {
+    pen = false;
+    b.board.trail = [];
     if (drawing) b.board.aim = null;
     drawing = false;
     grab = -1;
@@ -40,6 +50,12 @@ export function listen(b: Battle): () => void {
       const [p, q] = [...F.values()];
       gap = Math.hypot(p.x - q.x, p.y - q.y);
       p.moved = q.moved = true;
+      return;
+    }
+    if (F.size === 1 && ev.button === 0 && b.board.aim?.draw) {
+      pen = true;
+      b.board.trail = [];
+      ink(x, y);
       return;
     }
     if (F.size === 1 && ev.button === 0 && !b.board.aim && !b.hud.busy && !b.ended) grab = b.board.grab(x, y);
@@ -88,7 +104,8 @@ export function listen(b: Battle): () => void {
       }
     }
     if (!f.moved || held) return;
-    if (drawing) b.board.hover = { x, y };
+    if (pen) ink(x, y);
+    else if (drawing) b.board.hover = { x, y };
     else {
       b.cam.pan(x - f.x, y - f.y);
       b.root.classList.add("keo");
@@ -103,6 +120,13 @@ export function listen(b: Battle): () => void {
     b.root.classList.remove("keo");
     if (!f) return;
     const [x, y] = at(ev);
+    if (pen) {
+      const T = b.board.trail;
+      endDraw();
+      if (ev.type === "pointerup" && f.moved) b.board.aim?.draw?.(T);
+      else if (ev.type === "pointerup") b.tap(x, y);
+      return;
+    }
     if (drawing) {
       const d = b.w.divs[grab];
       endDraw();

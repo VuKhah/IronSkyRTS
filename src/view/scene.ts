@@ -409,7 +409,10 @@ export class BattleScene {
     this.r.autoClear = true;
   }
   private readonly shotSeen = new Map<number, number>();
-  /** Đạn cầu vồng đang bay: để lại vệt mảnh để mắt theo được. */
+  /**
+   * Đạn bắn vòng cầu. Rocket, và pháo bắn xa, bay cao hơn tầm nhìn: chỉ thấy lúc vọt lên và lúc cắm xuống, đoạn giữa trống.
+   * Giờ nổ là của lõi; ở đây chỉ chia quãng thời gian đó thành ba đoạn.
+   */
   private rounds(dt: number): void {
     void dt;
     for (const p of this.w.rounds) {
@@ -420,9 +423,26 @@ export class BattleScene {
       this.a.set(p.x0, this.w.map.ground(p.x0, p.z0) + 3, p.z0);
       this.b.set(p.x, this.w.map.ground(p.x, p.z), p.z);
       const rk = p.kind === "rocket" || p.kind === "cruise";
+      if (p.kind === "rocket" || (p.kind !== "naval" && p.kind !== "cruise" && !p.small && d > 90)) {
+        this.loft(d, left, rk);
+        continue;
+      }
       this.fx.tracers.push({ a: this.a.clone(), b: this.b.clone(), t: 0, T: left, arc: d * (rk ? 0.14 : 0.2), len: rk ? 1.6 : 1.1, r: p.kind === "naval" ? 0.2 : 0.11, color: rk ? [12, 6, 2] : [5, 3.6, 2], smoke: rk ? 14 : 0, acc: 0 });
     }
     if (this.shotSeen.size > 600) this.shotSeen.clear();
+  }
+  /** Hai đoạn nhìn thấy của một viên bay cao, từ this.a tới this.b. */
+  private loft(d: number, left: number, rk: boolean): void {
+    const { a, b, fx } = this;
+    const high = Math.max(46, this.camera.span * 0.55);
+    const up = Math.min(rk ? 0.95 : 0.4, left * 0.4);
+    const down = Math.min(rk ? 0.5 : 0.36, left * 0.4);
+    const kx = (b.x - a.x) / (d || 1);
+    const kz = (b.z - a.z) / (d || 1);
+    const s = Math.min(d * 0.3, high * 0.5);
+    const look = { arc: 0, len: rk ? 2.6 : 1.6, r: rk ? 0.14 : 0.11, color: (rk ? [14, 7, 2] : [6, 4, 2]) as [number, number, number], acc: 0 };
+    fx.tracers.push({ ...look, a: a.clone(), b: new THREE.Vector3(a.x + kx * s, a.y + high, a.z + kz * s), t: 0, T: up, smoke: rk ? 30 : 0, fade: 1 });
+    fx.tracers.push({ ...look, a: new THREE.Vector3(b.x - kx * s * 0.5, b.y + high, b.z - kz * s * 0.5), b: b.clone(), t: down - left, T: down, smoke: rk ? 12 : 0, fade: -1 });
   }
   private readonly M = new THREE.Matrix4();
   private readonly T = new THREE.Matrix4();

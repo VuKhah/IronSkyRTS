@@ -321,7 +321,7 @@ export class Battle implements Desk {
       return e.preventDefault();
     }
     const act: Record<string, () => void> = {
-      Digit1: () => this.pace(1), Digit2: () => this.pace(2), Digit3: () => this.pace(4), KeyC: () => hud.flip(),
+      Digit1: () => this.pace(1), Digit2: () => this.pace(2), Digit3: () => this.pace(4), KeyC: () => hud.flip(), KeyB: () => hud.flipAir(),
       KeyG: () => this.toggle("net"), KeyU: () => this.toggle("units"), KeyV: () => this.toggle("see"), KeyF: () => this.turn(), Enter: () => hud.key("sign"), Tab: () => this.next()
     };
     if (act[k] && !e.repeat) {

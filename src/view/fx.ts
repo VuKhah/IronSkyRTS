@@ -54,6 +54,8 @@ export interface Tracer {
   color: [number, number, number];
   smoke: number;
   acc: number;
+  /** 1: mờ dần rồi mất (đang vọt lên khuất tầm nhìn); -1: hiện dần (đang rơi xuống) */
+  fade?: 1 | -1;
 }
 interface Ring {
   x: number;
@@ -322,16 +324,18 @@ export class Fx {
     this.bits = this.bits.filter((o) => o.t < o.dai);
     for (const d of this.tracers) {
       d.t += dt;
+      if (d.t < 0) continue; // chưa tới lúc hiện
       const u = Math.min(1, d.t / d.T);
+      const q = d.fade ? 1 - (d.fade > 0 ? u : 1 - u) ** 3 : 1;
       P.lerpVectors(d.a, d.b, u);
       P.y += d.arc * 4 * u * (1 - u);
       this.D.subVectors(d.b, d.a);
       this.D.y += d.arc * 4 * (1 - 2 * u);
       this.D.normalize();
-      this.M.compose(P, this.Q.setFromUnitVectors(this.S.set(0, 0, 1), this.D), new THREE.Vector3(d.r * this.scale, d.r * this.scale, d.len));
+      this.M.compose(P, this.Q.setFromUnitVectors(this.S.set(0, 0, 1), this.D), new THREE.Vector3(d.r * this.scale * q, d.r * this.scale * q, d.len * q));
       put(d.color[0], d.color[1], d.color[2]);
       if (d.smoke) {
-        d.acc += dt * d.smoke * this.density;
+        d.acc += dt * d.smoke * this.density * q;
         while (d.acc > 1) {
           d.acc--;
           this.puff({ x: P.x - this.D.x * rnd() * 2, y: P.y - this.D.y * rnd() * 2, z: P.z - this.D.z * rnd() * 2, vx: h() * 0.6, vy: 0.2, vz: h() * 0.6, r0: 0.35, r1: 1.4, dai: 1.6 + rnd() * 0.8, c: [0.42, 0.41, 0.39], a: 0.42, n: 0.5, ng: 0.25 });

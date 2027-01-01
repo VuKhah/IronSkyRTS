@@ -7,7 +7,7 @@ import { addStruct } from "./bases";
 import type { Treaty } from "./diplomacy";
 import { dist, len } from "./fmath";
 import { orderAttack, orderHold, orderRetreat } from "./general";
-import type { StructKind } from "./mapdef";
+import type { Pt, StructKind } from "./mapdef";
 import type { Division, Side } from "./types";
 import type { World } from "./world";
 
@@ -26,7 +26,8 @@ export type Order =
   | { k: "scout"; id: number; act: "go" | "mine"; x?: number; z?: number }
   | { k: "spy" }
   | { k: "counter"; prov: number }
-  | { k: "strike"; wing: number; x: number; z: number; struct?: number; bridge?: number; ship?: number; force?: boolean }
+  | { k: "strike"; wing: number; x: number; z: number; struct?: number; bridge?: number; ship?: number; force?: boolean; n?: number; path?: Pt[] }
+  | { k: "recall"; wing: number }
   | { k: "cap"; wing: number; x: number; z: number }
   | { k: "cruise"; x: number; z: number; n: number; struct?: number; ship?: number; bridge?: number }
   | { k: "build"; kind: StructKind; x: number; z: number }
@@ -179,7 +180,11 @@ export function apply(w: World, side: Side, o: Order): string {
       if (s && s.side === side) return "Đó là công trình của ta.";
       if (s && w.peace.has(s.nation)) return "Không đánh nước đang đứng ngoài.";
       const b = o.bridge !== undefined ? w.map.bridges[o.bridge] : null;
-      return w.air.order(K, { x: s?.x ?? b?.x ?? o.x, z: s?.z ?? b?.z ?? o.z, name: s?.name ?? b?.name ?? w.provs[w.map.provAt(o.x, o.z)]?.name ?? "mục tiêu", struct: o.struct, bridge: o.bridge, ship: o.ship }, o.force);
+      return w.air.order(K, { x: s?.x ?? b?.x ?? o.x, z: s?.z ?? b?.z ?? o.z, name: s?.name ?? b?.name ?? w.provs[w.map.provAt(o.x, o.z)]?.name ?? "mục tiêu", struct: o.struct, bridge: o.bridge, ship: o.ship }, o.force, { n: o.n, path: o.path });
+    }
+    case "recall": {
+      const K = w.air.wings[o.wing];
+      return K && K.side === side && !K.dead ? w.air.recall(K) : "Không có không đoàn này.";
     }
     case "cap": {
       const K = w.air.wings[o.wing];

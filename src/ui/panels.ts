@@ -132,6 +132,8 @@ export function wing(h: Hud, id: number): HTMLElement[] {
     const no = w.air.stuck(K) || "";
     const no1 = no || (K.strike ? "Đang có một đợt trên trời. Chờ họ về đã." : "");
     lenh.append(cmd("danh", "Không kích", () => (no1 ? h.toast(no1) : h.aimStrike(id)), { c: "chinh", no: no1, mo: "Chọn công trình, cầu, hay quân đang thấy." }), cmd("bay", "Canh trời", () => (no ? h.toast(no) : h.aimCap(id)), { no, mo: "Tiêm kích bay vòng che một vùng." }));
+    const back = h.canRecall(id) ? "" : "Không có máy bay nào để gọi về.";
+    lenh.append(cmd("rut", "Gọi về", () => (back ? h.toast(back) : h.recall(id)), { no: back, mo: "Bỏ đợt đang bay, thôi canh trời." }));
   }
   const R = w.air.runway(K);
   return [head(K.general, all), ...h.call(K), ten, col("m doi-may", [craft("falcon", "Falcon", "Tiêm kích, dập phòng không."), craft("valk", "Valkyrie", "Ném bom.")]), lenh, col("m m-con", [h.minimap(R.x, R.z)])];

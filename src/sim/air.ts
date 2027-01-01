@@ -54,6 +54,8 @@ export interface StrikePlan {
   form: P2;
   ip: P2;
   out: P2;
+  /** các điểm Tư lệnh vẽ, bay qua hết rồi mới tới điểm vào; rỗng là tướng tự chọn đường */
+  via: P2[];
   bombers: number[];
   sead: { plane: number; key: number }[];
   guards: number[];
@@ -62,8 +64,17 @@ export interface StrikePlan {
   n: number;
   block: Threat[];
 }
+/** Điều Tư lệnh tự quyết: mấy chiếc ném bom, bay đường nào. Bỏ trống thì để tướng. */
+export interface Wish {
+  n?: number;
+  path?: readonly Pt[];
+}
 export interface Strike extends StrikePlan {
   i: number;
+  /** đang tới điểm vẽ thứ mấy */
+  leg: number;
+  /** quá chừng này giây mà chưa ném thì bỏ đợt */
+  patience: number;
   phase: string;
   t0: number;
   phaseAt: number;
@@ -343,13 +354,27 @@ export class Air {
       return Math.abs(x * hx + z * hz) < 25 + more && l > -(n > 2 ? 20 : 9) - more && l < (n > 1 ? 20 : 9) + more;
     });
   }
+  /** Lọc đường người chơi vẽ: bỏ điểm hỏng, kéo về trong rìa, bỏ điểm quá sát nhau và những điểm đã lọt vào đoạn lao cuối. */
+  private route(path: readonly Pt[] | undefined, home: P2, aim: P2): P2[] {
+    const { w } = this;
+    const L: P2[] = [];
+    for (const q of (path ?? []).slice(0, 24)) {
+      if (!Number.isFinite(q[0]) || !Number.isFinite(q[1])) continue;
+      const p = { x: clamp(q[0], -40, w.map.w + 40), z: clamp(q[1], -40, w.map.h + 40) };
+      if (!L.length || dist(L[L.length - 1], p) > 30) L.push(p);
+    }
+    while (L.length && dist(L[0], home) < 60) L.shift();
+    while (L.length && dist(L[L.length - 1], aim) < 100) L.pop();
+    return L;
+  }
   /** Soạn một đợt: thử 16 hướng vào, chọn đường ít bị bắn nhất; còn bệ nào chắn đường thì cử tiêm kích đi dập trước. */
-  plan(K: Wing, aim: Aim, all = false): StrikePlan {
+  plan(K: Wing, aim: Aim, all = false, wish: Wish = {}): StrikePlan {
     const { w } = this;
     const T = spec(K);
-    const V = this.ready(K, "valk");
+    const have = this.ready(K, "valk");
+    const V = wish.n !== undefined && Number.isFinite(wish.n) ? have.slice(0, Math.max(1, Math.round(wish.n))) : have;
     const F = this.ready(K, "falcon");
-    const no = (why: string): StrikePlan => ({ ok: false, why, blind: false, aim, hx: 0, hz: 1, form: aim, ip: aim, out: aim, bombers: [], sead: [], guards: [], loss: 9, n: 1, block: [] });
+    const no = (why: string): StrikePlan => ({ ok: false, why, blind: false, aim, hx: 0, hz: 1, form: aim, ip: aim, out: aim, via: [], bombers: [], sead: [], guards: [], loss: 9, n: 1, block: [] });
     const stuck = this.stuck(K);
     if (stuck) return no(stuck);
     if (!V.length) return no("Máy bay ném bom chưa sẵn sàng.");
@@ -357,16 +382,26 @@ export class Air {
     const R = this.runway(K);
     const home = { x: R.x, z: R.z };
     const far = dist(home, aim) || 1;
-    const form = { x: home.x + ((aim.x - home.x) / far) * Math.min(90, far * 0.3), z: home.z + ((aim.z - home.z) / far) * Math.min(90, far * 0.3) };
+    // có đường vẽ thì tập hợp ngay trên đoạn đầu của đường đó, khỏi phải vòng ngược lại
+    const via = this.route(wish.path, home, aim);
+    const to = via[0] ?? aim;
+    const k = via[0] ? Math.min(90, dist(home, to) * 0.8) / dist(home, to) : Math.min(90, far * 0.3) / far;
+    const form = { x: home.x + (to.x - home.x) * k, z: home.z + (to.z - home.z) * k };
     const soft = aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined && !aim.spot;
     const foes = soft ? w.foes(K.side, aim.x, aim.z, 20, 10) : [];
     let best: { d: number; near: number; hx: number; hz: number; ip: P2; out: P2; ex: number[] } | null = null;
     const pad = 60;
-    for (let i = 0; i < 16; i++) {
+    // có đường vẽ thì chỉ có một hướng vào: từ điểm vẽ cuối thẳng tới mục tiêu
+    const last = via[via.length - 1];
+    for (let i = 0; i < (last ? 1 : 16); i++) {
       const g = (i * 3.14159265) / 8;
       let hx = dsin(g);
       let hz = dcos(g);
-      if (aim.bridge !== undefined) {
+      if (last) {
+        const l = dist(last, aim);
+        hx = (aim.x - last.x) / l;
+        hz = (aim.z - last.z) / l;
+      } else if (aim.bridge !== undefined) {
         // cầu: bay dọc theo cầu thì cả dải bom đều trúng
         const b = w.map.bridges[aim.bridge];
         const s = i % 2 ? -1 : 1;
@@ -380,8 +415,11 @@ export class Air {
       }
       const ip = { x: aim.x - hx * 115, z: aim.z - hz * 115 };
       const out = { x: aim.x + hx * 75, z: aim.z + hz * 75 };
-      if (ip.x < -pad || ip.x > w.map.w + pad || ip.z < -pad || ip.z > w.map.h + pad) continue;
-      const pts = [form, ip, aim, out, { x: (out.x + home.x) / 2, z: clamp((out.z + home.z) / 2 + (out.z < aim.z ? -40 : 40), -40, w.map.h + 40) }, home];
+      if (last) {
+        ip.x = clamp(ip.x, -pad, w.map.w + pad);
+        ip.z = clamp(ip.z, -pad, w.map.h + pad);
+      } else if (ip.x < -pad || ip.x > w.map.w + pad || ip.z < -pad || ip.z > w.map.h + pad) continue;
+      const pts = [form, ...via, ip, aim, out, { x: (out.x + home.x) / 2, z: clamp((out.z + home.z) / 2 + (out.z < aim.z ? -40 : 40), -40, w.map.h + 40) }, home];
       const ex = this.expose(pts, L);
       let along = 0;
       for (const e of foes) along += Math.abs((e.x - aim.x) * hx + (e.z - aim.z) * hz) - Math.abs((e.x - aim.x) * hz - (e.z - aim.z) * hx);
@@ -404,14 +442,16 @@ export class Air {
     const loss = V.length * (1 - dexp(-risk * 0.42)) + sead.length * 0.12;
     // chưa ai nhìn quanh mục tiêu thì con số tổn thất chỉ là đoán: phải nói thẳng với người ký
     const blind = w.recon.looked(K.side, aim) < w.t - 150 && !w.near(K.side, aim.x, aim.z, 90).length;
-    return { ok: loss / n <= (T.airLoss ?? 0.25), why: "Phòng không quá dày.", blind, aim, hx: best.hx, hz: best.hz, form, ip: best.ip, out: best.out, bombers: V.map((m) => m.id), sead, guards, loss, n, block: block.map((o) => o.p) };
+    return { ok: loss / n <= (T.airLoss ?? 0.25), why: "Phòng không quá dày.", blind, aim, hx: best.hx, hz: best.hz, form, ip: best.ip, out: best.out, via, bombers: V.map((m) => m.id), sead, guards, loss, n, block: block.map((o) => o.p) };
   }
   start(K: Wing, P: StrikePlan): boolean {
     if (K.strike || !P.bombers.length) return false;
     const { w } = this;
+    let extra = 0;
+    P.via.forEach((q, i) => (extra += dist(i ? P.via[i - 1] : P.form, q)));
     const D: Strike = {
-      ...P, aim: { ...P.aim }, i: 0, phase: "Cất cánh, tập hợp", t0: w.t, phaseAt: w.t, team: [...P.sead.map((d) => d.plane), ...P.bombers, ...P.guards], dropped: 0, moved: 0, hold: false, near: false, exploitAt: 0, load: null,
-      lines: [{ pts: [[P.form.x, P.form.z], [P.ip.x, P.ip.z], [P.aim.x, P.aim.z], [P.out.x, P.out.z]], kind: "air" }]
+      ...P, aim: { ...P.aim }, i: 0, leg: 0, patience: 95 + extra / 40, phase: "Cất cánh, tập hợp", t0: w.t, phaseAt: w.t, team: [...P.sead.map((d) => d.plane), ...P.bombers, ...P.guards], dropped: 0, moved: 0, hold: false, near: false, exploitAt: 0, load: null,
+      lines: [{ pts: [[P.form.x, P.form.z], ...P.via.map((q): Pt => [q.x, q.z]), [P.ip.x, P.ip.z], [P.aim.x, P.aim.z], [P.out.x, P.out.z]], kind: "air" }]
     };
     K.strike = D;
     K.proposal = null;
@@ -427,12 +467,12 @@ export class Air {
     }
     w.ev.push({ k: "plan", id: 1000 + K.id, side: K.side, text: "Không kích", x: P.aim.x, z: P.aim.z, who: K.general });
     const from = compass(-P.hx, -P.hz);
-    this.tellWing(K, P.sead.length ? `${P.sead.length} Falcon dập phòng không trước. ${P.bombers.length} Valkyrie chờ ngoài tầm, vào sau.` : `${P.bombers.length} Valkyrie cất cánh, vào từ phía ${from}.`, 6);
+    this.tellWing(K, P.sead.length ? `${P.sead.length} Falcon dập phòng không trước. ${P.bombers.length} Valkyrie chờ ngoài tầm, vào sau.` : `${P.bombers.length} Valkyrie cất cánh, ${P.via.length ? "bay đúng đường Tư lệnh vẽ" : `vào từ phía ${from}`}.`, 6);
     K.doing = `Không kích ${P.aim.name}`;
     return true;
   }
   /** Tư lệnh chỉ thẳng một mục tiêu. Trả về lý do nếu tướng từ chối. */
-  order(K: Wing, aim: Aim, force = false): string {
+  order(K: Wing, aim: Aim, force = false, wish: Wish = {}): string {
     if (K.strike) return "Đang có một đợt trên trời. Chờ họ về đã.";
     let q = aim;
     if (aim.struct === undefined && aim.bridge === undefined && aim.ship === undefined && !aim.spot) {
@@ -441,9 +481,24 @@ export class Air {
       if (!m) return "Chưa thấy địch ở đó. Ta không thả bom mò.";
       q = { ...m, name: aim.name };
     }
-    const P = this.plan(K, q, true);
+    const P = this.plan(K, q, true, wish);
     if (!P.ok && !(force && P.bombers.length)) return `${P.why}${P.bombers.length ? " Bay vào lúc này là mất cả đội." : ""}`;
     this.start(K, P);
+    return "";
+  }
+  /** Tư lệnh gọi về: bỏ đợt đang bay, thôi canh trời. Bom đã thả thì không gọi lại được. */
+  recall(K: Wing): string {
+    const { w } = this;
+    const D = K.strike;
+    const going = !!D && D.i < 3;
+    const up = K.planes.filter((m) => m.ok && (m.job?.k === "patrol" || m.job?.k === "chase") && m.state !== "home");
+    if (!going && !up.length && !K.cap) return "Không có máy bay nào để gọi về.";
+    K.cap = null;
+    K.restAt = Math.max(K.restAt, w.t + 60);
+    K.patrolAt = Math.max(K.patrolAt, w.t + 60);
+    for (const m of up) this.goHome(m);
+    if (going) this.abort(K, "Rõ! Bỏ đợt này, cả đội quay về!");
+    else this.tellWing(K, "Rõ! Gọi tiêm kích về.", 5);
     return "";
   }
   /** Vì sao chưa bắn được tên lửa hành trình; rỗng là bắn được. */
@@ -675,7 +730,7 @@ export class Air {
     } else if (m.state === "taxi") {
       m.state = "taxiin";
       m.job = null;
-    }
+    } else if (m.state === "roll") m.job = null; // đang lấy đà thì phải cất cánh xong mới vòng về được
   }
   private abort(K: Wing, text: string): void {
     const D = K.strike!;
@@ -714,12 +769,20 @@ export class Air {
     const f = K.side;
     if (D.i < 3) {
       if (!V.length) return this.abort(K, S.some((m) => m.kind === "valk" && m.ok) ? "Đội ném bom trúng đạn, phải quay về. Cả đội rút!" : "Mất cả đội ném bom. Những chiếc còn lại, về ngay!");
-      if (w.t - D.t0 > 95 && !D.dropped) return this.abort(K, "Chờ quá lâu rồi. Bỏ đợt này, quay về!");
+      if (w.t - D.t0 > D.patience && !D.dropped) return this.abort(K, "Chờ quá lâu rồi. Bỏ đợt này, quay về!");
       if (!D.dropped && lost / S.length > (spec(K).airLoss ?? 0.25)) return this.abort(K, `Mất ${lost} máy bay rồi. Bỏ đợt đánh, quay về!`);
       if (!this.aimOk(D)) return this.abort(K, "Mục tiêu không còn. Quay về.");
       if (D.i === 0) {
         if (S.every((m) => !m.ok || m.state === "fly") || w.t - D.t0 > 20) this.phase(D, 1, D.sead.length ? "Dập phòng không" : "Tới điểm vào");
       } else if (D.i === 1) {
+        if (D.leg < D.via.length) {
+          const q = D.via[D.leg];
+          const b = V[0];
+          const d = dist(b, q);
+          // điểm đã nằm ngang hông thì coi như qua: cố vòng lại chỉ lượn mãi quanh nó
+          if (d < 26 || (d < 60 && (q.x - b.x) * dsin(b.a) + (q.z - b.z) * dcos(b.a) < d * 0.35)) D.leg++;
+          return;
+        }
         const near = dist(V[0], D.ip) < 42;
         const done = D.sead.every((d) => !this.planes[d.plane].ok || this.planes[d.plane].fired > D.t0) || w.t - D.phaseAt > 40;
         D.near = near;
@@ -782,7 +845,7 @@ export class Air {
     if (S.every((m) => !m.ok || m.state === "refit" || m.state === "park" || m.state === "taxiin") || w.t - D.phaseAt > 120) {
       this.tellWing(K, lost ? `Về ${S.length - lost} chiếc, mất ${lost}.` : D.dropped ? "Đánh xong, về đủ cả đội." : "Về đủ, chưa thả quả nào.", 5);
       K.strike = null;
-      K.restAt = w.t + 18;
+      K.restAt = Math.max(K.restAt, w.t + 18);
     }
   }
   /** Trượt dải bom sang bên, tới, lui: phủ nhiều địch nhất mà không đè lên quân ta. Trả về số quân ta còn nằm dưới. */
@@ -878,6 +941,7 @@ export class Air {
     }
     if (!best || best.ex > 1.6) return false;
     D.moved++;
+    D.leg = D.via.length;
     D.aim = q;
     D.hx = best.hx;
     D.hz = best.hz;
@@ -1151,14 +1215,15 @@ export class Air {
     const b = V[0];
     const off = j ? (j % 2 ? 1 : -1) * 11 * Math.ceil(j / 2) : 0;
     if (D.i < 2) {
-      const c = D.i === 0 ? D.form : D.ip;
+      const leg = D.i === 1 ? D.via[D.leg] : undefined;
+      const c = leg ?? (D.i === 0 ? D.form : D.ip);
       if (j && b) {
         const tx = b.x + dcos(b.a) * off - dsin(b.a) * 8;
         const tz = b.z - dsin(b.a) * off - dcos(b.a) * 8;
         this.steer(m, tx + dsin(b.a) * 14, tz + dcos(b.a) * 14, { v: clamp(b.v + ((tx - m.x) * dsin(b.a) + (tz - m.z) * dcos(b.a)) * 0.9, 26, 64) });
         return;
       }
-      if (dist(m, c) > 40) this.steer(m, c.x, c.z, { v: 56 });
+      if (leg || dist(m, c) > 40) this.steer(m, c.x, c.z, { v: 56 });
       else this.circle(m, c, 36);
       return;
     }

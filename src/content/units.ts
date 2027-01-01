@@ -39,5 +39,6 @@ export const AUTOCANNON = { front: 2.2, side: 6, rear: 12 } as const;
 /** Tốc độ đạn. Đạn tăng gần như tức thì; tên lửa vác vai đủ chậm để mắt theo kịp; pháo bay vòng cung nên lâu hơn. */
 export const SHELL_SPEED = { gun: 260, at: 82 } as const;
 export const artyFlight = (d: number): number => 0.9 + d / 125;
-export const rocketFlight = (d: number): number => 1 + d / 150;
+/** Rocket vọt lên quá tầm nhìn rồi mới rơi: đủ lâu để thấy tách bạch lúc phóng, lúc im, lúc rơi. */
+export const rocketFlight = (d: number): number => 3.6 + d / 180;
 export const ROCKETS_PER_TRUCK = 16;
