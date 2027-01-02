@@ -1,0 +1,76 @@
+/**
+ * LUẬT VÁN CHƠI: chiếm đất, điểm, thắng thua, suất quân, danh tiếng, nước nhỏ. Mọi con số là số tạm.
+ * Dài: 1 là 10 m. Thời gian: giây. Tiền và tiếp tế: economy.ts.
+ */
+
+// ---------- chiếm đất ----------
+/** Đất trống cần 1 tiểu đoàn, đất có chủ cần NEED_ENEMY; đứng đủ TAKE_TIME giây. Căn cứ thì cần có bộ binh và BASE_TIME giây, đang cháy vì nhiệt hạch thì BASE_TIME_BURNT. */
+export const TAKE_TIME = 20;
+export const BASE_TIME = 30;
+export const BASE_TIME_BURNT = 15;
+export const NEED_FREE = 1;
+export const NEED_ENEMY = 3;
+/** Vòng chiếm đóng quanh trung tâm vùng: thành phố và cảng, các vùng khác. */
+export const PROV_R = { big: 26, small: 20 } as const;
+/** Tiểu đoàn được tính là đang chiếm khi còn hơn alive phần quân. */
+export const TAKE_ALIVE = 0.25;
+
+// ---------- điểm và thắng thua ----------
+export const PROV_VALUE = { city: 4, port: 4, res: 2, wild: 1, base: 1 } as const;
+/** Giữ top / of số điểm thì bắt đầu đếm. Lời trong các màn chiến dịch viết sẵn "hai phần ba", đổi số ở đây thì sửa cả lời ở campaign/. */
+export const LEAD_SHARE = { top: 2, of: 3, name: "hai phần ba" } as const;
+/** Giữ đủ số điểm (hoặc mọi cảng) bao lâu thì thắng. */
+export const LEAD_TIME = 60;
+export const PORT_TIME = 45;
+/** Hết giờ thì tính theo điểm. */
+export const MATCH_TIME = 35 * 60;
+
+// ---------- suất quân, lập quân, vỡ trận ----------
+/** Mỗi phe tối đa mấy suất quân (sư đoàn, không đoàn, hạm đội). */
+export const SLOTS = 8;
+/** Lập một sư đoàn mất mấy giây. */
+export const RAISE_TIME = 45;
+/** Biệt đội: nhiều nhất mấy tiểu đoàn; sư đoàn chính phải còn mấy tiểu đoàn; mỗi sư đoàn tách được mấy biệt đội; về gần mẹ trong vòng này mới nhập lại được. */
+export const DETACH = { bns: 3, left: 3, max: 2, merge: 90 } as const;
+/** Vừa trúng đạn trong mấy giây thì chưa thay tướng được. */
+export const SWAP_CALM = 20;
+/** Sư đoàn, biệt đội còn dưới mấy phần sức mạnh, và dưới mấy phần quân số, thì vỡ trận. */
+export const BREAK = { division: 0.3, detached: 0.2, men: 0.34 } as const;
+/** Phe kia được thưởng khi đánh vỡ một sư đoàn đủ quân (ít quân hơn thì thưởng theo tỉ lệ), khi diệt một toán đặc công. */
+export const PRIZE = { division: 300, raid: 40 } as const;
+/** Quân sống sót của sư đoàn vỡ trận về làm quân bù: mấy phần xe, mấy phần lính. */
+export const SURVIVE = { cars: 0.6, men: 0.8 } as const;
+
+// ---------- danh tiếng ----------
+/** Dưới 0: không thể tha thứ; dưới tyrant: độc tài; dưới bad: kẻ ác. */
+export const REP = {
+  tyrant: 20, bad: 40,
+  /** chiếm một vùng lần đầu; không vi phạm gì thì cứ mấy giây nhích một điểm, tới mức */
+  take: 2, calmEvery: 90, calmTo: 60,
+  /** pháo dập thành phố; tấn công nước đứng ngoài thì tụt còn nhiều nhất */
+  bombard: 8, betray: 30
+} as const;
+/** aid: nhân với quân phí mỗi phút. */
+export const REP_BANDS = [
+  { from: 80, name: "Đồng minh", aid: 1.15 },
+  { from: 60, name: "Phát triển", aid: 1.07 },
+  { from: REP.bad, name: "Trung lập", aid: 1 },
+  { from: REP.tyrant, name: "Kẻ ác", aid: 0.78 },
+  { from: 0, name: "Độc tài", aid: 0.45 },
+  { from: -99, name: "Không thể tha thứ", aid: 0 }
+] as const;
+/** Độc tài thì hàng tiếp tế từ ngoài tới chỉ còn mấy phần. */
+export const TYRANT_SUPPLY = 0.6;
+
+// ---------- nước nhỏ ----------
+export type Treaty = "pact" | "transit" | "defence";
+/** need: cần thiện cảm bao nhiêu (0..100) thì họ ký. */
+export const TREATIES: Record<Treaty, { name: string; about: string; need: number }> = {
+  pact: { name: "Không xâm phạm", about: "Hai bên không bắn nhau.", need: 40 },
+  transit: { name: "Quá cảnh", about: "Quân ta đi qua đất họ, dùng đường và cảng của họ.", need: 60 },
+  defence: { name: "Phòng thủ chung", about: "Quân họ đánh cùng ta.", need: 80 }
+};
+/** Viện trợ mua thiện cảm: giá lần đầu, mỗi lần sau đắt thêm mấy phần, được mấy điểm. */
+export const GIFT = { cost: 60, more: 0.6, mood: 8 } as const;
+/** Yêu cầu của họ: lần đầu lúc nào, mấy giây một lần, cho mấy giây để làm, xin bao nhiêu tiền; thiện cảm được hay mất. */
+export const ASK = { first: 60, every: 180, wait: 90, money: 80, gainMoney: 12, gainLeave: 10, refuse: 4, missed: 6 } as const;

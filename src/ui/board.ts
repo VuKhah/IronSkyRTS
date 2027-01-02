@@ -2,9 +2,11 @@
  * BÀN CHIẾN LƯỢC: mọi ký hiệu vẽ đè lên cảnh trận (canvas 2D). Chỉ đọc lõi, không bao giờ sửa.
  * Lớp 2: mạng tiếp tế, công trình, điểm chiếm. Lớp 3: sư đoàn, không đoàn, hạm đội, địch đã thấy. Trên cùng: báo động, nhiệt hạch, mũi tên đang ngắm.
  */
-import { ORBITAL } from "../sim/orbital";
+import { RECON } from "../content/recon";
+import { BASE_TIME, TAKE_TIME } from "../content/rules";
+import { ORBITAL } from "../content/strategic";
 import { ABILITIES } from "../content/abilities";
-import { RECON, SIZE_NAME, type Sighting } from "../sim/recon";
+import { SIZE_NAME, type Sighting } from "../sim/recon";
 import type { Struct } from "../sim/bases";
 import type { P2 } from "../sim/fmath";
 import type { Pt } from "../sim/mapdef";
@@ -422,7 +424,7 @@ export class Board {
       const own = P.owner < 0 ? "#b9b6a8" : NATION[P.nation];
       if (P.taker >= 0 && P.hold > 0) {
         // vòng chiếm đóng: đầy dần theo giây
-        const need = P.kind === "base" ? 30 : 20;
+        const need = P.kind === "base" ? BASE_TIME : TAKE_TIME;
         const k = Math.min(1, P.hold / need);
         g.lineWidth = 5;
         g.strokeStyle = "#10191fc0";

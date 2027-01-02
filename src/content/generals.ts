@@ -26,6 +26,14 @@ export interface GeneralSpec {
   airKeep?: number;
 }
 
+/** Giá gọi một tướng về chỉ huy (lập sư đoàn hoặc đổi tướng), và giá sĩ quan trực. */
+export const GENERAL_COST = { named: 90, duty: 30 } as const;
+/**
+ * Khi nào tính là tướng đang đánh đúng nếp, sai nếp (được hay mất gì: effects.ts).
+ * idle: Thọc sâu đứng yên quá mấy giây trước mặt địch thì sai. guns: Nghiền cần pháo vừa bắn trong mấy giây. ally: Che ô cần bạn đứng trong vòng. works: Trụ cần công sự trong vòng. landed: Đầu cầu phải nối được tuyến trong mấy giây.
+ */
+export const STYLE = { idle: 60, guns: 18, ally: 130, works: 60, landed: 90 } as const;
+
 const like = (dagger: number, pincer: number, grind: number, lure: number, front: number, street = 0.5): Record<PlanKind, number> => ({ dagger, pincer, grind, lure, front, street });
 
 export const GENERALS: Record<string, GeneralSpec> = {

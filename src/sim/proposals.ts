@@ -7,7 +7,9 @@ import type { Wing } from "./air";
 import { seenWorks } from "./engineer";
 import { centerOf, clamp, dist, type P2 } from "./fmath";
 import { alive, assess, give, orderAttack, orderHold, orderRetreat, planHold, shell, tell } from "./general";
-import { ORBITAL } from "./orbital";
+import { CITY_STOP, REFILL } from "../content/economy";
+import { REP } from "../content/rules";
+import { ORBITAL } from "../content/strategic";
 import type { Division, Proposal, Province, Side } from "./types";
 import type { World } from "./world";
 import { working } from "./bases";
@@ -89,8 +91,8 @@ export class Staff {
       case "bombard": {
         const P = w.provs[prov];
         shell(w, d, P.x, P.z, 18, 24);
-        P.hurtUntil = w.t + 200;
-        w.sides[side].rep = Math.max(0, w.sides[side].rep - 8);
+        P.hurtUntil = w.t + CITY_STOP;
+        w.sides[side].rep = Math.max(0, w.sides[side].rep - REP.bombard);
         tell(w, d, `Pháo dập ${P.name}.`, 6);
         return "";
       }
@@ -259,9 +261,9 @@ export class Staff {
     const g = GENERALS[d.general];
     const m = w.supply.missing(d);
     if (d.strength < 0.72 && d.strength >= 0.3 && d.feeder >= 0 && w.t - d.lastHitAt > 8 && S.money > 60 && (S.cars > 1 || S.men > 6)) {
-      const cars = Math.min(6, m.cars, Math.floor(S.cars));
-      const men = Math.min(24, m.men, Math.floor(S.men));
-      out.push({ kind: "reinforce", title: `Xin tăng viện cho ${d.name}`, what: `Dồn quân bù cho ${d.name} trước các đơn vị khác: ${cars} xe, ${men} lính.`, gain: `Từ ${Math.round(d.strength * 100)}% lên chừng ${Math.min(100, Math.round((d.strength + 0.25) * 100))}% quân.`, price: `${Math.round(cars * 20 + men * 2.4)} quân phí. Nơi khác phải chờ.`, sure: "Chắc", intelAt: w.t, x: d.c.x, z: d.c.z, score: 34 + (1 - d.strength) * 30 });
+      const cars = Math.min(REFILL.rush.cars, m.cars, Math.floor(S.cars));
+      const men = Math.min(REFILL.rush.men, m.men, Math.floor(S.men));
+      out.push({ kind: "reinforce", title: `Xin tăng viện cho ${d.name}`, what: `Dồn quân bù cho ${d.name} trước các đơn vị khác: ${cars} xe, ${men} lính.`, gain: `Từ ${Math.round(d.strength * 100)}% lên chừng ${Math.min(100, Math.round((d.strength + 0.25) * 100))}% quân.`, price: `${Math.round(cars * REFILL.car + men * REFILL.man)} quân phí. Nơi khác phải chờ.`, sure: "Chắc", intelAt: w.t, x: d.c.x, z: d.c.z, score: 34 + (1 - d.strength) * 30 });
     }
     const P = w.provs[w.map.provAt(d.c.x, d.c.z)];
     if (g?.style === "pillar" && P && P.owner === d.side && !d.order.stand && d.plan?.hold && d.foePower > d.power * 0.9 && (P.kind === "city" || P.kind === "port" || P.kind === "base" || P.kind === "res"))
@@ -269,7 +271,7 @@ export class Staff {
     if (g?.good === "arty" && d.arty.some((b) => w.alive(b).length))
       for (const q of w.provs) {
         if (q.kind !== "city" || q.owner !== 1 - d.side || w.peace.has(q.nation) || dist(q, d.c) > 230 || w.foes(d.side, q.x, q.z, 40, 20).length < 6) continue;
-        out.push({ kind: "bombard", title: `Bắn phá ${q.name}`, what: `Pháo ${d.name} dập vào ${q.name} trước khi bộ binh vào.`, gain: "Quân địch trong phố mất chỗ nấp, choáng một lúc.", price: "Danh tiếng giảm 8. Thành phố ngừng nộp quân phí ba phút.", sure: "Chắc", intelAt: w.t, x: q.x, z: q.z, prov: q.id, score: 30 });
+        out.push({ kind: "bombard", title: `Bắn phá ${q.name}`, what: `Pháo ${d.name} dập vào ${q.name} trước khi bộ binh vào.`, gain: "Quân địch trong phố mất chỗ nấp, choáng một lúc.", price: `Danh tiếng giảm ${REP.bombard}. Thành phố ngừng nộp quân phí ba phút.`, sure: "Chắc", intelAt: w.t, x: q.x, z: q.z, prov: q.id, score: 30 });
       }
     return out;
   }

@@ -1,7 +1,7 @@
 /** Dựng một sư đoàn theo mẫu, xếp quanh một điểm, mặt quay về hướng (hx, hz). */
 import { DIVISIONS } from "../content/divisions";
-import type { UnitKind } from "../content/units";
-import { UNITS } from "../content/units";
+import { DIV_SUPPLY } from "../content/economy";
+import { UNITS, type UnitKind } from "../content/units";
 import { clamp } from "./fmath";
 import { planHold } from "./general";
 import { type Battalion, Division, type Nation, type Side } from "./types";
@@ -72,11 +72,10 @@ export function addDivision(w: World, o: DivisionSetup): Division {
   for (const t of o.tags ?? []) d.tags.add(t);
   d.power = d.full = w.power(d.all.flatMap((b) => (b.kind === "tank" || b.kind === "ifv" || b.kind === "inf" ? b.units : [])));
   d.menFull = d.all.reduce((s, b) => s + b.units.length, 0);
-  if (d.general === "Quartermaster" || d.deputy === "Quartermaster") d.supMax = 8;
+  if (d.general === "Quartermaster" || d.deputy === "Quartermaster") d.supMax = DIV_SUPPLY.quartermaster;
   d.sup = { fuel: d.supMax, ammo: d.supMax, missile: d.supMax, food: d.supMax };
   d.order = { k: "hold", prov: o.prov ?? -1, x: o.x, z: o.z, t: w.t, by: "commander" };
   w.divs.push(d);
-  void UNITS;
   planHold(w, d);
   return d;
 }

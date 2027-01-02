@@ -1,4 +1,5 @@
 /** TRINH SÁT: máy bay quét, đội trinh sát, lùng sục, vệ tinh, thám báo. Và cuốn sổ "ta biết gì về từng sư đoàn địch". */
+import { RECON, RECON_AIR, SCOUT_HIDE, SCOUT_HIT } from "../content/recon";
 import { UNITS, type UnitKind } from "../content/units";
 import { working } from "./bases";
 import { centerOf, clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -7,15 +8,6 @@ import type { Pt } from "./mapdef";
 import type { Path } from "./path";
 import type { Side } from "./types";
 import { DT, type World } from "./world";
-
-export const RECON = {
-  scan: { cost: 10, rest: 22, speed: 46, r: 50, stay: 13, hp: 45 },
-  team: { cost: 15, max: 3, speed: 6.5, r: 58, hp: 100 },
-  sweep: { cost: 10, rest: 25, speed: 27, r: 40, stay: 30, hp: 70 },
-  sat: { cost: 60, rest: 90, r: 200, warn: 10 },
-  spy: { cost: 40, time: 60, sure: 0.6 },
-  counter: { cost: 60, time: 180 }
-} as const;
 
 /** Điều phe mình biết về một sư đoàn địch: chỗ thấy cuối, cỡ, hướng. Ký hiệu trên bàn vẽ từ đây. */
 export interface Sighting {
@@ -45,7 +37,7 @@ export class Flight implements Flyer {
   hp: number;
   state: "out" | "over" | "back" | "gone" = "out";
   until = 0;
-  readonly prize = 14;
+  readonly prize = RECON_AIR.prize;
   constructor(
     private readonly w: World,
     readonly id: number,
@@ -188,7 +180,7 @@ export class Recon {
     ({ x, z } = this.perch(side, x, z));
     const r = this.sneak(side, from, x, z);
     if (!r) return "Không có đường bộ tới đó.";
-    const no = this.pay(side, "team", RECON.team.cost, 4);
+    const no = this.pay(side, "team", RECON.team.cost, RECON.team.rest);
     if (no) return no;
     this.scouts.push({ id: ++this.id, side, x: from.x, z: from.z, px: from.x, pz: from.z, a: 0, hp: RECON.team.hp, path: r.pts, i: 0, job: "go", jobT: 0, dead: false, shown: -1, swept: 0, goal: { x, z }, fled: -99 });
     return "";
@@ -287,7 +279,7 @@ export class Recon {
     return "";
   }
   counter(side: Side, prov: number): string {
-    const no = this.pay(side, "counter", RECON.counter.cost, 30);
+    const no = this.pay(side, "counter", RECON.counter.cost, RECON.counter.rest);
     if (no) return no;
     this.counterUntil[side] = this.w.t + RECON.counter.time;
     this.lie[side] = prov;
@@ -334,7 +326,7 @@ export class Recon {
       if (w.t > f.until) f.state = "back";
     } else a = datan2(to.x - f.x, to.z - f.z);
     f.a = wrap(f.a + clamp(wrap(a - f.a), -2 * DT, 2 * DT));
-    f.v = K.speed * (f.state === "over" ? 0.6 : 1) * (w.sky.wave === "rain" || w.sky.wave === "snow" ? 0.85 : 1);
+    f.v = K.speed * (f.state === "over" ? 0.6 : 1) * (w.sky.wave === "rain" || w.sky.wave === "snow" ? RECON_AIR.slow : 1);
     f.x += dsin(f.a) * f.v * DT;
     f.z += dcos(f.a) * f.v * DT;
     const g = w.map.inside(f.x, f.z, 0) ? w.map.ground(f.x, f.z) : 0;
@@ -347,7 +339,7 @@ export class Recon {
   private see(f: Flight): void {
     const { w } = this;
     const foe = (1 - f.side) as Side;
-    const R = RECON[f.kind].r * (w.sky.wave === "none" || w.sky.wave === "heat" ? 1 : 0.75) * (w.night && f.kind === "scan" ? 0.8 : 1);
+    const R = RECON[f.kind].r * (w.sky.wave === "none" || w.sky.wave === "heat" ? 1 : RECON_AIR.badSky) * (w.night && f.kind === "scan" ? RECON_AIR.night : 1);
     this.look({ side: f.side, kind: f.kind, x: f.goal.x, z: f.goal.z, r: R, t: w.t });
     for (const u of w.near(foe, f.goal.x, f.goal.z, R)) if (f.kind === "scan" ? u.vehicle : true) w.learn(f.side, u);
     for (const c of w.supply.convoys) if (c.side === foe && !c.dead && dist(c, f.goal) < R) c.seen[f.side] = w.t;
@@ -356,7 +348,7 @@ export class Recon {
       for (const s of this.scouts)
         if (s.side === foe && !s.dead && dist(s, f.goal) < R) {
           s.shown = w.t + 6;
-          if (++s.swept >= 2) this.kill(s, "bị trực thăng lùng thấy");
+          if (++s.swept >= RECON.sweep.find) this.kill(s, "bị trực thăng lùng thấy");
         }
   }
   private reveal(side: Side, q: P2, R: number): void {
@@ -406,7 +398,7 @@ export class Recon {
     const dx = p[0] - s.x;
     const dz = p[1] - s.z;
     const d = len(dx, dz);
-    const v = RECON.team.speed * DT * (w.map.inForest(s.x, s.z) ? 0.8 : 1);
+    const v = RECON.team.speed * DT * (w.map.inForest(s.x, s.z) ? RECON.team.wood : 1);
     if (d <= v) {
       s.x = p[0];
       s.z = p[1];
@@ -429,7 +421,7 @@ export class Recon {
       const l = this.railNear(s);
       s.shown = w.t + 3;
       if (!l) s.job = "watch";
-      else if (++s.jobT >= 10) {
+      else if (++s.jobT >= RECON.team.mine) {
         w.supply.links[l.link].mine = { side: s.side, s: l.s };
         s.job = "watch";
         s.jobT = 0;
@@ -438,25 +430,26 @@ export class Recon {
     }
     // lộ: bộ binh địch ở gần, hoặc đi vào phố địch. Nằm yên trong rừng, ban đêm thì phải tới sát mới thấy
     const wood = w.map.inForest(s.x, s.z);
-    const hide = (wood ? 0.55 : 1) * (s.job === "go" ? 1 : 0.75) * (w.night ? 0.8 : 1);
-    const near = w.near(foe, s.x, s.z, 30 * hide).filter((u) => u.kind === "inf");
+    const H = SCOUT_HIDE;
+    const hide = (wood ? H.wood : 1) * (s.job === "go" ? 1 : H.still) * (w.night ? H.night : 1);
+    const near = w.near(foe, s.x, s.z, H.reach * hide).filter((u) => u.kind === "inf");
     const P = w.provs[w.map.provAt(s.x, s.z)];
     const town = w.map.town[w.map.cell(s.x, s.z)] > 0 && P?.owner === foe;
-    if (near.length || (town && w.rng.next() < 0.2)) s.shown = w.t + 5;
+    if (near.length || (town && w.rng.next() < H.town)) s.shown = w.t + 5;
     if (w.t > s.shown) {
-      s.hp = Math.min(RECON.team.hp, s.hp + 1);
+      s.hp = Math.min(RECON.team.hp, s.hp + RECON.team.heal);
       return;
     }
-    const guns = w.near(foe, s.x, s.z, 42).filter((u) => u.kind === "inf" || u.kind === "ifv").length;
+    const guns = w.near(foe, s.x, s.z, SCOUT_HIT.range).filter((u) => u.kind === "inf" || u.kind === "ifv").length;
     if (guns) {
-      s.hp -= (wood ? 2.5 : 5) * Math.min(5, guns);
-      const u = w.near(foe, s.x, s.z, 42)[0];
+      s.hp -= (wood ? SCOUT_HIT.wood : SCOUT_HIT.open) * Math.min(SCOUT_HIT.guns, guns);
+      const u = w.near(foe, s.x, s.z, SCOUT_HIT.range)[0];
       if (u) w.ev.push({ k: "mg", id: u.id, x: s.x + w.rand(-1, 1), z: s.z + w.rand(-1, 1) });
       if (s.hp <= 0) this.kill(s, "bị bộ binh địch phát hiện");
       else if (s.job !== "mine" && w.t > s.fled + 7) {
         // bị bắn thì chạy trước: ra xa chỗ địch đông, ưu tiên chỗ có cây
         s.fled = w.t;
-        const them = w.near(foe, s.x, s.z, 42);
+        const them = w.near(foe, s.x, s.z, SCOUT_HIT.range);
         let cx = 0;
         let cz = 0;
         for (const e of them) {
@@ -492,7 +485,7 @@ export class Recon {
   private shoot(side: Side, x: number, z: number): void {
     const { w } = this;
     this.look({ side, kind: "sat", x, z, r: RECON.sat.r, t: w.t });
-    for (const u of w.near((1 - side) as Side, x, z, RECON.sat.r)) if (u.vehicle || w.rng.next() < 0.5) w.learn(side, u);
+    for (const u of w.near((1 - side) as Side, x, z, RECON.sat.r)) if (u.vehicle || w.rng.next() < RECON.sat.men) w.learn(side, u);
     this.reveal(side, { x, z }, RECON.sat.r);
     w.news(side, "satdone", "Ảnh vệ tinh đã về.", 4, x, z);
     w.ev.push({ k: "satshot", x, z, r: RECON.sat.r, side });
@@ -518,14 +511,14 @@ export class Recon {
       return;
     }
     const d = L.length ? L[Math.floor(w.rng.next() * L.length)] : null;
-    this.addTip(side, d ? d.order.prov : plan, d && w.rng.next() < 0.5 ? d.name : "", true);
+    this.addTip(side, d ? d.order.prov : plan, d && w.rng.next() < RECON.spy.who ? d.name : "", true);
   }
   addTip(side: Side, prov: number, who: string, real: boolean): Tip {
     const { w } = this;
     const P = w.provs[prov];
     const text = `${who || "Một mũi địch"} được lệnh đánh ${P.name}.${who ? "" : " Chưa rõ đơn vị nào."}`;
     const old = this.tips.find((t) => t.side === side && t.prov === prov && w.t - t.t < 200);
-    const base = old ? (old.trust * 0.7) / (old.trust * 0.7 + (1 - old.trust) * 0.3) : 0.6;
+    const base = old ? (old.trust * 0.7) / (old.trust * 0.7 + (1 - old.trust) * 0.3) : RECON.spy.trust;
     const tip: Tip = { id: ++this.id, side, t: w.t, text, prov, who, trust: Math.min(0.95, base), real };
     this.tips.push(tip);
     w.news(side, "spy", `Thám báo: ${text}`, 6, P.x, P.z, tip.id);

@@ -3,7 +3,7 @@
  * Quả đạn vọt khỏi tầm nhìn rồi rơi gần thẳng đứng, nên chỉ tên lửa phòng không ở gần mục tiêu mới chặn được.
  * Phóng là lộ chỗ: phóng xong xe tự thu bệ và chạy đi nấp.
  */
-import type { Tags } from "../content/tags";
+import { LAUNCHER_TAGS, ORBITAL } from "../content/strategic";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
 import { shield } from "./effects";
@@ -13,27 +13,11 @@ import type { Pt } from "./mapdef";
 import type { Side } from "./types";
 import { DT, type World } from "./world";
 
-/** Số tạm. Một đơn vị dài là 10 m, thời gian tính bằng giây. */
-export const ORBITAL = {
-  max: 2, cost: 160, time: 30,
-  /** mỗi quả: quân phí, và một quả trong kho */
-  shot: 60,
-  near: 150,
-  raise: 10, fly: 12, fold: 8, reload: 90,
-  speed: 8, hp: 130,
-  /** vòng nổ, sát thương lính, sát thương xe */
-  r: 14, men: 260, cars: 200,
-  /** lệch bao nhiêu khi có mắt nhìn gần mục tiêu, khi không có */
-  sharp: 2, blind: 11,
-  high: 400, fall: 3.5
-} as const;
-
 export interface OrbitalAim extends P2 {
   struct?: number;
   bridge?: number;
   ship?: number;
 }
-export const LAUNCHER_TAGS: Tags = ["Lục quân"];
 export type LauncherState = "idle" | "move" | "raise" | "fold";
 export interface Launcher {
   id: number;
@@ -133,7 +117,7 @@ export class Orbitals {
     if (w.sides[side].missiles < 1) return "Hết tên lửa trong kho.";
     if (w.sides[side].money < ORBITAL.shot) return `Thiếu quân phí: cần ${ORBITAL.shot}.`;
     if (aim && !w.map.inside(aim.x, aim.z)) return "Ngoài rìa bản đồ.";
-    if (aim && dist(l, aim) < ORBITAL.near) return "Mục tiêu quá gần xe, phải cách ít nhất 1,5 km.";
+    if (aim && dist(l, aim) < ORBITAL.near) return `Mục tiêu quá gần xe, phải cách ít nhất ${(ORBITAL.near / 100).toFixed(1).replace(".", ",")} km.`;
     return "";
   }
   /** Xe sẵn sàng hợp nhất để bắn vào một chỗ: chiếc ở gần mục tiêu hơn. */
@@ -263,7 +247,7 @@ export class Orbitals {
     const dx = p[0] - l.x;
     const dz = p[1] - l.z;
     const d = len(dx, dz);
-    const v = ORBITAL.speed * w.carK * DT * (w.map.road[w.map.cell(l.x, l.z)] > 0 ? 1.3 : 1);
+    const v = ORBITAL.speed * w.carK * DT * (w.map.road[w.map.cell(l.x, l.z)] > 0 ? ORBITAL.road : 1);
     if (d <= v) {
       l.x = p[0];
       l.z = p[1];
@@ -290,7 +274,7 @@ export class Orbitals {
     S.spent += ORBITAL.shot;
     l.readyAt = w.t + ORBITAL.reload;
     const q = this.place(l.side, aim);
-    const sharp = w.recon.scouts.some((s) => s.side === l.side && !s.dead && dist(s, q) < 70) || w.near(l.side, q.x, q.z, 70).length > 0 || w.recon.looked(l.side, q) > w.t - 30;
+    const sharp = w.recon.scouts.some((s) => s.side === l.side && !s.dead && dist(s, q) < ORBITAL.eye) || w.near(l.side, q.x, q.z, ORBITAL.eye).length > 0 || w.recon.looked(l.side, q) > w.t - ORBITAL.eyeAge;
     const wild = sharp ? ORBITAL.sharp : ORBITAL.blind;
     const x = clamp(q.x + w.rand(-wild, wild), 3, w.map.w - 3);
     const z = clamp(q.z + w.rand(-wild, wild), 3, w.map.h - 3);
@@ -312,10 +296,10 @@ export class Orbitals {
     w.ev.push({ k: "boom", x, z, n: 3, kind: "bomb" });
     explode(w, x, z, ORBITAL.r, ORBITAL.men, null, ORBITAL.cars, 1);
     w.load = null;
-    w.navy?.blast(x, z, ORBITAL.r, 300, m.side);
+    w.navy?.blast(x, z, ORBITAL.r, ORBITAL.ship, m.side);
     const b = s && s.bridge >= 0 ? w.map.bridges[s.bridge] : undefined;
-    if (b?.ok && dist(b, m) < ORBITAL.r) w.supply.hurtBridge(b.i, 30);
-    if (!(w.navy && w.navy.sea.at(x, z) > 0)) dig(w, x, z, 5.5, 1.5, true);
+    if (b?.ok && dist(b, m) < ORBITAL.r) w.supply.hurtBridge(b.i, ORBITAL.bridge);
+    if (!(w.navy && w.navy.sea.at(x, z) > 0)) dig(w, x, z, ORBITAL.hole, ORBITAL.deep, true);
   }
 
   // ---------- lộ, trúng đạn, đi nấp ----------
@@ -348,17 +332,18 @@ export class Orbitals {
     w.news(l.side, "orbitallost", "Mất một Xe Tên lửa Quỹ đạo.", 6, l.x, l.z);
     if (l.seenAt >= 0) w.news((1 - l.side) as Side, "orbitalkill", "Đã diệt một Xe Tên lửa Quỹ đạo của địch.", 6, l.x, l.z);
     w.ev.push({ k: "boom", x: l.x, z: l.z, n: 2 });
-    explode(w, l.x, l.z, 5, 60, null, 34);
+    explode(w, l.x, l.z, ORBITAL.death.r, ORBITAL.death.men, null, ORBITAL.death.cars);
   }
   /** Mỗi giây: quân địch ở gần thấy thì bắn; xe đang rảnh thì tự chạy. */
   private guard(l: Launcher): void {
     const { w } = this;
+    const H = ORBITAL.hitBy;
     const foe = (1 - l.side) as Side;
-    const them = w.near(foe, l.x, l.z, 48 * w.sightK).filter((u) => !w.peace.has(u.nation) && w.sees(u.x, u.z, 2, l.x, l.z, 2.4, 12));
+    const them = w.near(foe, l.x, l.z, H.range * w.sightK).filter((u) => !w.peace.has(u.nation) && w.sees(u.x, u.z, 2, l.x, l.z, 2.4, 12));
     if (!them.length) return;
     this.spot(l);
     let dmg = 0;
-    for (const u of them.slice(0, 6)) dmg += u.kind === "tank" ? 16 : u.kind === "ifv" ? 9 : u.kind === "inf" ? 4 : 0;
+    for (const u of them.slice(0, 6)) dmg += u.kind === "tank" ? H.tank : u.kind === "ifv" ? H.ifv : u.kind === "inf" ? H.inf : 0;
     w.ev.push({ k: "mg", id: them[0].id, x: l.x + w.rand(-1, 1), z: l.z + w.rand(-1, 1) });
     this.hurt(l, dmg);
     if (!l.dead && l.state === "idle" && w.t > l.fledAt + 10) this.hide(l);

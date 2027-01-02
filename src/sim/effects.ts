@@ -1,6 +1,7 @@
 /** Gom mọi hiệu ứng đang tác động lên một tiểu đoàn, mỗi giây một lần. Trần +80%, sàn -50% cho hỏa lực. */
 import { EFFECTS, type Effect, type EffectId, GROUP_FX, type GroupFx } from "../content/effects";
 import { GENERALS, type GeneralSpec, type Skill } from "../content/generals";
+import { REP } from "../content/rules";
 import type { Tag } from "../content/tags";
 import { type UnitKind, UNITS } from "../content/units";
 import { clamp, dist } from "./fmath";
@@ -131,7 +132,7 @@ export function weigh(w: World, b: Battalion): void {
   // chính trị
   if (S.justiceUntil > w.t) on("justice");
   if (S.rep < 0) on("outcast");
-  else if (S.rep < 20) on("tyrant");
+  else if (S.rep < REP.tyrant) on("tyrant");
   if (S.skyUntil > w.t) on("skyOurs");
 
   b.atk = 1 + clamp(atk, -0.5, S.rep < 0 ? 1.1 : 0.8);

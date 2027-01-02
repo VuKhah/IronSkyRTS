@@ -1,4 +1,5 @@
 /** CÔNG TRÌNH: máu, sập, tự sửa, mắt canh, pháo phòng thủ, và việc quân bộ bắn phá công trình địch. */
+import { STOCK_MAX, STOCK_START } from "../content/economy";
 import { STRUCT_TAGS, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
 import { EXPLOSION, NO_AMMO, SIEGE } from "../content/weapons";
@@ -48,8 +49,6 @@ export interface Struct {
   /** ban đêm có sáng đèn không */
   lamp?: boolean;
 }
-/** Trạm và cửa giữ được bao nhiêu hàng mỗi loại. */
-export const STOCK_MAX = 24;
 const GUNS: Partial<Record<StructKind, { range: number; reload: number }>> = { tower: { range: 68, reload: 4 }, coast: { range: 120, reload: 9 } };
 
 /** Bến tàu, pháo bờ quay ra biển; ga nằm dọc theo đường ray; còn lại quay mặt về phía người xem. */
@@ -89,7 +88,7 @@ export function addStruct(w: World, d: StructDef, built = 1): Struct {
   const s: Struct = {
     i: w.structs.length, sid: d.id, kind: d.kind, name: d.name ?? S.name, x: d.x, z: d.z, side: d.side, nation: d.nation ?? (d.side < 0 ? 3 : d.side), hp: hp0, hp0,
     prov: w.map.provAt(d.x, d.z), ok: built >= 1, gone: false, built, hitAt: -99,
-    stock: d.kind === "hq" || d.kind === "port" || d.kind === "airbase" ? [STOCK_MAX, STOCK_MAX, STOCK_MAX, STOCK_MAX] : d.kind === "depot" || d.kind === "station" ? [10, 10, 10, 10] : [0, 0, 0, 0],
+    stock: d.kind === "hq" || d.kind === "port" || d.kind === "airbase" ? [STOCK_MAX, STOCK_MAX, STOCK_MAX, STOCK_MAX] : d.kind === "depot" || d.kind === "station" ? [STOCK_START, STOCK_START, STOCK_START, STOCK_START] : [0, 0, 0, 0],
     reload: 2, ta: d.side === 1 ? -1.57 : 1.57, target: -1, radarOn: true, seen: [d.side === 0 || S.known ? 0 : -1, d.side === 1 || S.known ? 0 : -1], prop: null, rot: d.rot === undefined ? facing(w, d) : (d.rot * 3.14159265) / 180, offUntil: -1
   };
   s.prop = w.map.addStruct(d.x, d.z, S.w, S.d, S.h, s.i, d.kind);

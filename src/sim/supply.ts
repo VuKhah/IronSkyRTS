@@ -2,9 +2,9 @@
  * HẬU CẦN: hàng vào bản đồ qua CỬA (Tổng Hành Dinh, cảng, sân bay), chạy theo ĐOẠN (ray, đường, biển) tới TRẠM, rồi xe tải chở tới sư đoàn.
  * Mọi chuyến đều là một đoàn thật chạy trên bản đồ: bị phục kích, bị ném bom, đứng chờ vì ray đứt. Người chơi không điều chuyến nào; hậu cần tự lo.
  */
-import type { Tags } from "../content/tags";
-import { UNITS, type UnitKind } from "../content/units";
-import { STOCK_MAX, type Struct, working } from "./bases";
+import { AIRDROP, BOUNTY, BRIDGE, CARGO_LEFT, CONVOY_HIT, type ConvoyKind, DIV_TRIP, EAT, HELI_REACH, HQ_STOCK, MISSILE_STOCK, OUTSIDE, RAIL_FIX, REFILL, RIDE_SLOW, RIDES, START, STOCK_MAX, TRUCK_REACH } from "../content/economy";
+import { REP, TYRANT_SUPPLY } from "../content/rules";
+import { type Struct, working } from "./bases";
 import { hurtMan, hurtVehicle } from "./combat";
 import { shield } from "./effects";
 import { clamp, datan2, dist, len, type P2, segDist } from "./fmath";
@@ -15,27 +15,6 @@ import type { World } from "./world";
 
 export type Cargo = [number, number, number, number];
 export const CARGO_NAME = ["Dầu", "Đạn", "Tên lửa", "Lương"] as const;
-export type ConvoyKind = "train" | "truck" | "ship" | "heli" | "plane" | "container" | "drop";
-interface Ride {
-  speed: number;
-  hp: number;
-  cap: number;
-  name: string;
-  tags: Tags;
-}
-export const RIDES: Record<ConvoyKind, Ride> = {
-  train: { speed: 26, hp: 420, cap: 9, name: "Đoàn tàu", tags: ["Lục quân", "Hậu cần"] },
-  truck: { speed: 11.5, hp: 90, cap: 3.5, name: "Đoàn xe tải", tags: ["Lục quân", "Hậu cần"] },
-  ship: { speed: 9, hp: 420, cap: 12, name: "Tàu thủy tiếp tế", tags: ["Hải quân", "Hậu cần"] },
-  heli: { speed: 17, hp: 90, cap: 2, name: "Trực thăng tiếp tế", tags: ["Không quân", "Hậu cần"] },
-  plane: { speed: 30, hp: 520, cap: 12, name: "Máy bay vận tải", tags: ["Không quân", "Hậu cần"] },
-  container: { speed: 13, hp: 1500, cap: 14, name: "Tàu container", tags: ["Hải quân", "Hậu cần"] },
-  drop: { speed: 42, hp: 260, cap: 2, name: "Máy bay thả dù", tags: ["Không quân", "Hậu cần"] }
-};
-/** Trạm nuôi được sư đoàn trong 3,5 km bằng xe tải; xa hơn, tới 4 km, phải dùng trực thăng. */
-export const TRUCK_REACH = 350;
-export const HELI_REACH = 400;
-
 /** Một đường gấp khúc có đo chiều dài. */
 export class Way {
   readonly cum: number[] = [0];
@@ -143,8 +122,8 @@ export class Supply {
       old?.(x, z, R, men, cars, by, bomb);
       this.blast(x, z, R, cars, bomb);
     };
-    w.sides[0].cars = w.sides[1].cars = 6;
-    w.sides[0].men = w.sides[1].men = 24;
+    w.sides[0].cars = w.sides[1].cars = START.cars;
+    w.sides[0].men = w.sides[1].men = START.men;
   }
 
   addLink(a: number, b: number, by: Link["by"], given?: Pt[]): Link | null {
@@ -299,15 +278,15 @@ export class Supply {
         if (l.mine && c.kind === "train" && l.mine.side !== c.side && Math.abs(l.mine.s - here) < 4) {
           const m = l.way.at(l.mine.s);
           l.mine = null;
-          l.cutUntil = w.t + 10;
+          l.cutUntil = w.t + RAIL_FIX;
           l.cutS = here;
           w.ev.push({ k: "boom", x: m.x, z: m.z, n: 3, kind: "bomb" });
           this.kill(c, "Đoàn tàu trúng mìn");
         }
       }
       if (c.dead) continue;
-      if (c.kind === "truck" && w.sky.wave !== "none") v *= w.sky.wave === "blizzard" ? 0.6 : w.sky.wave === "heat" ? 1 : 0.8;
-      if (c.kind === "heli" && w.sky.wave !== "none" && w.sky.wave !== "heat") v *= 0.65;
+      if (c.kind === "truck" && w.sky.wave !== "none") v *= w.sky.wave === "blizzard" ? RIDE_SLOW.truckBlizzard : w.sky.wave === "heat" ? 1 : RIDE_SLOW.truck;
+      if (c.kind === "heli" && w.sky.wave !== "none" && w.sky.wave !== "heat") v *= RIDE_SLOW.heli;
       c.s = Math.min(c.way.len, c.s + v * 0.1);
       const p = c.way.at(c.s);
       c.x = p.x;
@@ -320,7 +299,7 @@ export class Supply {
 
   /** Hàng còn lại: mất hàng nhanh gấp năm lần mất máu, nhưng còn ít nhất một phần tư. */
   static left(c: Convoy): number {
-    return c.kind === "plane" || c.kind === "container" ? Math.max(0.25, 1 - 5 * (1 - c.hp / c.hp0)) : Math.max(0.25, c.hp / c.hp0);
+    return c.kind === "plane" || c.kind === "container" ? Math.max(CARGO_LEFT.keep, 1 - CARGO_LEFT.spill * (1 - c.hp / c.hp0)) : Math.max(CARGO_LEFT.keep, c.hp / c.hp0);
   }
   private arrive(c: Convoy): void {
     const { w } = this;
@@ -329,7 +308,7 @@ export class Supply {
       const s = w.structs[c.toStruct];
       if (s.side === c.side && s.hp > 0) for (const k of [0, 1, 2, 3]) s.stock[k] = Math.min(STOCK_MAX, s.stock[k] + c.load[k] * r);
       c.dead = true;
-      if (c.kind === "plane" || c.kind === "container") w.sides[c.side].missiles = Math.min(12, w.sides[c.side].missiles + 2 * r);
+      if (c.kind === "plane" || c.kind === "container") w.sides[c.side].missiles = Math.min(MISSILE_STOCK.max, w.sides[c.side].missiles + MISSILE_STOCK.trip * r);
       return;
     }
     const d = w.divs[c.toDiv];
@@ -389,40 +368,39 @@ export class Supply {
     const s = d.feeder >= 0 ? w.structs[d.feeder] : null;
     if (!s) return;
     const m = this.missing(d);
-    let cars = Math.min(6, m.cars, Math.floor(S.cars));
-    let men = Math.min(24, m.men, Math.floor(S.men));
-    while (cars * 20 + men * UNITS.inf.cost > S.money && (cars || men)) cars ? cars-- : (men = Math.max(0, men - 4));
+    let cars = Math.min(REFILL.rush.cars, m.cars, Math.floor(S.cars));
+    let men = Math.min(REFILL.rush.men, m.men, Math.floor(S.men));
+    while (cars * REFILL.car + men * REFILL.man > S.money && (cars || men)) cars ? cars-- : (men = Math.max(0, men - 4));
     if (!cars && !men) return;
-    S.money -= cars * 20 + men * UNITS.inf.cost;
-    S.spent += cars * 20 + men * UNITS.inf.cost;
+    S.money -= cars * REFILL.car + men * REFILL.man;
+    S.spent += cars * REFILL.car + men * REFILL.man;
     S.cars -= cars;
     S.men -= men;
     const g = this.gate(s);
     const r = w.route(0, d.side, g, d.c.x, d.c.z, 1);
-    this.spawn({ side: d.side, nation: d.nation, kind: "truck", way: new Way([[g.x, g.z], ...(r?.pts ?? ([[d.c.x, d.c.z]] as Pt[]))]), load: [1, 1, 1, 1], cars, men, toDiv: d.id });
+    this.spawn({ side: d.side, nation: d.nation, kind: "truck", way: new Way([[g.x, g.z], ...(r?.pts ?? ([[d.c.x, d.c.z]] as Pt[]))]), load: [DIV_TRIP.rush, DIV_TRIP.rush, DIV_TRIP.rush, DIV_TRIP.rush], cars, men, toDiv: d.id });
   }
-  missing(d: Division): { cars: number; men: number; cost: number } {
+  missing(d: Division): { cars: number; men: number } {
     let cars = 0;
     let men = 0;
-    let cost = 0;
     for (const b of d.all) {
       if (b.kind === "heli" || b.kind === "hq") continue;
       const n = b.full - b.units.filter((u) => u.hp > 0).length;
       if (n <= 0) continue;
       if (b.kind === "inf") men += n;
       else cars += n;
-      cost += n * UNITS[b.kind as UnitKind].cost;
     }
-    return { cars, men, cost };
+    return { cars, men };
   }
 
   /** Mỗi giây: sư đoàn ăn dự trữ. Đứng 1 đơn vị mỗi phút, tấn công 2. Dầu theo xe, lương theo lính. */
   private eat(): void {
     const { w } = this;
+    const N = REFILL.every * 10;
     for (const s of [0, 1] as const) {
       const S = w.sides[s];
-      if (w.tick % 200 === 5) S.cars = Math.min(12, S.cars + 1 * (S.scale.refill ?? 1));
-      if (w.tick % 200 === 105) S.men = Math.min(48, S.men + 6 * (S.scale.refill ?? 1));
+      if (w.tick % N === 5) S.cars = Math.min(REFILL.maxCars, S.cars + REFILL.cars * (S.scale.refill ?? 1));
+      if (w.tick % N === Math.floor(N / 20) * 10 + 5) S.men = Math.min(REFILL.maxMen, S.men + REFILL.men * (S.scale.refill ?? 1));
     }
     for (const d of w.divs) {
       if (d.dead || d.away) continue;
@@ -431,16 +409,16 @@ export class Supply {
       let men = 0;
       for (const b of d.all) for (const u of b.units) if (u.hp > 0) u.vehicle ? cars++ : men++;
       const attack = d.order.k === "attack" && d.plan !== null && !d.plan.hold;
-      const hot = w.t - d.lastHitAt < 8;
-      const cold = w.sky.winter ? (w.sky.season === "bitter" ? 2 : 1.6) : 1;
-      const heat = w.sky.wave === "heat" ? 1.2 : 1;
+      const hot = w.t - d.lastHitAt < EAT.hot;
+      const cold = w.sky.winter ? (w.sky.season === "bitter" ? EAT.bitter : EAT.winter) : 1;
+      const heat = w.sky.wave === "heat" ? EAT.heat : 1;
       const base = 1 / 60;
       const u = d.sup;
       const free = S.scale.supply ?? 1;
-      u.fuel -= base * (attack ? 1.7 : 0.55) * (0.35 + cars / 14) * cold * (S.energy ? 0.85 : 1) * free;
-      u.food -= base * 0.75 * (0.35 + men / 40) * cold * heat * free;
-      u.ammo -= base * (hot ? 2.1 : attack ? 1 : 0.35) * free;
-      u.missile -= base * (hot ? 1.5 : 0.25) * free;
+      u.fuel -= base * (attack ? EAT.fuel.attack : EAT.fuel.hold) * (EAT.fuel.few + cars / EAT.fuel.per) * cold * (S.energy ? EAT.fuel.energy : 1) * free;
+      u.food -= base * EAT.food.rate * (EAT.food.few + men / EAT.food.per) * cold * heat * free;
+      u.ammo -= base * (hot ? EAT.ammo.fight : attack ? EAT.ammo.attack : EAT.ammo.hold) * free;
+      u.missile -= base * (hot ? EAT.missile.fight : EAT.missile.hold) * free;
       if (S.justiceUntil > w.t) for (const k of SUPPLY_KEYS) u[k] += 0.1;
       for (const k of SUPPLY_KEYS) {
         const was = u[k];
@@ -471,10 +449,10 @@ export class Supply {
     const { w } = this;
     const S = w.sides[side];
     this.rankNodes(side);
-    const aid = (S.scale.aid ?? 1) * (S.rep < 0 ? 0 : S.rep < 20 ? 0.6 : 1);
+    const aid = (S.scale.aid ?? 1) * (S.rep < 0 ? 0 : S.rep < REP.tyrant ? TYRANT_SUPPLY : 1);
     for (const s of w.structs) {
       if (s.side !== side || !DOORS.has(s.kind) || !working(w, s)) continue;
-      if (s.kind === "hq") for (const k of [0, 1, 2, 3]) s.stock[k] = Math.min(STOCK_MAX, s.stock[k] + (k === 3 && w.sky.winter ? 0.4 : 0.7) * aid);
+      if (s.kind === "hq") for (const k of [0, 1, 2, 3]) s.stock[k] = Math.min(STOCK_MAX, s.stock[k] + (k === 3 && w.sky.winter ? HQ_STOCK.foodWinter : HQ_STOCK.add) * aid);
       else this.outside(s, side, aid);
     }
     // giữa các trạm
@@ -519,7 +497,7 @@ export class Supply {
       if (d.side !== side || d.dead || d.away) continue;
       let coming = 0;
       for (const c of this.convoys) if (!c.dead && c.toDiv === d.id) coming++;
-      if (coming >= 2 || d.feeder < 0) continue;
+      if (coming >= DIV_TRIP.max || d.feeder < 0) continue;
       const s = w.structs[d.feeder];
       const need: Cargo = [0, 0, 0, 0];
       let low = d.supMax;
@@ -529,8 +507,8 @@ export class Supply {
       });
       const calm = w.t - d.lastHitAt > 6;
       const miss = this.missing(d);
-      const cars = calm ? Math.min(3, miss.cars, Math.floor(S.cars)) : 0;
-      const men = calm ? Math.min(12, miss.men, Math.floor(S.men)) : 0;
+      const cars = calm ? Math.min(REFILL.trip.cars, miss.cars, Math.floor(S.cars)) : 0;
+      const men = calm ? Math.min(REFILL.trip.men, miss.men, Math.floor(S.men)) : 0;
       if (low > d.supMax - (coming ? 3 : 1.4) && !cars && men < 4) continue;
       const far = dist(s, d.c) > TRUCK_REACH;
       if (far && (flying >= S.helis || w.sky.wave === "blizzard")) continue;
@@ -539,7 +517,7 @@ export class Supply {
       if (!far && !r) continue;
       let pay = 0;
       if (cars || men) {
-        pay = cars * 20 + men * UNITS.inf.cost;
+        pay = cars * REFILL.car + men * REFILL.man;
         if (S.money < pay) pay = -1;
       }
       const with0 = pay >= 0;
@@ -550,7 +528,7 @@ export class Supply {
         S.men -= men;
       }
       if (far) flying++;
-      this.spawn({ side, nation: d.nation, kind: far ? "heli" : "truck", way: new Way([[g.x, g.z], ...(r?.pts ?? ([[d.c.x, d.c.z]] as Pt[]))]), load: this.take(s, need, 2), cars: with0 ? cars : 0, men: with0 ? men : 0, toDiv: d.id });
+      this.spawn({ side, nation: d.nation, kind: far ? "heli" : "truck", way: new Way([[g.x, g.z], ...(r?.pts ?? ([[d.c.x, d.c.z]] as Pt[]))]), load: this.take(s, need, DIV_TRIP.load), cars: with0 ? cars : 0, men: with0 ? men : 0, toDiv: d.id });
     }
   }
   /** Đoàn từ ngoài bản đồ: chỉ hiện trong 12 giây cuối, tới cảng hoặc sân bay, một phút một chuyến. */
@@ -558,10 +536,10 @@ export class Supply {
     const { w } = this;
     const at = this.aidAt[s.i] ?? (this.aidAt[s.i] = 20 + (s.i % 5) * 8);
     if (w.t < at || aid <= 0) return;
-    this.aidAt[s.i] = w.t + 60;
-    if (w.t < (w.provs[s.prov]?.foughtAt ?? -99) + 10) return;
-    const n = 7 * aid;
-    const load: Cargo = [n, n, n * 0.7, w.sky.winter ? n * 0.7 : n];
+    this.aidAt[s.i] = w.t + OUTSIDE.every;
+    if (w.t < (w.provs[s.prov]?.foughtAt ?? -99) + OUTSIDE.calm) return;
+    const n = OUTSIDE.load * aid;
+    const load: Cargo = [n, n, n * OUTSIDE.missile, w.sky.winter ? n * OUTSIDE.foodWinter : n];
     if (s.kind === "airbase") {
       if (w.sky.wave === "blizzard") return;
       const x = side ? w.map.w + 20 : -20;
@@ -616,7 +594,7 @@ export class Supply {
     const k = Math.min(1, (RIDES.drop.speed * 9) / L);
     const x = d.c.x + (from.x - d.c.x) * k;
     const z = d.c.z + (from.z - d.c.z) * k;
-    const v = 2 * w.rand(0.6, 1);
+    const v = AIRDROP.load * w.rand(AIRDROP.min, AIRDROP.max);
     this.spawn({ side: d.side, nation: d.nation, kind: "drop", way: new Way([[x, z], [d.c.x, d.c.z]]), load: [v, v, v, v], toDiv: d.id });
     return true;
   }
@@ -632,7 +610,7 @@ export class Supply {
       return;
     }
     this.kill(c, "");
-    if (by >= 0) this.w.sides[by as Side].money += 10;
+    if (by >= 0) this.w.sides[by as Side].money += BOUNTY.convoy;
   }
   private kill(c: Convoy, why: string): void {
     const { w } = this;
@@ -650,14 +628,15 @@ export class Supply {
       const foe = (1 - c.side) as Side;
       if (w.peace.has(c.nation)) continue;
       let n = 0;
-      for (const u of w.near(foe, c.x, c.z, 40)) {
+      const H = CONVOY_HIT;
+      for (const u of w.near(foe, c.x, c.z, H.range)) {
         if (u.kind === "arty" || u.kind === "rocket" || u.bn.task.holdFire || w.peace.has(u.nation) || w.t < u.bn.routed) continue;
         c.seen[foe] = w.t;
         if (n++ > 5) break;
         if (!w.sees(u.x, u.z, u.vehicle ? 2.3 : 1.6, c.x, c.z, c.kind === "heli" ? 12 : 2, 12)) continue;
-        const dmg = u.kind === "tank" ? 34 : u.kind === "ifv" ? 18 : u.kind === "aa" && c.kind === "heli" ? 40 : 5;
+        const dmg = u.kind === "tank" ? H.tank : u.kind === "ifv" ? H.ifv : u.kind === "aa" && c.kind === "heli" ? H.aaHeli : H.other;
         w.ev.push({ k: u.kind === "inf" ? "mg" : "siege", id: u.id, x: c.x, z: c.z, side: foe, kind: u.kind === "tank" ? "gun" : "auto" });
-        this.hurt(c, dmg * (c.kind === "train" ? 0.7 : 1), foe);
+        this.hurt(c, dmg * (c.kind === "train" ? H.train : 1), foe);
         if (c.dead) break;
       }
       if (c.seen[foe] < 0) for (const s of w.structs) if (s.side === foe && s.hp > 0 && dist(s, c) < 60 * w.sightK) c.seen[foe] = w.t;
@@ -666,14 +645,14 @@ export class Supply {
   private blast(x: number, z: number, R: number, cars: number, bomb: number): void {
     const { w } = this;
     if (R < 2.4 || !cars) return;
-    for (const c of this.convoys) if (!c.dead && c.kind !== "plane" && c.kind !== "drop" && c.kind !== "heli" && len(c.x - x, c.z - z) < R + 4) this.hurt(c, cars * (bomb === 1 ? 2.2 : 1.1), -1);
+    for (const c of this.convoys) if (!c.dead && c.kind !== "plane" && c.kind !== "drop" && c.kind !== "heli" && len(c.x - x, c.z - z) < R + 4) this.hurt(c, cars * (bomb === 1 ? CONVOY_HIT.bomb : CONVOY_HIT.shell), -1);
     if (R < 3.4 && !bomb) return;
     for (const l of this.links) {
       if (l.by !== "rail" || l.gone) continue;
       const n = l.way.near(x, z);
       if (n.d > R * 0.5 + 1.5) continue;
       if (w.t > l.cutUntil) this.tellCut(l, x, z);
-      l.cutUntil = w.t + 10;
+      l.cutUntil = w.t + RAIL_FIX;
       l.cutS = n.s;
     }
     for (const b of w.map.bridges) {
@@ -681,7 +660,7 @@ export class Supply {
       const u = Math.abs((x - b.x) * b.hx + (z - b.z) * b.hz);
       const v = Math.abs(-(x - b.x) * b.hz + (z - b.z) * b.hx);
       if (u > b.half + R * 0.4 || v > b.wide / 2 + R * 0.5) continue;
-      this.hurtBridge(b.i, bomb === 1 ? 27 : bomb === 2 ? 4 : 9);
+      this.hurtBridge(b.i, bomb === 1 ? BRIDGE.bomb : bomb === 2 ? BRIDGE.rocket : BRIDGE.shell);
     }
   }
   private tellCut(l: Link, x: number, z: number): void {
@@ -708,7 +687,7 @@ export class Supply {
       return !!q && q.b === b && Math.abs(q.l) < b.half;
     });
     w.map.setBridge(b, false);
-    for (const u of on) u.vehicle ? hurtVehicle(w, u, 9999, null, "top") : hurtMan(w, u, 45, null);
+    for (const u of on) u.vehicle ? hurtVehicle(w, u, 9999, null, "top") : hurtMan(w, u, BRIDGE.fall, null);
     b.fix = 0;
     w.ev.push({ k: "bridge", id: i, x: b.x, z: b.z, ok: false, text: b.name });
     w.news(null, "bridge", `${b.name} sập!`, 7, b.x, b.z);
@@ -718,7 +697,7 @@ export class Supply {
     const { w } = this;
     for (const b of w.map.bridges) {
       if (b.ok) {
-        if (b.hp < b.hp0 && ++b.fix > 15 && w.rules.fixBridges) b.hp = Math.min(b.hp0, b.hp + b.hp0 * 0.01);
+        if (b.hp < b.hp0 && ++b.fix > BRIDGE.healAfter && w.rules.fixBridges) b.hp = Math.min(b.hp0, b.hp + b.hp0 * BRIDGE.heal);
         continue;
       }
       if (!w.rules.fixBridges) continue;
@@ -727,7 +706,7 @@ export class Supply {
       if (own < 0 ? near[0] && near[1] : near[1 - own]) continue;
       // vừa dồn thợ sửa gấp nơi khác thì ở đây không có ai
       if (own >= 0 && w.t < w.abilities.slowUntil[own as Side] && !w.abilities.zones.some((q) => q.id === "repair" && len(q.x - b.x, q.z - b.z) < q.r + 10)) continue;
-      if (++b.fix < 30) continue;
+      if (++b.fix < BRIDGE.rebuild) continue;
       w.map.setBridge(b, true);
       w.ev.push({ k: "bridge", id: b.i, x: b.x, z: b.z, ok: true, text: b.name });
       w.news(null, "bridge", `${b.name} đã sửa xong.`, 5, b.x, b.z);

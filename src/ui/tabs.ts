@@ -3,17 +3,18 @@
  * Mép trái là người (Quân, Ký), mép phải là tình hình, góc phải dưới là ra tay (chiêu thức bày sẵn, Xây), tin ở giữa trên.
  * Trong ô chỉ có hình: bấm trái là làm, bấm phải (hoặc rê chuột, chạm giữ) là đọc. Thứ bị khóa trong màn thì không hiện.
  */
-import { ORBITAL } from "../sim/orbital";
+import { RIDES } from "../content/economy";
+import { RECON } from "../content/recon";
+import { RAISE_TIME, SLOTS, TREATIES, type Treaty } from "../content/rules";
+import { NUKE, ORBITAL } from "../content/strategic";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { PLAN_NAME } from "../content/generals";
 import { BUILDABLE, STRUCTS } from "../content/structures";
-import { SLOTS, slotsUsed } from "../sim/army";
-import { TREATIES, type Treaty } from "../sim/diplomacy";
-import { NUKE } from "../sim/nuke";
+import { slotsUsed } from "../sim/army";
 import { repBand } from "../sim/provinces";
-import { RECON, SIZE_NAME } from "../sim/recon";
+import { SIZE_NAME } from "../sim/recon";
 import type { Division } from "../sim/types";
-import { CARGO_NAME, RIDES } from "../sim/supply";
+import { CARGO_NAME } from "../sim/supply";
 import { btn, cmd, el, esc, ic, mmss, mota, num, tile } from "./dom";
 import { placeOf, SURE_COLOR } from "./desk";
 import type { Hud } from "./hud";
@@ -93,7 +94,7 @@ export const TABS: Tab[] = [
         L.push(card(f.general, shortName(f.name), n / f.ships.length, mota(f.name, `${f.general}. ${f.doing || "Đang chờ lệnh"}, ở ${placeOf(w, f.c.x, f.c.z)}. Còn ${n}/${f.ships.length} tàu.`), () => h.select({ k: "fleet", id: f.id }, true), on("fleet", f.id)));
       }
       for (const r of w.raising) if (r.side === me) L.push(tile({ pic: face(r.general, 48), cap: shortName(r.name), c: "the dang-lap", wait: mmss(r.at - w.t), mo: mota(r.name, `${r.general}. Đang tập hợp ở Tòa Tư Lệnh, còn ${mmss(r.at - w.t)}.`), f: () => {} }));
-      if (w.rules.raise) L.push(tile({ pic: ic("cong", "i bu"), cap: `${slotsUsed(w, me)}/${SLOTS} suất`, c: "the them-moi", mo: mota("Lập sư đoàn", "Mất 45 giây, tập hợp ở Tòa Tư Lệnh."), f: () => h.raise() }));
+      if (w.rules.raise) L.push(tile({ pic: ic("cong", "i bu"), cap: `${slotsUsed(w, me)}/${SLOTS} suất`, c: "the them-moi", mo: mota("Lập sư đoàn", `Mất ${RAISE_TIME} giây, tập hợp ở Tòa Tư Lệnh.`), f: () => h.raise() }));
       return [grid("ba-cot", L)];
     }
   },

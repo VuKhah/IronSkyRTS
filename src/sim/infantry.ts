@@ -5,6 +5,7 @@
  */
 import { UNITS } from "../content/units";
 import { AT_MISSILE, MAN_AT, RIFLE } from "../content/weapons";
+import { WIRE_SLOW } from "../content/works";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
 import { buildWorks, dropShovels, digStep, wireSlows } from "./engineer";
@@ -604,7 +605,7 @@ function walk(w: World, s: Unit): void {
   if (w.map.water[cell] === 2) speed = Math.min(speed, k < 3 ? 3.5 : k < 6 ? 1.9 : 0.6);
   else if (k > 1.5) speed *= 0.65;
   if (k > 2.5 && wireSlows(w, s)) {
-    speed *= 0.32;
+    speed *= WIRE_SLOW;
     w.say(s, "Vướng kẽm gai!", 4, 12);
   }
   s.a = wrap(s.a + clamp(wrap(datan2(dx, dz) - s.a), -7 * DT, 7 * DT));

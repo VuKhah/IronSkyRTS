@@ -1,4 +1,5 @@
 /** MỘT VÁN: dựng thế giới, gắn các hệ thống theo thứ tự cố định, nhận lệnh, ghi sổ lệnh để lưu và chạy lại. */
+import { LEVEL_AID, START } from "../content/economy";
 import { Abilities } from "./abilities";
 import { Air } from "./air";
 import { tickArmy } from "./army";
@@ -59,11 +60,11 @@ export class Game {
       const S = w.sides[s];
       const o = setup.sides[s];
       S.pack = o.pack ?? "none";
-      S.money = o.money ?? 200;
-      S.rep = o.rep ?? 50;
+      S.money = o.money ?? START.money;
+      S.rep = o.rep ?? START.rep;
       S.generals = ["Duty Officer", ...(o.generals ?? []).filter((g) => g !== "Duty Officer")];
-      S.missiles = o.missiles ?? 8;
-      S.helis = o.helis ?? 2;
+      S.missiles = o.missiles ?? START.missiles;
+      S.helis = o.helis ?? START.helis;
       Object.assign(S.scale, o.scale ?? {});
     }
     w.recon = new Recon(w);
@@ -79,7 +80,7 @@ export class Game {
       const b = setup.sides[s].brain;
       if (!b) continue;
       w.brains[s] = new Commander(w, s, b);
-      if (b.level) w.sides[s].scale.aid = (w.sides[s].scale.aid ?? 1) * (b.level > 1 ? 1.6 : 1.25);
+      if (b.level) w.sides[s].scale.aid = (w.sides[s].scale.aid ?? 1) * (b.level > 1 ? LEVEL_AID.hard : LEVEL_AID.normal);
     }
     w.script = new Script(w);
     setup.build(w, w.script);

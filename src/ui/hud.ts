@@ -1,8 +1,9 @@
 /** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
-import { ORBITAL } from "../sim/orbital";
+import { LEAD_SHARE, LEAD_TIME, PORT_TIME } from "../content/rules";
+import { NUKE, ORBITAL } from "../content/strategic";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
-import { GENERALS, PLAN_NAME } from "../content/generals";
+import { GENERAL_COST, GENERALS, PLAN_NAME } from "../content/generals";
 import { nameOf, PEOPLE } from "../content/people";
 import { SEASONS, WAVE_ABOUT, WAVE_NAME } from "../content/seasons";
 import { STRUCTS } from "../content/structures";
@@ -10,11 +11,10 @@ import { UNITS, type UnitKind } from "../content/units";
 import type { Aim as AirAim } from "../sim/air";
 import { freeGenerals } from "../sim/army";
 import type { Pt, StructKind } from "../sim/mapdef";
-import { NUKE } from "../sim/nuke";
 import { whyNotBuild } from "../sim/orders";
 import type { Paper } from "../sim/proposals";
-import { LEAD_TIME, PORT_TIME, repBand, scoreNeed, scoreOf } from "../sim/provinces";
-import { RECON } from "../sim/recon";
+import { repBand, scoreNeed, scoreOf } from "../sim/provinces";
+import { RECON } from "../content/recon";
 import type { Division, Ev, Side } from "../sim/types";
 import { TILT } from "../view/camera";
 import { type Aim, NATION, type Sel } from "./board";
@@ -449,7 +449,7 @@ export class Hud {
     };
     const L = wide ? G : G.filter((g) => g.main && g.state === "open").slice(0, 1);
     let h = L.map(one).join("");
-    for (const [q, long, name] of [[w.lead, LEAD_TIME, "hai phần ba số điểm"], [w.portLead, PORT_TIME, "mọi cảng"]] as const)
+    for (const [q, long, name] of [[w.lead, LEAD_TIME, `${LEAD_SHARE.name} số điểm`], [w.portLead, PORT_TIME, "mọi cảng"]] as const)
       if (q && !w.over) h += `<li class="dem-nguoc ${q.side === me ? "ta" : "dich"}">${ic("dongho")}<span>${q.side === me ? "Ta" : "Địch"} đang giữ ${name}</span><time>${mmss(long - (w.t - q.since))}</time></li>`;
     if (this.viec.dataset.html === h) return;
     this.viec.dataset.html = h;
@@ -1203,7 +1203,7 @@ export class Hud {
     const draw = (): void => {
       const free = freeGenerals(w, me).filter((g) => GENERALS[g].branch === "land");
       if (!free.includes(G)) G = free[0];
-      const cost = DIVISIONS[T].cost + (G === "Duty Officer" ? 30 : 90);
+      const cost = DIVISIONS[T].cost + (G === "Duty Officer" ? GENERAL_COST.duty : GENERAL_COST.named);
       const a = el("div", "mau");
       for (const t of Object.values(DIVISIONS).filter((q) => !q.script)) {
         const all: UnitKind[] = [...t.a, ...t.b, ...Array<UnitKind>(t.inf).fill("inf"), ...Array<UnitKind>(t.arty).fill("arty"), ...Array<UnitKind>(t.rocket).fill("rocket"), ...Array<UnitKind>(t.aa).fill("aa"), ...Array<UnitKind>(t.heli).fill("heli")];
@@ -1246,7 +1246,7 @@ export class Hud {
     for (const id of free) {
       const c = el("div", "the-doi");
       c.append(this.card(id, false, () => {}));
-      const cost = id === "Duty Officer" ? 30 : 90;
+      const cost = id === "Duty Officer" ? GENERAL_COST.duty : GENERAL_COST.named;
       const n = el("div", "nut");
       n.append(btn(`Làm tướng chính <b>${cost}</b>`, () => {
         if (w.t - d.lastHitAt < 20) return this.toast("Đang giữa trận, không thay tướng được.");

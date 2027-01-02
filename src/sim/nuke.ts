@@ -1,4 +1,5 @@
 /** NHIỆT HẠCH: cảnh báo cả hai bên, rơi trong bảy giây cuối (bắn hạ được), nổ, rồi cháy tới giây chín mươi. Không tướng nào trình nó. */
+import { NUKE } from "../content/strategic";
 import { working } from "./bases";
 import { hurtMan, hurtVehicle } from "./combat";
 import { dist, len } from "./fmath";
@@ -6,15 +7,6 @@ import type { Missile } from "./flak";
 import type { Side } from "./types";
 import type { World } from "./world";
 
-export const NUKE = {
-  from: 12 * 60,
-  cost: 600,
-  /** từ mặt đất / từ tàu ngầm: cảnh báo mấy giây, vòng chết, vòng ngoài */
-  land: { warn: 60, r1: 130, r2: 200 },
-  sub: { warn: 15, r1: 80, r2: 130 },
-  dive: 7,
-  burn: 90
-} as const;
 export interface Pending {
   id: number;
   side: Side;
@@ -70,7 +62,7 @@ export class Nukes {
     const from = o.from ?? w.structs.findIndex((s) => s.side === side && s.kind === "energy" && s.hp > 0);
     this.pending.push({ id: ++this.id, side, x, z, r1: K.r1, r2: K.r2, at: w.t + K.warn, from, launched: false });
     this.used[side]++;
-    w.sides[side].rep = Math.min(w.sides[side].rep, 10);
+    w.sides[side].rep = Math.min(w.sides[side].rep, NUKE.rep);
     const P = w.provs[w.map.provAt(x, z)]?.name ?? "chiến trường";
     w.news((1 - side) as Side, "nuke", `NHIỆT HẠCH! Địch nhắm vào ${P}. Còn ${K.warn} giây.`, 9, x, z);
     w.news(side, "nuke", `Đã phóng. Mục tiêu ${P}. Còn ${K.warn} giây.`, 9, x, z);
@@ -120,6 +112,7 @@ export class Nukes {
     this.flying.delete(m);
     this.drop(p);
     const { x, z, r1, r2 } = p;
+    const E = NUKE.edge;
     w.ev.push({ k: "nuke", x, z, r: r1, n: r2, side: p.side });
     for (const u of w.units) {
       if (u.hp <= 0 || u.ride >= 0) continue;
@@ -128,10 +121,10 @@ export class Nukes {
       if (d < r1) u.vehicle ? hurtVehicle(w, u, 9999, null, "top") : hurtMan(w, u, 9999, null);
       else {
         const k = 1 - (d - r1) / (r2 - r1);
-        u.bn.shakenUntil = w.t + 20;
-        u.bn.morale -= 45 / u.bn.full;
-        if (u.vehicle) hurtVehicle(w, u, 60 * k, null, "top");
-        else if (w.rng.next() < k * 0.8) hurtMan(w, u, 120, null);
+        u.bn.shakenUntil = w.t + E.shaken;
+        u.bn.morale -= E.morale / u.bn.full;
+        if (u.vehicle) hurtVehicle(w, u, E.cars * k, null, "top");
+        else if (w.rng.next() < k * E.hit) hurtMan(w, u, E.men, null);
       }
     }
     for (const m2 of w.air.planes) if (m2.live && len(m2.x - x, m2.z - z) < r1) m2.hurt(9999, p.side, -1, "nuke");
@@ -145,7 +138,7 @@ export class Nukes {
         w.hurtBy[s.i] = p.side;
         w.ev.push({ k: "structdown", id: s.i, x: s.x, z: s.z, kind: s.kind, text: s.name, pri: 6 });
         w.onStructDown?.(s, p.side);
-      } else if (d < r2) s.offUntil = Math.max(s.offUntil, w.t + 90);
+      } else if (d < r2) s.offUntil = Math.max(s.offUntil, w.t + E.off);
     }
     for (const c of w.supply.convoys) if (!c.dead && dist(c, p) < r2) c.dead = true;
     for (const l of w.supply.links) if (!l.gone && l.way.near(x, z).d < r1 * 0.9 && l.by !== "sea") l.gone = true;
@@ -160,24 +153,25 @@ export class Nukes {
       P.hurtUntil = w.t + 9999;
       w.ev.push({ k: "prov", id: P.id, x: P.x, z: P.z, text: P.name });
     }
-    w.navy?.blast(x, z, r1, 900, p.side);
+    w.navy?.blast(x, z, r1, NUKE.ship, p.side);
     w.orbital.blast(x, z, r1, 9999);
-    w.map.crater(x, z, 18, 4, true);
-    w.ev.push({ k: "crater", x, z, r: 18, ok: true });
+    w.map.crater(x, z, NUKE.hole, NUKE.deep, true);
+    w.ev.push({ k: "crater", x, z, r: NUKE.hole, ok: true });
     this.burns.push({ x, z, r1, r2, t0: w.t, until: w.t + NUKE.burn });
     w.news(null, "nuked", `Nhiệt hạch nổ ở ${w.provs[w.map.provAt(x, z)]?.name ?? "chiến trường"}.`, 9, x, z);
   }
   /** Mười hai giây đầu không ai vào tâm mà sống; sau đó mất 2% mỗi giây ở tâm, 0,5% ở rìa. */
   private burn(b: Burn): void {
     const { w } = this;
-    const early = w.t - b.t0 < 12;
+    const F = NUKE.fire;
+    const early = w.t - b.t0 < F.early;
     for (const s of [0, 1] as const)
       for (const u of w.near(s, b.x, b.z, b.r1)) {
         if (u.alt > 2) continue;
         const d = len(u.x - b.x, u.z - b.z) / b.r1;
-        const k = early && d < 0.6 ? 0.5 : 0.02 - 0.015 * d;
+        const k = early && d < F.core ? F.hot : F.mid - F.fade * d;
         if (u.vehicle) hurtVehicle(w, u, u.hp0 * k, null, "top");
-        else if (w.rng.next() < k * 1.6) hurtMan(w, u, 200, null);
+        else if (w.rng.next() < k * F.hit) hurtMan(w, u, F.men, null);
       }
   }
 }

@@ -3,6 +3,7 @@
  * tránh nhau, quay mạn cho đủ pháo đều ra từ một phép chấm điểm. Tàu chỉ biết những gì phe mình đã thấy hoặc nghe được.
  * Đô đốc nghĩ cho cả hạm đội ở admiral.ts, đổ bộ ở landing.ts.
  */
+import { BOUNTY } from "../content/economy";
 import { GENERALS } from "../content/generals";
 import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, SHIP_TAGS } from "../content/ships";
 import { STRUCTS } from "../content/structures";
@@ -1001,7 +1002,7 @@ export class Navy {
     s.under = false;
     w.lost[s.side] += s.H.worth;
     if (from >= 0) this.ships[from].kills++;
-    if (by >= 0) w.sides[by as Side].money += Math.round(s.H.cost * 0.2);
+    if (by >= 0) w.sides[by as Side].money += Math.round(s.H.cost * BOUNTY.ship);
     w.ev.push({ k: "sink", id: s.id, side: s.side, x: s.x, z: s.z, kind: s.sink, n: s.H.L > 20 ? 2 : 1 });
     w.news(s.side, "ship", `${s.H.name} ${s.name} chìm.`, 7, s.x, s.z, s.id);
     if (w.t - (this.known[(1 - s.side) as Side].get(s.id)?.t ?? -99) < 5) w.news((1 - s.side) as Side, "shipkill", `Đã đánh chìm ${s.H.name} ${s.name} của địch.`, 6, s.x, s.z, s.id);

@@ -1,18 +1,14 @@
 /** VIỆC CỦA CẢ SƯ ĐOÀN: lập mới, tách biệt đội, nhập lại, đổi tướng, vỡ trận, và tướng có đang đánh đúng nếp của mình không. */
 import { DIVISIONS } from "../content/divisions";
-import { GENERALS } from "../content/generals";
+import { GENERAL_COST, GENERALS, STYLE } from "../content/generals";
+import { FROST } from "../content/economy";
+import { BREAK, DETACH, PRIZE, RAISE_TIME, SLOTS, SURVIVE, SWAP_CALM } from "../content/rules";
 import { UNITS } from "../content/units";
 import { centerOf, datan2, dist, wrap } from "./fmath";
 import { alive, planHold, tell } from "./general";
 import { addDivision } from "./spawn";
 import { type Battalion, Division, type Side, type Unit } from "./types";
 import type { World } from "./world";
-
-/** Mỗi phe tối đa 8 suất quân (sư đoàn, không đoàn, hạm đội). */
-export const SLOTS = 8;
-export const RAISE_TIME = 45;
-/** quân sống sót và tiền thưởng khi đánh vỡ một sư đoàn */
-const PRIZE = 300;
 
 export const slotsUsed = (w: World, side: Side): number =>
   w.divs.filter((d) => d.side === side && !d.dead && d.parent < 0).length + w.air.wings.filter((k) => k.side === side && !k.dead).length + (w.navy?.fleets.filter((f) => f.side === side && !f.dead).length ?? 0) + w.raising.filter((r) => r.side === side).length;
@@ -34,7 +30,7 @@ export function raise(w: World, side: Side, template: string, general: string, p
   if (slotsUsed(w, side) >= SLOTS) return `Đã đủ ${SLOTS} suất quân.`;
   if (!freeGenerals(w, side).includes(general)) return "Tướng này đang bận.";
   const G = GENERALS[general];
-  const cost = T.cost + (general === "Duty Officer" ? 30 : 90);
+  const cost = T.cost + (general === "Duty Officer" ? GENERAL_COST.duty : GENERAL_COST.named);
   if (S.money < cost) return `Thiếu quân phí: cần ${cost}.`;
   if (G.branch !== "land") return "Tướng này không chỉ huy quân bộ.";
   const at = w.structs.find((s) => s.side === side && s.kind === "hq" && s.hp > 0);
@@ -69,9 +65,9 @@ export function split(w: World, d: Division, bns: readonly number[]): Division |
   for (const b of [...L]) if (b.mate && !L.includes(b.mate) && w.alive(b.mate).length) L.push(b.mate);
   const n = L.filter((b) => !(b.kind === "inf" && b.mate)).length;
   if (!n) return "Chưa chọn tiểu đoàn nào.";
-  if (n > 3) return "Biệt đội tối đa ba tiểu đoàn.";
-  if (d.all.filter((b) => b.kind !== "hq" && !(b.kind === "inf" && b.mate) && w.alive(b).length).length - n < 3) return "Tách thêm thì sư đoàn chính không còn đủ quân.";
-  if (w.divs.filter((q) => q.parent === d.id && !q.dead).length >= 2) return "Sư đoàn này đã tách hai biệt đội rồi.";
+  if (n > DETACH.bns) return "Biệt đội tối đa ba tiểu đoàn.";
+  if (d.all.filter((b) => b.kind !== "hq" && !(b.kind === "inf" && b.mate) && w.alive(b).length).length - n < DETACH.left) return "Tách thêm thì sư đoàn chính không còn đủ quân.";
+  if (w.divs.filter((q) => q.parent === d.id && !q.dead).length >= DETACH.max) return "Sư đoàn này đã tách hai biệt đội rồi.";
   let k = 0;
   while (w.divs.some((q) => q.parent === d.id && !q.dead && q.name === `${d.name}${NAME_OF[k]}`)) k++;
   const c = centerOf(L.flatMap((b) => w.alive(b)));
@@ -115,7 +111,7 @@ export function merge(w: World, q: Division): string {
   const d = w.divs[q.parent];
   if (!d) return "Đây không phải biệt đội.";
   if (d.dead) return "Sư đoàn mẹ không còn.";
-  if (dist(q.c, d.c) > 90) return `Phải về gần ${d.name} mới nhập lại được.`;
+  if (dist(q.c, d.c) > DETACH.merge) return `Phải về gần ${d.name} mới nhập lại được.`;
   for (const b of [...q.all]) if (b.kind !== "hq") move(b, q, d);
   retire(q.hq);
   q.dead = true;
@@ -126,11 +122,11 @@ export function merge(w: World, q: Division): string {
 }
 
 export function changeGeneral(w: World, d: Division, general: string, deputy?: string): string {
-  if (w.t - d.lastHitAt < 20) return "Đang giữa trận, không thay tướng được.";
+  if (w.t - d.lastHitAt < SWAP_CALM) return "Đang giữa trận, không thay tướng được.";
   if (general !== d.general) {
     if (!freeGenerals(w, d.side).includes(general)) return "Tướng này đang bận.";
     if (GENERALS[general].branch !== "land") return "Tướng này không chỉ huy quân bộ.";
-    const cost = general === "Duty Officer" ? 30 : 90;
+    const cost = general === "Duty Officer" ? GENERAL_COST.duty : GENERAL_COST.named;
     const S = w.sides[d.side];
     if (S.money < cost) return `Thiếu quân phí: cần ${cost}.`;
     S.money -= cost;
@@ -168,15 +164,15 @@ export function breakUp(w: World, d: Division): void {
         u.vehicle ? cars++ : men++;
         retire(u);
       }
-  S.cars += Math.floor(cars * 0.6);
-  S.men += Math.floor(men * 0.8);
+  S.cars += Math.floor(cars * SURVIVE.cars);
+  S.men += Math.floor(men * SURVIVE.men);
   if (d.template === "raid") {
-    foe.money += 40;
+    foe.money += PRIZE.raid;
     w.news((1 - d.side) as Side, "broke", `Diệt gọn ${d.name.toLowerCase()}.`, 6, d.c.x, d.c.z, d.id);
   } else if (d.parent < 0) {
     // đánh tan một trung đoàn thì thưởng ít hơn đánh tan cả sư đoàn
     const part = Math.min(1, d.menFull / Math.max(1, d.all.reduce((s, b) => s + UNITS[b.kind].size, 0)));
-    const prize = Math.round((PRIZE * part) / 10) * 10;
+    const prize = Math.round((PRIZE.division * part) / 10) * 10;
     foe.money += prize;
     for (const g of [d.general, d.deputy]) if (g && g !== "Duty Officer" && !S.fallen.includes(g)) S.fallen.push(g);
     w.news(d.side, "broken", `${d.name} vỡ trận. ${d.general === "Duty Officer" ? "Ban chỉ huy" : d.general} không về.`, 9, d.c.x, d.c.z, d.id);
@@ -205,7 +201,7 @@ export function judgeStyle(w: World, d: Division): void {
   switch (s) {
     case "thrust":
       if (attack && !town && !woods) set(1, "Tiến công trên đất trống");
-      else if (h.hold && w.t - h.t0 > 60 && d.foePower > 4) set(-1, "Đứng yên quá lâu trước mặt địch");
+      else if (h.hold && w.t - h.t0 > STYLE.idle && d.foePower > 4) set(-1, "Đứng yên quá lâu trước mặt địch");
       break;
     case "encircle": {
       if (!attack) break;
@@ -216,7 +212,7 @@ export function judgeStyle(w: World, d: Division): void {
     }
     case "grind":
       if (!attack) break;
-      if (w.t - Math.max(...d.arty.flatMap((b) => b.units.map((u) => u.shotAt)), -99) < 18) set(1, "Pháo đang cày trước");
+      if (w.t - Math.max(...d.arty.flatMap((b) => b.units.map((u) => u.shotAt)), -99) < STYLE.guns) set(1, "Pháo đang cày trước");
       else if (fight) set(-1, "Xông vào khi pháo chưa bắn");
       break;
     case "lure":
@@ -228,11 +224,11 @@ export function judgeStyle(w: World, d: Division): void {
       else if (fight) set(-1, "Đánh trên đất trống");
       break;
     case "umbrella":
-      if (w.divs.some((q) => q !== d && q.side === d.side && !q.dead && q.parent !== d.id && dist(q.c, d.c) < 130)) set(1, "Có bạn đứng cạnh");
+      if (w.divs.some((q) => q !== d && q.side === d.side && !q.dead && q.parent !== d.id && dist(q.c, d.c) < STYLE.ally)) set(1, "Có bạn đứng cạnh");
       else if (attack) set(-1, "Đánh một mình");
       break;
     case "pillar":
-      if (home && h.hold && w.works.some((c) => c.side === d.side && c.p >= 1 && dist(c, d.c) < 60)) set(1, "Giữ chỗ đã đào công sự");
+      if (home && h.hold && w.works.some((c) => c.side === d.side && c.p >= 1 && dist(c, d.c) < STYLE.works)) set(1, "Giữ chỗ đã đào công sự");
       else if (attack && P && P.owner !== d.side && P.owner >= 0) set(-1, "Tấn công đất địch");
       break;
     case "supply":
@@ -241,7 +237,7 @@ export function judgeStyle(w: World, d: Division): void {
       break;
     case "bridgehead":
       if (d.landedAt < 0) break;
-      if (w.t - d.landedAt < 90 || d.feeder >= 0) set(1, "Vừa đổ bộ, hoặc đã nối tuyến");
+      if (w.t - d.landedAt < STYLE.landed || d.feeder >= 0) set(1, "Vừa đổ bộ, hoặc đã nối tuyến");
       else set(-1, "Quá 90 giây chưa nối được tuyến");
       break;
     case "blizzard":
@@ -272,16 +268,16 @@ export function tickArmy(w: World): void {
   for (const d of w.divs) {
     if (d.dead || d.away) continue;
     judgeStyle(w, d);
-    if (d.strength < (d.parent >= 0 ? 0.2 : 0.3) && d.menNow < d.menFull * 0.34 && w.t > 5) {
+    if (d.strength < (d.parent >= 0 ? BREAK.detached : BREAK.division) && d.menNow < d.menFull * BREAK.men && w.t > 5) {
       breakUp(w, d);
       continue;
     }
     // mùa đông mà cạn dầu hay lương: mất quân dần
-    if (w.sky.winter && (d.sup.food <= 0 || d.sup.fuel <= 0) && w.tick % (w.sky.season === "bitter" ? 80 : 130) === 0) {
+    if (w.sky.winter && (d.sup.food <= 0 || d.sup.fuel <= 0) && w.tick % ((w.sky.season === "bitter" ? FROST.everyBitter : FROST.every) * 10) === 0) {
       const L = d.all.flatMap((b) => (b.kind === (d.sup.food <= 0 ? "inf" : "ifv") ? b.units.filter((u) => u.up) : []));
       const u = L.length ? L[Math.floor(w.rng.next() * L.length)] : null;
       if (u) {
-        u.hp = u.vehicle ? u.hp - 25 : 0;
+        u.hp = u.vehicle ? u.hp - FROST.car : 0;
         if (u.hp <= 0) {
           if (u.vehicle) w.wrecks.push(u);
           else u.act = { k: "dead", t: 0 };

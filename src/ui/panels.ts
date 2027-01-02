@@ -3,7 +3,7 @@ import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import { whyNot } from "../sim/orders";
-import { ORBITAL } from "../sim/orbital";
+import { ORBITAL } from "../content/strategic";
 import { SIZE_NAME } from "../sim/recon";
 import { SUPPLY_KEYS, type Battalion, type Division } from "../sim/types";
 import { CARGO_NAME } from "../sim/supply";

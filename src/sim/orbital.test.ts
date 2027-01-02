@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dist } from "./fmath";
 import { Game } from "./game";
 import type { MapDef, StructDef } from "./mapdef";
-import { ORBITAL } from "./orbital";
+import { ORBITAL } from "../content/strategic";
 import type { Order } from "./orders";
 
 const bai = (more: StructDef[] = []): MapDef => ({

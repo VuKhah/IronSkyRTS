@@ -5,6 +5,7 @@
  *   kẽm  : dây thép gai trước hào, làm chậm bộ binh; xe tăng cán qua thì đứt.
  * Đất được đắp THẬT vào bản đồ độ cao nên tầm nhìn, đường đạn, chỗ nấp tự đúng theo. Bom phá công sự nhanh nhất, rocket gần như vô ích.
  */
+import { BERM, WORK_HP, WORK_ROT, WORKS } from "../content/works";
 import { clamp, datan2, dcos, dexp, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { leaveCover } from "./combat";
 import { findCover, sendTo, toCover } from "./infantry";
@@ -13,11 +14,6 @@ import type { Battalion, Intel, Side, Unit } from "./types";
 import { DT, type World } from "./world";
 
 export type WorkKind = "trench" | "berm" | "wire";
-const SPEC: Record<WorkKind, { time: number; crew: number; long: number }> = {
-  trench: { time: 25, crew: 3, long: 9 },
-  berm: { time: 15, crew: 2, long: 0 },
-  wire: { time: 9, crew: 2, long: 9 }
-};
 const STEPS = 6;
 
 export interface Work {
@@ -75,7 +71,7 @@ function add(w: World, kind: WorkKind, b: Battalion, x: number, z: number, hx: n
   const L = len(hx, hz) || 1;
   hx /= L;
   hz /= L;
-  const C: Work = { id: w.works.length, kind, side: b.side, bn: b.id, x, z, hx, hz, tx: -hz, tz: hx, long: SPEC[kind].long, p: 0, step: 0, hp: 100, gone: false, car: car?.id ?? -1, freshAt: w.t, seenAt: 0, ground: [], covers: [], wired: false };
+  const C: Work = { id: w.works.length, kind, side: b.side, bn: b.id, x, z, hx, hz, tx: -hz, tz: hx, long: WORKS[kind].long, p: 0, step: 0, hp: WORK_HP, gone: false, car: car?.id ?? -1, freshAt: w.t, seenAt: 0, ground: [], covers: [], wired: false };
   w.works.push(C);
   if (kind !== "wire") {
     const R = 8;
@@ -206,7 +202,7 @@ export function buildWorks(w: World, b: Battalion, us: Unit[], foes: readonly In
   const guards = new Set(us.filter((s) => s.role === "mg" || s === lead || (s.role === "at" && s.squad === 1 && s.i % 6 === 2)).slice(0, us.length > 7 ? 4 : 1));
   const free = us.filter((s) => !guards.has(s) && (s.act.k === "idle" || s.act.k === "cover" || (s.act.k === "move" && s.act.why === undefined && dist(s, v) < 40)) && s.helping < 0);
   for (const C of jobs)
-    for (let k = 0; k < SPEC[C.kind].crew && free.length; k++) {
+    for (let k = 0; k < WORKS[C.kind].crew && free.length; k++) {
       if (us.some((s) => busy(s, C) && s.workSlot === k)) continue;
       const q = spotFor(C, k);
       const s = free.reduce((a, c) => (dist(a, q) < dist(c, q) ? a : c));
@@ -246,7 +242,7 @@ export function digStep(w: World, s: Unit): void {
   s.nx = dsin(q.a);
   s.nz = dcos(q.a);
   C.freshAt = w.t;
-  C.p = Math.min(1, C.p + DT / SPEC[C.kind].time);
+  C.p = Math.min(1, C.p + DT / WORKS[C.kind].time);
   raise(w, C);
   if (C.p >= 1) finish(w, C);
 }
@@ -332,8 +328,8 @@ export function bermStops(w: World, e: Unit, from: P2): boolean {
   const x = from.x - e.x;
   const z = from.z - e.z;
   const L = len(x, z) || 1;
-  if ((x * C.hx + z * C.hz) / L < 0.5 || w.rng.next() > 0.5) return false;
-  C.hp -= 11;
+  if ((x * C.hx + z * C.hz) / L < 0.5 || w.rng.next() > BERM.stop) return false;
+  C.hp -= BERM.wear;
   const q = { x: C.x + (x / L) * 4.2, z: C.z + (z / L) * 4.2 };
   w.ev.push({ k: "boom", x: q.x, z: q.z, n: 0 }, { k: "berm", x: q.x, z: q.z, id: e.id });
   w.say(e, "Trúng ụ đất, xe không sao!", 4, 7);
@@ -382,7 +378,7 @@ export function tickWorks(w: World): void {
       }
     }
     if (w.near(C.side, C.x, C.z, 46).some((u) => u.kind === "inf")) C.freshAt = w.t;
-    else if (w.t - C.freshAt > 45 && (C.hp -= 2.5) <= 0) collapse(w, C, true);
+    else if (w.t - C.freshAt > WORK_ROT.after && (C.hp -= WORK_ROT.loss) <= 0) collapse(w, C, true);
   }
 }
 export const wireSlows = (w: World, s: P2): boolean => w.works.some((C) => C.kind === "wire" && C.p >= 1 && !C.gone && Math.abs(C.x - s.x) < 6 && Math.abs(C.z - s.z) < 6 && toWork(C, s.x, s.z) < 1.1);

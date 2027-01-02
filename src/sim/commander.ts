@@ -3,12 +3,13 @@
  * Giữ ba cuốn sổ (tin, lệnh, kinh nghiệm), chọn một chiến dịch, gom quân, chuẩn bị, rồi đánh cùng lúc.
  */
 import { DIVISIONS } from "../content/divisions";
-import { GENERALS } from "../content/generals";
-import { freeGenerals, SLOTS, slotsUsed } from "./army";
+import { GENERAL_COST, GENERALS } from "../content/generals";
+import { SLOTS } from "../content/rules";
+import { freeGenerals, slotsUsed } from "./army";
 import { working } from "./bases";
 import { clamp, dcos, dexp, dist, dsin, type P2 } from "./fmath";
 import type { StructKind } from "./mapdef";
-import { NUKE } from "./nuke";
+import { NUKE } from "../content/strategic";
 import { apply, type Order, whyNotBuild } from "./orders";
 import type { Division, Province, Side } from "./types";
 import type { World } from "./world";
@@ -464,7 +465,7 @@ export class Commander {
       const g = G[Math.floor(w.rng.next() * G.length)] ?? "Duty Officer";
       const armor = w.divs.filter((d) => d.side === side && !d.dead && d.template === "armor").length;
       const t = GENERALS[g].good === "infantry" || GENERALS[g].good === "grit" ? "infantry" : GENERALS[g].good === "armor" && armor < 2 ? "armor" : "mixed";
-      if (S.money > DIVISIONS[t].cost + 90 && this.do({ k: "raise", template: t, general: g })) this.note(`Lập thêm một sư đoàn ${DIVISIONS[t].name.toLowerCase()}.`);
+      if (S.money > DIVISIONS[t].cost + GENERAL_COST.named && this.do({ k: "raise", template: t, general: g })) this.note(`Lập thêm một sư đoàn ${DIVISIONS[t].name.toLowerCase()}.`);
       return;
     }
     if (!has("radar") && S.money > 120) return void this.build("radar");

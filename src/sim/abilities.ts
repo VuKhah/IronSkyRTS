@@ -1,5 +1,6 @@
 /** Chiêu thức của Tư lệnh. Mỗi chiêu một mặt xấu, và có thời gian nghỉ. */
 import { ABILITIES, type AbilityId } from "../content/abilities";
+import { REP } from "../content/rules";
 import { working } from "./bases";
 import { dist, len } from "./fmath";
 import type { Side } from "./types";
@@ -34,8 +35,8 @@ export class Abilities {
     if (A.need && !w.structs.some((s) => s.side === side && s.kind === A.need && working(w, s))) return A.need === "energy" ? "Cần Nhà Năng Lượng." : "Cần Nhà Công Nghệ.";
     const at = this.readyAt[side][id] ?? -1;
     if (w.t < at) return at - w.t > 900 ? "Đã dùng rồi." : `Chờ ${Math.ceil(at - w.t)} giây nữa.`;
-    if (id === "justice" && w.sides[1 - side].rep >= 20) return "Chỉ dùng được khi địch bị coi là Độc tài.";
-    if (id === "justice" && w.sides[side].rep < 40) return "Danh tiếng của ta chưa đủ tốt.";
+    if (id === "justice" && w.sides[1 - side].rep >= REP.tyrant) return "Chỉ dùng được khi địch bị coi là Độc tài.";
+    if (id === "justice" && w.sides[side].rep < REP.bad) return "Danh tiếng của ta chưa đủ tốt.";
     return "";
   }
   use(side: Side, id: AbilityId, x = 0, z = 0): string {

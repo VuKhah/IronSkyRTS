@@ -1,4 +1,5 @@
 /** Kiểu dữ liệu chung của lõi. Không có luật ở đây. */
+import { DIV_SUPPLY } from "../content/economy";
 import type { UnitKind } from "../content/units";
 import { type P2 } from "./fmath";
 import type { ProvinceKind, Pt } from "./mapdef";
@@ -405,8 +406,8 @@ export class Division {
   headDeadAt = -99;
   /** hiện việc tướng đang tự làm */
   doing = "";
-  sup: Supply = { fuel: 6, ammo: 6, missile: 6, food: 6 };
-  supMax = 6;
+  sup: Supply = { fuel: DIV_SUPPLY.full, ammo: DIV_SUPPLY.full, missile: DIV_SUPPLY.full, food: DIV_SUPPLY.full };
+  supMax: number = DIV_SUPPLY.full;
   /** trạm đang nuôi sư đoàn (chỉ số công trình), -1 là không ai nuôi */
   feeder = -1;
   dead = false;

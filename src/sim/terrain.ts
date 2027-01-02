@@ -3,6 +3,7 @@
  * Hai lớp lưới: ô MỊN 2 đơn vị (20 m) cho chỗ nấp, va chạm, đường đi gần; ô THÔ 8 đơn vị cho đường dài, sương mù, bản đồ nguy hiểm.
  * Đất bị phá là phá thật: hố bom hạ độ cao, rừng bị san, nhà sập.
  */
+import { BRIDGE } from "../content/economy";
 import { clamp, dexp, len, noise, Rng, segDist } from "./fmath";
 import { type BridgeDef, type MapDef, type Pt, STRIP_HALF, type StructKind, stripOf } from "./mapdef";
 
@@ -333,7 +334,7 @@ export class Terrain {
           }
         }
       }
-      const o: Bridge = { ...b, i: this.bridges.length, hx: -fz, hz: fx, half: (river?.w ?? 16) / 2 + 3, wide: b.rail ? 5.4 : 4, y: 0, ramp: [0, 0], hp: b.hp ?? 100, hp0: b.hp ?? 100, ok: true, fix: 0 };
+      const o: Bridge = { ...b, i: this.bridges.length, hx: -fz, hz: fx, half: (river?.w ?? 16) / 2 + 3, wide: b.rail ? 5.4 : 4, y: 0, ramp: [0, 0], hp: b.hp ?? BRIDGE.hp, hp0: b.hp ?? BRIDGE.hp, ok: true, fix: 0 };
       if (o.hx < 0) {
         o.hx = -o.hx;
         o.hz = -o.hz;

@@ -1,10 +1,10 @@
 /** HỢP LỆNH: mọi thứ làm đổi thế giới đều đi qua đây, của người chơi hay của máy. Trả về lý do nếu không làm được, rỗng là đã nhận. */
 import type { AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
+import type { Treaty } from "../content/rules";
 import { STRUCTS } from "../content/structures";
 import { changeGeneral, merge, raise, split } from "./army";
 import { addStruct } from "./bases";
-import type { Treaty } from "./diplomacy";
 import { dist, len } from "./fmath";
 import { orderAttack, orderHold, orderRetreat } from "./general";
 import type { Pt, StructKind } from "./mapdef";

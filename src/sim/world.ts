@@ -5,6 +5,8 @@
  *   Tướng (general.ts)                        -> chọn cách đánh, giao vai cho tiểu đoàn, chờ nhau
  *   Từng xe, từng lính (vehicles, infantry)   -> chọn chỗ nấp, chỗ bắn, khi nào thụt vào
  */
+import { START } from "../content/economy";
+import { PROV_R, PROV_VALUE } from "../content/rules";
 import { UNITS, type UnitKind } from "../content/units";
 import { RIFLE, SMOKE } from "../content/weapons";
 import { clamp, dist, type P2, Rng } from "./fmath";
@@ -91,8 +93,7 @@ export interface WorldSetup {
 }
 
 type System = (w: World) => void;
-const sideState = (side: Side): SideState => ({ side, pack: "none", money: 0, income: 0, spent: 0, rep: 50, justiceUntil: -1, justiceUsed: false, energy: false, cars: 0, men: 0, missiles: 0, skyUntil: -1, scale: {}, helis: 2, generals: ["Duty Officer"], fallen: [] });
-export const PROV_VALUE = { city: 4, port: 4, res: 2, wild: 1, base: 1 } as const;
+const sideState = (side: Side): SideState => ({ side, pack: "none", money: 0, income: 0, spent: 0, rep: START.rep, justiceUntil: -1, justiceUsed: false, energy: false, cars: 0, men: 0, missiles: 0, skyUntil: -1, scale: {}, helis: START.helis, generals: ["Duty Officer"], fallen: [] });
 
 export class World {
   t = 0;
@@ -204,7 +205,7 @@ export class World {
     const { map } = this;
     map.def.provinces.forEach((p, id) => {
       const owner = p.owner;
-      this.provs.push({ id, name: p.name, x: p.x, z: p.z, kind: p.kind, value: PROV_VALUE[p.kind], owner, nation: p.nation ?? (owner < 0 ? 3 : owner), taker: -1, hold: 0, r: p.kind === "city" || p.kind === "port" ? 26 : 20, near: [], foughtAt: -99, takenAt: -99, hurtUntil: -1, burnUntil: -1 });
+      this.provs.push({ id, name: p.name, x: p.x, z: p.z, kind: p.kind, value: PROV_VALUE[p.kind], owner, nation: p.nation ?? (owner < 0 ? 3 : owner), taker: -1, hold: 0, r: p.kind === "city" || p.kind === "port" ? PROV_R.big : PROV_R.small, near: [], foughtAt: -99, takenAt: -99, hurtUntil: -1, burnUntil: -1 });
     });
     const link = this.provs.map(() => new Set<number>());
     for (let j = 0; j < map.cz; j++)

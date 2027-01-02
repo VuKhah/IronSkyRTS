@@ -1,5 +1,5 @@
 /** TRÊN TRỜI VÀ TRÊN ĐƯỜNG TIẾP TẾ: máy bay, trực thăng, tên lửa, bom, đoàn tàu, xe tải, kiện dù, đường băng, mưa tuyết, sét, lốc, nấm nhiệt hạch. */
-import { ORBITAL } from "../sim/orbital";
+import { ORBITAL } from "../content/strategic";
 import * as THREE from "three";
 import { PLANES } from "../content/planes";
 import { MISSILES } from "../content/weapons";
