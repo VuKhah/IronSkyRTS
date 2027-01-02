@@ -141,7 +141,7 @@ export class Nukes {
       } else if (d < r2) s.offUntil = Math.max(s.offUntil, w.t + E.off);
     }
     for (const c of w.supply.convoys) if (!c.dead && dist(c, p) < r2) c.dead = true;
-    for (const l of w.supply.links) if (!l.gone && l.way.near(x, z).d < r1 * 0.9 && l.by !== "sea") l.gone = true;
+    for (const l of w.supply.links) if (!l.gone && l.way.near(x, z).d < r1 * NUKE.road && l.by !== "sea") l.gone = true;
     for (const b of w.map.bridges) if (b.ok && len(b.x - x, b.z - z) < r1) w.supply.hurtBridge(b.i, 999);
     w.map.clearForest(x, z, r1);
     for (const P of w.provs) {

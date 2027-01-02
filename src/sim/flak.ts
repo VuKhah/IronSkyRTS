@@ -1,6 +1,7 @@
 /** LƯỚI LỬA: ra đa thấy gì, bệ nào ngắm ai, tên lửa bay thế nào. Dùng chung cho xe SkyGuard, tháp, căn cứ, tàu. */
+import { RIDE_SKY, RIDES } from "../content/economy";
 import { SIGHT } from "../content/recon";
-import { FLAK, FLAK_VS, type GunSpec, MISSILES, type MissileKind, RADAR_OFF, RADAR_REACH, SAM_FIRE, WARHEAD } from "../content/weapons";
+import { AIR_PRIZE, FLAK, FLAK_BURST, FLAK_FALL, FLAK_VS, GUN_TURN, type GunSpec, HIT_FACE, LOW_SKY, MISSILE_TOUCH, type MissileKind, MISSILES, MOVING, RADAR_HEAR, RADAR_OFF, RADAR_REACH, SAM_FIRE, SMOKE, THREAT_R, WARHEAD } from "../content/weapons";
 import { working } from "./bases";
 import { explode, hurtVehicle } from "./combat";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -41,18 +42,18 @@ export class Cargo implements Flyer {
     return this.c.z;
   }
   get y(): number {
-    return this.c.kind === "heli" ? 9 : 22;
+    return this.c.kind === "heli" ? RIDE_SKY.heli.high : RIDE_SKY.plane.high;
   }
   get a(): number {
     return this.c.a;
   }
   get v(): number {
-    return this.c.kind === "heli" ? 17 : 32;
+    return this.c.kind === "heli" ? RIDES.heli.speed : RIDE_SKY.plane.v;
   }
   get live(): boolean {
     return !this.c.dead && this.c.wait <= 0;
   }
-  readonly prize = 12;
+  readonly prize = AIR_PRIZE.convoy;
   hurt(dmg: number, by: Side | -1): void {
     this.w.supply.hurt(this.c, dmg, by);
   }
@@ -123,7 +124,7 @@ export class Missile implements Flyer {
     return !this.dead && this.delay <= 0 && !this.climb;
   }
   get prize(): number {
-    return this.kind === "nuke" ? 200 : this.kind === "orbital" ? 90 : this.kind === "swarm" ? 16 : 26;
+    return this.kind === "nuke" ? AIR_PRIZE.nuke : this.kind === "orbital" ? AIR_PRIZE.orbital : this.kind === "swarm" ? AIR_PRIZE.swarm : AIR_PRIZE.missile;
   }
   hurt(dmg: number): void {
     if ((this.hp -= dmg) <= 0) this.dead = true;
@@ -230,7 +231,7 @@ export class Flak {
       for (const e of this.flyers) {
         if (e.side === f) continue;
         const h = e.y - this.floor(e.x, e.z);
-        const low = h < 9;
+        const low = h < LOW_SKY;
         const sees = (x: number, z: number, y: number, r: number): boolean => {
           const d = len(x - e.x, z - e.z);
           return d < r && (!low || d < 12 || (w.map.inside(e.x, e.z) && w.map.clear(x, z, y, e.x, e.z, Math.max(0.5, h), 13)));
@@ -252,7 +253,7 @@ export class Flak {
       // bản đồ phòng không địch: thấy bằng mắt, hoặc bắt được sóng ra đa của nó
       const T = this.threats[f];
       const mine = this.flyers.filter((p) => p.side === f && !skims(p.kind) && !falls(p.kind));
-      const hear = (x: number, z: number): boolean => mine.some((m) => len(m.x - x, m.z - z) < 150) || R.some((r) => len(r.x - x, r.z - z) < r.r * 0.8);
+      const hear = (x: number, z: number): boolean => mine.some((m) => len(m.x - x, m.z - z) < RADAR_HEAR.plane) || R.some((r) => len(r.x - x, r.z - z) < r.r * RADAR_HEAR.radar);
       for (const u of w.units) {
         if (u.side === f || u.kind !== "aa") continue;
         if (u.hp <= 0) {
@@ -260,8 +261,8 @@ export class Flak {
           continue;
         }
         const k = w.known[f].get(u.id);
-        if (k && w.t - k.t < 2) T.set(u.id, { key: u.id, x: k.x, z: k.z, r: 54, t: k.t });
-        else if (u.radar && hear(u.x, u.z)) T.set(u.id, { key: u.id, x: u.x, z: u.z, r: 54, t: w.t });
+        if (k && w.t - k.t < 2) T.set(u.id, { key: u.id, x: k.x, z: k.z, r: THREAT_R.truck, t: k.t });
+        else if (u.radar && hear(u.x, u.z)) T.set(u.id, { key: u.id, x: u.x, z: u.z, r: THREAT_R.truck, t: w.t });
       }
       for (const s of w.structs) {
         const sam = s.kind === "sam";
@@ -271,7 +272,7 @@ export class Flak {
           T.delete(key);
           continue;
         }
-        if (s.seen[f] >= 0 || (sam && s.radarOn && hear(s.x, s.z))) T.set(key, { key, x: s.x, z: s.z, r: sam ? 108 : 56, t: w.t });
+        if (s.seen[f] >= 0 || (sam && s.radarOn && hear(s.x, s.z))) T.set(key, { key, x: s.x, z: s.z, r: sam ? THREAT_R.sam : THREAT_R.flak, t: w.t });
       }
     }
   }
@@ -322,15 +323,15 @@ export class Flak {
     const tz = e.z + (dcos(e.a) * e.v * d) / 300;
     const q = wrap(datan2(tx - g.x, tz - g.z) - g.ta);
     const up = datan2(e.y - g.y, Math.max(1, d));
-    g.ta = B.ta = wrap(g.ta + clamp(q, -3.4 * DT, 3.4 * DT));
-    g.elev += clamp(up - g.elev, -2.4 * DT, 2.4 * DT);
+    g.ta = B.ta = wrap(g.ta + clamp(q, -GUN_TURN.flak * DT, GUN_TURN.flak * DT));
+    g.elev += clamp(up - g.elev, -GUN_TURN.flakRaise * DT, GUN_TURN.flakRaise * DT);
     if (Math.abs(q) > 0.18) return e;
     const h = e.y - this.floor(e.x, e.z);
-    if (h < 9 && w.map.inside(e.x, e.z) && !w.map.clear(g.x, g.z, g.y - this.floor(g.x, g.z), e.x, e.z, Math.max(0.5, h), 13)) return e;
-    if (++B.burst > 30) B.burst = 0;
-    if (S.gun && e.kind !== "orbital" && d < S.gun && B.burst < 22) {
+    if (h < LOW_SKY && w.map.inside(e.x, e.z) && !w.map.clear(g.x, g.z, g.y - this.floor(g.x, g.z), e.x, e.z, Math.max(0.5, h), 13)) return e;
+    if (++B.burst > FLAK_BURST.of) B.burst = 0;
+    if (S.gun && e.kind !== "orbital" && d < S.gun && B.burst < FLAK_BURST.on) {
       const k = FLAK_VS[e.kind as keyof typeof FLAK_VS] ?? FLAK_VS.other;
-      e.hurt(S.dps * (g.rate ?? 1) * DT * clamp(1.15 - d / (S.gun * 1.17), 0.15, 1) * k, g.side, g.key, "gun");
+      e.hurt(S.dps * (g.rate ?? 1) * DT * clamp(FLAK_FALL.base - d / (S.gun * FLAK_FALL.per), FLAK_FALL.min, 1) * k, g.side, g.key, "gun");
       if (w.tick % 2 === 0) w.ev.push({ k: "flak", id: g.key, x: g.x, z: g.z, y: g.y, tx: e.x + w.rand(-2, 2), tz: e.z + w.rand(-2, 2), r: e.y + w.rand(-2, 2), side: g.side });
     }
     B.lock += DT;
@@ -340,7 +341,7 @@ export class Flak {
       const c = Math.max(0.5, up);
       const m = this.launch("sam", g.side, g.x, g.y, g.z, dsin(g.ta) * dcos(c), dsin(c), dcos(g.ta) * dcos(c), g.key);
       m.fly = e;
-      this.threats[(1 - g.side) as Side].set(g.key, { key: g.key, x: g.x, z: g.z, r: S.sam > 100 ? 108 : 54, t: w.t });
+      this.threats[(1 - g.side) as Side].set(g.key, { key: g.key, x: g.x, z: g.z, r: S.sam > THREAT_R.bigOver ? THREAT_R.sam : THREAT_R.truck, t: w.t });
     }
     return e;
   }
@@ -358,8 +359,8 @@ export class Flak {
     const off = B.dark > w.t;
     const shy = u.bn.div.general === "Old Fox";
     // Old Fox tắt ra đa nằm im, chờ máy bay vào sát mới bật
-    if (shy && !off && B.sprung < w.t && this.seen(u.side, 1.2).some((m) => dist(m, u) < 37)) {
-      B.sprung = w.t + 12;
+    if (shy && !off && B.sprung < w.t && this.seen(u.side, 1.2).some((m) => dist(m, u) < RADAR_OFF.foxNear)) {
+      B.sprung = w.t + RADAR_OFF.foxOn;
       w.say(u, "Chúng bay vào rồi. Bật ra đa, bắn!", 5);
     }
     if (!off && B.dark > 0) {
@@ -367,13 +368,13 @@ export class Flak {
       if (!shy) w.say(u, "Bật lại ra đa!", 2);
     }
     if (w.t - u.bn.div.shelledAt < 0.6 && w.t - u.hitAt < 1 && !off && w.t > B.moveAt) {
-      B.moveAt = w.t + 24;
+      B.moveAt = w.t + RADAR_OFF.moveRest;
       this.shut(u, "Pháo tới! Tắt ra đa, dời trận địa!", RADAR_OFF.shelled);
       return true;
     }
     u.radar = !off && (!shy || B.sprung > w.t);
     if (off || (shy && !u.radar)) return false;
-    const g: Mount = { key: u.id, side: u.side, x: u.x, z: u.z, y: w.map.y(u.x, u.z) + 3, spec: FLAK.truck, ta: u.ta, elev: u.elev, still: Math.abs(u.v) < 1.5, guided: true };
+    const g: Mount = { key: u.id, side: u.side, x: u.x, z: u.z, y: w.map.y(u.x, u.z) + 3, spec: FLAK.truck, ta: u.ta, elev: u.elev, still: Math.abs(u.v) < MOVING.sam, guided: true };
     if (!this.engage(g)) return false;
     u.ta = g.ta;
     u.elev = g.elev;
@@ -398,7 +399,7 @@ export class Flak {
     }
     if (u.smoke > 0) {
       u.smoke--;
-      w.putSmoke(u.x, u.z, 7);
+      w.putSmoke(u.x, u.z, SMOKE.aa);
     }
   }
   /** Vùng trời phe này đang che và đang quét, để vẽ lên bàn. Chỉ đọc: gọi bao nhiêu lần trận cũng không đổi. */
@@ -410,7 +411,7 @@ export class Flak {
     for (const u of w.units) {
       if (u.side !== side || u.kind !== "aa" || !u.up || u.ride >= 0 || w.t < u.bn.routed || off(u.id)) continue;
       // đang chạy thì chỉ bắn được pháo, không phóng được tên lửa
-      guns.push({ x: u.x, z: u.z, r: u.radar && Math.abs(u.v) < 1.5 ? FLAK.truck.sam : FLAK.truck.gun });
+      guns.push({ x: u.x, z: u.z, r: u.radar && Math.abs(u.v) < MOVING.sam ? FLAK.truck.sam : FLAK.truck.gun });
       if (u.radar) radars.push({ x: u.x, z: u.z, r: FLAK.truck.radar });
     }
     for (const s of w.structs) {
@@ -514,8 +515,8 @@ export class Flak {
         if (u.hp <= 0 || (w.tick % 2 === 0 && w.map.inside(m.x, m.z) && !w.sees(m.x, m.z, Math.max(1.2, m.y - this.floor(m.x, m.z)), u.x, u.z, 1.7, 14))) {
           G.unit = undefined;
           G.y = this.floor(u.x, u.z);
-          G.x = u.x + w.rand(-4, 4);
-          G.z = u.z + w.rand(-4, 4);
+          G.x = u.x + w.rand(-WARHEAD.agm.lost, WARHEAD.agm.lost);
+          G.z = u.z + w.rand(-WARHEAD.agm.lost, WARHEAD.agm.lost);
         } else {
           G.x = u.x;
           G.z = u.z;
@@ -575,7 +576,7 @@ export class Flak {
       const ex = m.x + m.dx * u - p.x;
       const ey = m.y + m.dy * u - p.y;
       const ez = m.z + m.dz * u - p.z;
-      if (Math.sqrt(ex * ex + ey * ey + ez * ez) < (skims(m.kind) || falls(m.kind) ? 3 : m.kind === "arm" ? 1.8 : 2.7)) {
+      if (Math.sqrt(ex * ex + ey * ey + ez * ez) < (skims(m.kind) || falls(m.kind) ? MISSILE_TOUCH.low : m.kind === "arm" ? MISSILE_TOUCH.arm : MISSILE_TOUCH.other)) {
         m.x = p.x;
         m.y = p.y;
         m.z = p.z;
@@ -643,7 +644,7 @@ export class Flak {
     if (m.kind === "agm" && m.aim?.unit !== undefined) {
       const u = w.units[m.aim.unit];
       const c = dcos(datan2(m.x0 - u.x, m.z0 - u.z) - u.a);
-      const face = c > 0.5 ? "front" : c < -0.766 ? "rear" : "side";
+      const face = c > HIT_FACE.front ? "front" : c < HIT_FACE.rear ? "rear" : "side";
       w.ev.push({ k: "hit", id: u.id, x: u.x, z: u.z, kind: face, side: m.side });
       hurtVehicle(w, u, WARHEAD.agm[face], null, face);
       return;

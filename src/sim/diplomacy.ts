@@ -129,7 +129,7 @@ export class Diplomacy {
     for (const a of this.asks) {
       if (a.state !== "open") continue;
       const P = w.provs[a.prov];
-      if (a.kind === "leave" && P && !w.divs.some((d) => d.side === a.side && !d.dead && dist(d.c, P) < 60)) this.done(a);
+      if (a.kind === "leave" && P && !w.divs.some((d) => d.side === a.side && !d.dead && dist(d.c, P) < ASK.near)) this.done(a);
       else if (a.kind === "protect" && P && w.t > a.until - 1 && P.nation === a.nation && P.owner !== 1 - a.side) this.done(a);
       else if (w.t > a.until) {
         a.state = "missed";
@@ -143,7 +143,7 @@ export class Diplomacy {
       for (const side of [0, 1] as const) {
         if (w.brains[side]) continue;
         const P = w.provs.find((p) => p.nation === c.nation);
-        const near = P && w.divs.some((d) => d.side === side && !d.dead && dist(d.c, P) < 60);
+        const near = P && w.divs.some((d) => d.side === side && !d.dead && dist(d.c, P) < ASK.near);
         const ask: Ask = near && P
           ? { id: ++this.id, nation: c.nation, side, kind: "leave", need: 0, prov: P.id, until: w.t + ASK.wait, gain: ASK.gainLeave, state: "open", text: `${c.name} xin quân ta rời ${P.name}.` }
           : { id: ++this.id, nation: c.nation, side, kind: "money", need: ASK.money, prov: -1, until: w.t + ASK.wait, gain: ASK.gainMoney, state: "open", text: `${c.name} xin ${ASK.money} quân phí lương thực cho dân.` };

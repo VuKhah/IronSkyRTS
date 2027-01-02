@@ -2,6 +2,7 @@
  * BÀN CHIẾN LƯỢC: mọi ký hiệu vẽ đè lên cảnh trận (canvas 2D). Chỉ đọc lõi, không bao giờ sửa.
  * Lớp 2: mạng tiếp tế, công trình, điểm chiếm. Lớp 3: sư đoàn, không đoàn, hạm đội, địch đã thấy. Trên cùng: báo động, nhiệt hạch, mũi tên đang ngắm.
  */
+import { BOLT } from "../content/seasons";
 import { RECON } from "../content/recon";
 import { BASE_TIME, TAKE_TIME } from "../content/rules";
 import { ORBITAL } from "../content/strategic";
@@ -610,7 +611,7 @@ export class Board {
       if (!b.done) {
         const q = this.s(b.x, b.z);
         if (!this.on(q)) continue;
-        this.disc(b.x, b.z, 7 + (Math.sin(this.t * 9) + 1) * 1.5);
+        this.disc(b.x, b.z, BOLT.r + (Math.sin(this.t * 9) + 1) * 1.5);
         g.strokeStyle = "#ffe58a";
         g.lineWidth = 2;
         g.stroke();

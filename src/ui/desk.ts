@@ -1,4 +1,5 @@
 /** Cầu nối giữa giao diện và ván đang chơi, cùng vài câu hỏi giao diện hay hỏi lõi. Chỉ đọc, không sửa lõi. */
+import { ODDS } from "../content/generals";
 import type { Game } from "../sim/game";
 import { assess } from "../sim/general";
 import type { Order } from "../sim/orders";
@@ -40,7 +41,7 @@ export type Odds = Proposal["sure"];
 export function odds(w: World, d: Division, P: Province): { sure: Odds; ratio: number; known: number } {
   const W = assess(w, d, { x: P.x, z: P.z, name: P.name, prov: P.id });
   const seen = W.known > 0 || w.recon.looked(d.side, P) > w.t - 90;
-  const sure: Odds = P.owner < 0 && !W.known ? "Chắc" : !seen ? "Chưa rõ địch" : W.ratio >= 2 ? "Chắc" : W.ratio >= 1.15 ? "Ngang ngửa" : "Liều";
+  const sure: Odds = P.owner < 0 && !W.known ? "Chắc" : !seen ? "Chưa rõ địch" : W.ratio >= ODDS.sure ? "Chắc" : W.ratio >= ODDS.even ? "Ngang ngửa" : "Liều";
   return { sure, ratio: W.ratio, known: W.known };
 }
 export const SURE_COLOR: Record<Odds, string> = { Chắc: "chac", "Ngang ngửa": "ngang", Liều: "lieu", "Chưa rõ địch": "mo" };

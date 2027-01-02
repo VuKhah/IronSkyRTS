@@ -2,7 +2,7 @@
 import { STOCK_MAX, STOCK_START } from "../content/economy";
 import { STORE_BLOW, STRUCT_FIX, STRUCT_GUNS, STRUCT_SEEN, STRUCT_TAGS, STRUCT_TAKEN, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
-import { EXPLOSION, LUCK, NO_AMMO, SIEGE } from "../content/weapons";
+import { coastFlight, EXPLOSION, GUN_TURN, LUCK, NO_AMMO, SIEGE } from "../content/weapons";
 import { clamp, datan2, dcos, dsin, headingTo, len, segDist, wrap } from "./fmath";
 import { explode, hurtVehicle } from "./combat";
 import { shield } from "./effects";
@@ -202,7 +202,7 @@ function guns(w: World, s: Struct): void {
   if (ship) {
     s.target = -1;
     const g = headingTo(s, ship);
-    s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -0.55, 0.55));
+    s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -GUN_TURN.struct, GUN_TURN.struct));
     if (s.reload > 0 || Math.abs(wrap(g - s.ta)) > 0.1) return;
     s.reload = G.reload;
     w.navy!.coastShot(s, s.side as Side, ship, s.ta);
@@ -211,7 +211,7 @@ function guns(w: World, s: Struct): void {
   }
   if (!e) return;
   const g = headingTo(s, e);
-  s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -0.55, 0.55));
+  s.ta = wrap(s.ta + clamp(wrap(g - s.ta), -GUN_TURN.struct, GUN_TURN.struct));
   if (s.reload > 0 || Math.abs(wrap(g - s.ta)) > 0.1) return;
   s.reload = G.reload;
   const d = len(e.x - s.x, e.z - s.z);
@@ -219,7 +219,7 @@ function guns(w: World, s: Struct): void {
     for (const o of [-1, 1]) {
       const x = clamp(e.x + w.rand(-STRUCT_GUNS.coast.wild, STRUCT_GUNS.coast.wild), 3, w.map.w - 3);
       const z = clamp(e.z + w.rand(-STRUCT_GUNS.coast.wild, STRUCT_GUNS.coast.wild) + o * 2, 3, w.map.h - 3);
-      w.rounds.push({ id: ++w.roundId, x, z, x0: s.x, z0: s.z, t: 0, fly: 1 + d / 150, kind: "naval", side: s.side as Side, from: -1, load: null });
+      w.rounds.push({ id: ++w.roundId, x, z, x0: s.x, z0: s.z, t: 0, fly: coastFlight(d), kind: "naval", side: s.side as Side, from: -1, load: null });
     }
     w.ev.push({ k: "coastgun", id: s.i, x: s.x, z: s.z, side: s.side as Side, tx: e.x, tz: e.z });
     return;

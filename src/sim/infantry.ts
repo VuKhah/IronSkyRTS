@@ -5,8 +5,8 @@
  */
 import { MORALE } from "../content/effects";
 import { MAN_ON } from "../content/terrain";
-import { FOOT, UNITS, WOUND } from "../content/units";
-import { AT_MISSILE, MAN_AT, PIN, RIFLE, SMOKE } from "../content/weapons";
+import { FOOT, PEEK, RESCUE, ROLL, UNITS, WOUND } from "../content/units";
+import { AT_MISSILE, MAN_AT, MOVING, PIN, RIFLE, SMOKE } from "../content/weapons";
 import { WIRE_SLOW } from "../content/works";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
@@ -273,11 +273,11 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
     const e = close.reduce((a, q) => (dist(a, m) < dist(q, m) ? a : q));
     const exposed = M.some((s) => w.sees(e.x, e.z, 1.8, s.x, s.z, 1.4));
     const thrower = us.find((s) => s.smoke > 0 && s.act.k === "cover");
-    if (exposed && thrower && dist(e, m) < 48 && w.t > b.smokeAt) {
+    if (exposed && thrower && dist(e, m) < SMOKE.throwNear && w.t > b.smokeAt) {
       b.smokeAt = w.t + SMOKE.restMan;
       thrower.smoke--;
       const d = dist(m, e) || 1;
-      const q = Math.min(11, d * 0.45);
+      const q = Math.min(SMOKE.throwMax, d * SMOKE.throwPart);
       thrower.act = { k: "throw", t: 0, x: m.x + ((e.x - m.x) / d) * q, z: m.z + ((e.z - m.z) / d) * q };
       w.say(thrower, "Ném khói!", 3);
     }
@@ -371,7 +371,7 @@ export function runSoldier(w: World, s: Unit): void {
   // tránh pháo: nghe tiếng rít là lăn ra xa rồi nằm xuống
   if (v.k !== "dive" && v.k !== "drag" && v.k !== "treat" && s.ride !== -2)
     for (const p of w.rounds)
-      if (p.kind !== "smoke" && p.fly - p.t < 1.15 && s.dodge !== p.id && (p.x - s.x) * (p.x - s.x) + (p.z - s.z) * (p.z - s.z) < 34) {
+      if (p.kind !== "smoke" && p.fly - p.t < ROLL.warn && s.dodge !== p.id && (p.x - s.x) * (p.x - s.x) + (p.z - s.z) * (p.z - s.z) < ROLL.reach2) {
         s.dodge = p.id;
         const d = len(s.x - p.x, s.z - p.z) || 1;
         leaveCover(s);
@@ -381,15 +381,15 @@ export function runSoldier(w: World, s: Unit): void {
       }
   if (v.k === "dive") {
     s.a = datan2(v.hx!, v.hz!);
-    if (v.t < 0.85) {
-      const x = s.x + v.hx! * 4.6 * DT;
-      const z = s.z + v.hz! * 4.6 * DT;
+    if (v.t < ROLL.time) {
+      const x = s.x + v.hx! * ROLL.speed * DT;
+      const z = s.z + v.hz! * ROLL.speed * DT;
       if (w.map.open(1, x, z)) {
         s.x = x;
         s.z = z;
       }
       s.stand = 0;
-    } else if (v.t > 1.9 && !toCover(w, s, findCover(w, s, s.bn.foes, { c: s, R: 12, hx: s.nx, hz: s.nz }), { speed: FOOT.run })) idle(s);
+    } else if (v.t > ROLL.lie && !toCover(w, s, findCover(w, s, s.bn.foes, { c: s, R: 12, hx: s.nx, hz: s.nz }), { speed: FOOT.run })) idle(s);
     return;
   }
   if (v.k === "throw") {
@@ -412,8 +412,8 @@ export function runSoldier(w: World, s: Unit): void {
     for (const b of s.bn.units) {
       if (b.act.k !== "down" || b.helper >= 0) continue;
       const d = dist(s, b);
-      if (d > (s.role === "medic" ? 34 : 11) || s.sup > 0.6) continue;
-      if (s.role !== "medic" && s.bn.units.some((a) => a.role === "medic" && a.up && a.helping < 0 && dist(a, b) < 30)) continue;
+      if (d > (s.role === "medic" ? RESCUE.medic : RESCUE.reach) || s.sup > RESCUE.calm) continue;
+      if (s.role !== "medic" && s.bn.units.some((a) => a.role === "medic" && a.up && a.helping < 0 && dist(a, b) < RESCUE.wait)) continue;
       b.helper = s.id;
       s.helping = b.id;
       if (sendTo(w, s, b.x, b.z, { speed: FOOT.save, K: 1, why: "save" })) {
@@ -434,7 +434,7 @@ export function runSoldier(w: World, s: Unit): void {
     if (s.seen.length) {
       const m = w.units[s.seen[0]];
       s.a = headingTo(s, m);
-      rifle(w, s, 0.6);
+      rifle(w, s, RIFLE.loose);
       if (w.t > s.lookAt) {
         s.lookAt = w.t + 2;
         toCover(w, s, findCover(w, s, foes, { c: s, R: 13, hx: s.nx, hz: s.nz }), { speed: FOOT.run });
@@ -490,11 +490,11 @@ export function runSoldier(w: World, s: Unit): void {
       v.t = 0;
       return;
     }
-    if (ok && M && !quiet && v.t > 0.5 + s.sup * 3.2) {
+    if (ok && M && !quiet && v.t > PEEK.wait + s.sup * PEEK.pinned) {
       const d = dist(s, M);
       const x = c ? c.px : s.x;
       const z = c ? c.pz : s.z;
-      if (d < UNITS.inf.range && w.sees(x, z, c?.work !== undefined ? 2.1 : 1.55, M.x, M.z, 1.3, 16)) s.act = { k: "cover", t: 0, phase: "fire", dur: w.rand(1.6, 3.2) + (s.role === "mg" ? 1.5 : 0) };
+      if (d < UNITS.inf.range && w.sees(x, z, c?.work !== undefined ? 2.1 : 1.55, M.x, M.z, 1.3, 16)) s.act = { k: "cover", t: 0, phase: "fire", dur: w.rand(PEEK.fire[0], PEEK.fire[1]) + (s.role === "mg" ? PEEK.mg : 0) };
       else if (v.t > 5 && w.t > s.lookAt) {
         s.lookAt = w.t + 7;
         const n = findCover(w, s, foes, { c: s, R: 10, hx: s.nx, hz: s.nz });
@@ -505,16 +505,16 @@ export function runSoldier(w: World, s: Unit): void {
   }
   const high = c && !c.low ? 1 : 0.25;
   s.stand += ((c?.low || !c?.prop ? 0.62 : high) - s.stand) * 0.4;
-  if (v.t > v.dur! || s.sup > 0.8 || s.ammo <= 0 || !ok || !M) {
+  if (v.t > v.dur! || s.sup > PIN.duck || s.ammo <= 0 || !ok || !M) {
     s.act = { k: "cover", t: 0, phase: s.ammo <= 0 ? "reload" : "duck" };
     return;
   }
-  if (v.t > 0.45) {
+  if (v.t > PEEK.aim) {
     const E = w.units[M.id];
     if (E.vehicle) {
-      if (s.role === "at" && s.reload <= 0 && v.t > 1.1) {
+      if (s.role === "at" && s.reload <= 0 && v.t > PEEK.aimAt) {
         s.reload = MAN_AT.reload;
-        shoot(w, s, E, "at", w.rng.next() < MAN_AT.hit - (Math.abs(E.v) > 3 ? MAN_AT.dodge : 0), dist(s, E) / AT_MISSILE.v);
+        shoot(w, s, E, "at", w.rng.next() < MAN_AT.hit - (Math.abs(E.v) > MOVING.target ? MAN_AT.dodge : 0), dist(s, E) / AT_MISSILE.v);
         v.dur = v.t + 0.7;
       }
     } else rifle(w, s, 1, E);
@@ -537,7 +537,7 @@ function giveWay(w: World, s: Unit): boolean {
   const L = s.lane!;
   const v = s.act;
   if (s.sup > 0.7 || v.k === "drag" || v.k === "treat") return false;
-  const m = Math.min(L.need, 5.2 * DT);
+  const m = Math.min(L.need, FOOT.aside * DT);
   for (const q of [1, -1]) {
     const x = s.x + L.x * m * q;
     const z = s.z + L.z * m * q;
@@ -549,9 +549,9 @@ function giveWay(w: World, s: Unit): boolean {
     }
     s.x = x;
     s.z = z;
-    s.v = 5.2;
+    s.v = FOOT.aside;
     s.stand = 1;
-    s.a = wrap(s.a + clamp(wrap(datan2(L.x * q, L.z * q) - s.a), -7 * DT, 7 * DT));
+    s.a = wrap(s.a + clamp(wrap(datan2(L.x * q, L.z * q) - s.a), -UNITS.inf.turn * DT, UNITS.inf.turn * DT));
     return true;
   }
   return false;
@@ -667,7 +667,7 @@ function rescue(w: World, s: Unit): void {
     const dx = v.cover!.x - s.x;
     const dz = v.cover!.z - s.z;
     const d = len(dx, dz);
-    if (d < 0.5 || v.t > 16) {
+    if (d < 0.5 || v.t > RESCUE.giveUp) {
       s.act = { k: "treat", t: 0 };
       return;
     }

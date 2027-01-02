@@ -3,6 +3,7 @@
  * Quả đạn vọt khỏi tầm nhìn rồi rơi gần thẳng đứng, nên chỉ tên lửa phòng không ở gần mục tiêu mới chặn được.
  * Phóng là lộ chỗ: phóng xong xe tự thu bệ và chạy đi nấp.
  */
+import { EXPLOSION } from "../content/weapons";
 import { LAUNCHER_TAGS, ORBITAL } from "../content/strategic";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
@@ -255,7 +256,7 @@ export class Orbitals {
       return;
     }
     const a = datan2(dx, dz);
-    l.a = wrap(l.a + clamp(wrap(a - l.a), -1.8 * DT, 1.8 * DT));
+    l.a = wrap(l.a + clamp(wrap(a - l.a), -ORBITAL.turn * DT, ORBITAL.turn * DT));
     l.x += (dx / d) * v;
     l.z += (dz / d) * v;
   }
@@ -313,13 +314,13 @@ export class Orbitals {
     for (const l of this.list) if (!l.dead && l.side !== side && dist(l, q) < r) this.spot(l);
   }
   /** Xe địch mà phe này thấy trong vòng mấy giây. */
-  known(side: Side, age = 25): Launcher[] {
+  known(side: Side, age: number = ORBITAL.known): Launcher[] {
     return this.list.filter((l) => !l.dead && l.side !== side && l.seenAt >= 0 && this.w.t - l.seenAt < age);
   }
   blast(x: number, z: number, R: number, cars: number): void {
     if (!cars) return;
     for (const l of this.list) if (!l.dead) {
-      const k = clamp(1.25 - len(l.x - x, l.z - z) / R, 0, 1);
+      const k = clamp(EXPLOSION.falloff - len(l.x - x, l.z - z) / R, 0, 1);
       if (k > 0) this.hurt(l, cars * k * k);
     }
   }

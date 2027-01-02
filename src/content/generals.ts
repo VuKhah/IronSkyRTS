@@ -33,6 +33,17 @@ export const GENERAL_COST = { named: 90, duty: 30 } as const;
  * idle: Thọc sâu đứng yên quá mấy giây trước mặt địch thì sai. guns: Nghiền cần pháo vừa bắn trong mấy giây. ally: Che ô cần bạn đứng trong vòng. works: Trụ cần công sự trong vòng. landed: Đầu cầu phải nối được tuyến trong mấy giây.
  */
 export const STYLE = { idle: 60, guns: 18, ally: 130, works: 60, landed: 90 } as const;
+/** Vây: đếm xem địch bị đánh từ mấy hướng. Quân ta trong vòng r, vừa giao chiến trong hot giây hoặc vừa bắn trong shot giây; hai hướng lệch nhau hơn angle (1,05 là 60 độ) mới tính riêng. */
+export const SURROUND = { r: 130, angle: 1.05, hot: 6, shot: 5 } as const;
+/**
+ * Tướng tự gọi pháo. rest: bắn xong nghỉ mấy giây (tướng Nghiền: grind). stop: gọi hụt thì mấy giây sau gọi lại. test: chờ quả bắn thử nhiều nhất mấy giây. one, many: bắn hiệu lực mấy quả vào mục tiêu lẻ, mục tiêu dồn cục; r: rải trong vòng.
+ * rocket: xe oanh tạc nghỉ mấy giây, rocketR rải trong vòng, crowd: địch phải dồn cục tới mức này mới đáng phóng.
+ * back: thấy pháo địch bắn thì phản pháo, rest giây mới lại làm, shells quả trong vòng r; arty, rocket: xác suất nhận ra mỗi lần xét.
+ * sky: phòng không địch quá dày thì phi đội nhờ pháo trong vòng reach dập giùm; rest giây mới lại nhờ, pháo đó chưa bắn việc khác trong hold giây.
+ */
+export const GUN_CALL = { rest: 15, grind: 9, stop: 6, test: 15, one: 3, many: 6, r: 5, rocket: 20, rocketR: 12.5, crowd: 2.6, back: { rest: 20, shells: 4, r: 6, arty: 0.22, rocket: 0.45 }, sky: { rest: 30, hold: 14, reach: 270, shells: 4, r: 6 } } as const;
+/** Chữ ghi trên tờ trình và trên bàn: quân ta mạnh gấp sure lần thì "Chắc", gấp even lần thì "Ngang ngửa", ít hơn là "Liều". */
+export const ODDS = { sure: 2, even: 1.15 } as const;
 
 /** Sở trường, sở đoản của tướng tính ra mấy lần: súng máy bay đối không, độ tản đạn pháo tàu (càng nhỏ càng chụm). Quân bộ: effects.ts (good, bad). */
 export const TALENT = { airGood: 1.15, airBad: 0.85, shipSpread: 0.86 } as const;

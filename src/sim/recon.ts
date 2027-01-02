@@ -1,5 +1,5 @@
 /** TRINH SÁT: máy bay quét, đội trinh sát, lùng sục, vệ tinh, thám báo. Và cuốn sổ "ta biết gì về từng sư đoàn địch". */
-import { RECON, RECON_AIR, SCOUT_HIDE, SCOUT_HIT, SIGHT } from "../content/recon";
+import { FOE_MEMORY, RECON, RECON_AIR, SCOUT_HIDE, SCOUT_HIT, SIGHT } from "../content/recon";
 import { UNITS, type UnitKind } from "../content/units";
 import { working } from "./bases";
 import { centerOf, clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -254,7 +254,7 @@ export class Recon {
     for (const l of this.w.supply.links) {
       if (l.by !== "rail" || l.gone) continue;
       const n = l.way.near(s.x, s.z);
-      if (n.d < 16) return { link: l.i, s: n.s };
+      if (n.d < RECON.team.rail) return { link: l.i, s: n.s };
     }
     return null;
   }
@@ -325,8 +325,8 @@ export class Recon {
       a = datan2(f.goal.x + dsin(g) * R - f.x, f.goal.z + dcos(g) * R - f.z);
       if (w.t > f.until) f.state = "back";
     } else a = datan2(to.x - f.x, to.z - f.z);
-    f.a = wrap(f.a + clamp(wrap(a - f.a), -2 * DT, 2 * DT));
-    f.v = K.speed * (f.state === "over" ? 0.6 : 1) * (w.sky.wave === "rain" || w.sky.wave === "snow" ? RECON_AIR.slow : 1);
+    f.a = wrap(f.a + clamp(wrap(a - f.a), -RECON_AIR.turn * DT, RECON_AIR.turn * DT));
+    f.v = K.speed * (f.state === "over" ? RECON_AIR.over : 1) * (w.sky.wave === "rain" || w.sky.wave === "snow" ? RECON_AIR.slow : 1);
     f.x += dsin(f.a) * f.v * DT;
     f.z += dcos(f.a) * f.v * DT;
     const g = w.map.inside(f.x, f.z, 0) ? w.map.ground(f.x, f.z) : 0;
@@ -517,9 +517,9 @@ export class Recon {
     const { w } = this;
     const P = w.provs[prov];
     const text = `${who || "Một mũi địch"} được lệnh đánh ${P.name}.${who ? "" : " Chưa rõ đơn vị nào."}`;
-    const old = this.tips.find((t) => t.side === side && t.prov === prov && w.t - t.t < 200);
-    const base = old ? (old.trust * 0.7) / (old.trust * 0.7 + (1 - old.trust) * 0.3) : RECON.spy.trust;
-    const tip: Tip = { id: ++this.id, side, t: w.t, text, prov, who, trust: Math.min(0.95, base), real };
+    const old = this.tips.find((t) => t.side === side && t.prov === prov && w.t - t.t < RECON.spy.same);
+    const base = old ? (old.trust * RECON.spy.more) / (old.trust * RECON.spy.more + (1 - old.trust) * RECON.spy.less) : RECON.spy.trust;
+    const tip: Tip = { id: ++this.id, side, t: w.t, text, prov, who, trust: Math.min(RECON.spy.top, base), real };
     this.tips.push(tip);
     w.news(side, "spy", `Thám báo: ${text}`, 6, P.x, P.z, tip.id);
     return tip;
@@ -563,14 +563,15 @@ export class Recon {
       }
       const o = S.get(id);
       // thấy một phần thì đừng quên phần đã thấy lúc nãy
-      const P = o && w.t - o.t < 45 ? Math.max(power, o.power * 0.96) : power;
-      S.set(id, { div: id, x: c.x, z: c.z, t, a: sx || sz ? datan2(sx, sz) : (o?.a ?? 0), v: v / L.length, size: P < 6 ? 0 : P < 18 ? 1 : P < 36 ? 2 : 3, power: P, kinds, firm: true });
+      const P = o && w.t - o.t < FOE_MEMORY.same ? Math.max(power, o.power * FOE_MEMORY.fade) : power;
+      S.set(id, { div: id, x: c.x, z: c.z, t, a: sx || sz ? datan2(sx, sz) : (o?.a ?? 0), v: v / L.length, size: P < FOE_MEMORY.size[0] ? 0 : P < FOE_MEMORY.size[1] ? 1 : P < FOE_MEMORY.size[2] ? 2 : 3, power: P, kinds, firm: true });
     }
-    for (const [id, s] of S) if (w.t - s.t > 300 || (w.divs[id]?.dead && w.t - s.t > 4)) S.delete(id);
+    for (const [id, s] of S) if (w.t - s.t > FOE_MEMORY.keep || (w.divs[id]?.dead && w.t - s.t > 4)) S.delete(id);
   }
   /** Bán kính vùng nó có thể đang ở, tính từ lần thấy cuối. */
   spread(s: Sighting): number {
     const age = this.w.t - s.t;
-    return age < 4 ? 0 : Math.min(130, (age - 4) * Math.max(1.6, s.v * 0.8));
+    const F = FOE_MEMORY.fog;
+    return age < F.after ? 0 : Math.min(F.max, (age - F.after) * Math.max(F.min, s.v * F.k));
   }
 }

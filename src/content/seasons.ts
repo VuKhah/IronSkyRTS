@@ -47,9 +47,9 @@ export const DAY_START = 6;
 export const FIRST_WAVE = [40, 110] as const;
 /**
  * Sét khi giông bão. every: cách nhau từ bao nhiêu tới bao nhiêu giây. warn: báo trước. radar: xác suất nhắm vào một ra đa. unit: số ngẫu nhiên dưới mức này (trừ phần ra đa) thì rơi quanh một đơn vị, còn lại rơi bừa.
- * r, men, cars: vòng nổ, sát thương. off: ra đa và nhà máy điện trong vòng r tắt time giây. Không rơi gần Tòa Tư Lệnh trong vòng safe.
+ * wild: đánh gần đơn vị thì lệch trong ô vuông rộng chừng này. r, men, cars: vòng nổ, sát thương. off: ra đa và nhà máy điện trong vòng r tắt time giây. Không rơi gần Tòa Tư Lệnh trong vòng safe.
  */
-export const BOLT = { every: [14, 30], warn: 5, radar: 0.2, unit: 0.55, safe: 40, r: 7, men: 55, cars: 38, off: { r: 22, time: 20 } } as const;
+export const BOLT = { every: [14, 30], warn: 5, radar: 0.2, unit: 0.55, wild: 60, safe: 40, r: 7, men: 55, cars: 38, off: { r: 22, time: 20 } } as const;
 /**
  * Lốc xoáy, chỉ ở bản đồ có biển. first: cơn đầu hình thành trong khoảng này. every: cơn sau cách bao lâu. warn: báo trước. last: tan sau mấy giây kể từ lúc hình thành (trên đất liền tan nhanh gấp đôi). speed: đi mỗi giây.
  * r: cuốn quân trong vòng. wood: san rừng trong vòng. Mỗi giây trong lốc mất hit phần máu (không xuống dưới floor) và calm tinh thần (chia cho số người).

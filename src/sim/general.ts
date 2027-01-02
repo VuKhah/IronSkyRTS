@@ -2,7 +2,7 @@
  * TƯỚNG: đọc tình hình, chấm điểm các cách đánh theo tính cách, giao vai cho từng tiểu đoàn, CHỜ NHAU rồi mới đánh, đổi ý khi hỏng.
  * Tư lệnh chỉ nói "đánh chỗ này"; đánh thế nào là việc của tướng.
  */
-import { GENERALS, type GeneralSpec, PLAN_NAME, type PlanKind } from "../content/generals";
+import { GENERALS, type GeneralSpec, GUN_CALL, PLAN_NAME, type PlanKind } from "../content/generals";
 import { UNITS } from "../content/units";
 import { centerOf, clamp, dcos, dist, dsin, headingTo, len, type P2 } from "./fmath";
 import { seenWorks } from "./engineer";
@@ -132,8 +132,8 @@ function rockets(w: World, d: Division, x: number, z: number): boolean {
     if (!L.length || b.queue.length) continue;
     const m = rocketTarget(w, d, { x, z });
     if (!m || L.some((u) => dist(u, m) > UNITS.rocket.range)) return false;
-    b.queue.push({ x: m.x, z: m.z, r: 12.5, n: L.length, kind: "he" });
-    d.rocketAt = w.t + 20;
+    b.queue.push({ x: m.x, z: m.z, r: GUN_CALL.rocketR, n: L.length, kind: "he" });
+    d.rocketAt = w.t + GUN_CALL.rocket;
     return true;
   }
   return false;
@@ -1087,19 +1087,19 @@ function autoFire(w: World, d: Division, P: P2, h: Plan): void {
   const safe = (q: P2, R = 13): boolean => !w.near(d.side, q.x, q.z, R).length && !ours.some((b) => dist(b, q) < BRIDGE_PAD);
   const B = d.ranging;
   if (B) {
-    if (B.hit ? w.t < B.hit.t + 3 : w.t - B.t0 < 15) return;
+    if (B.hit ? w.t < B.hit.t + 3 : w.t - B.t0 < GUN_CALL.test) return;
     d.ranging = null;
     if (!B.hit) return;
     const left = foes.filter((e) => w.t - e.t < 4 && dist(e, B) < 22);
     const u = observer(w, d, left[0] ?? B);
     if (!left.length) {
-      d.shellAt = w.t + 6;
+      d.shellAt = w.t + GUN_CALL.stop;
       w.say(u, "Chúng chạy rồi. Ngừng bắn!", 4);
       return;
     }
     const q = centerOf(left);
     if (!safe(q)) {
-      d.shellAt = w.t + 6;
+      d.shellAt = w.t + GUN_CALL.stop;
       w.say(u, "Quân ta ở gần quá. Ngừng bắn!", 4);
       return;
     }
@@ -1108,16 +1108,16 @@ function autoFire(w: World, d: Division, P: P2, h: Plan): void {
       w.say(u, `Lệch ${Math.max(30, Math.round(dist(q, B.hit)) * 10)} mét. Chỉnh lại, bắn hiệu lực!`, 4);
     }
     // mục tiêu lẻ thì vài phát, dồn cục thì cả loạt
-    shell(w, d, q.x, q.z, 5, left.length > 1 ? 6 : 3);
+    shell(w, d, q.x, q.z, GUN_CALL.r, left.length > 1 ? GUN_CALL.many : GUN_CALL.one);
     return;
   }
   // thấy chớp pháo, khói rocket địch: phản pháo vào đúng chỗ đó (nó khôn thì đã chạy rồi)
   if (arty.length && w.t >= d.shellAt && !shelling(w, d))
     for (const s of w.units) {
       if (s.side === d.side || !(s.kind === "arty" || s.kind === "rocket") || s.hp <= 0 || w.t - s.shotAt > 3 || s.path || dist(s, arty[0].c) > UNITS.arty.range) continue;
-      if (w.rng.next() < (s.kind === "rocket" ? 0.45 : 0.22)) {
-        d.shellAt = w.t + 20;
-        shell(w, d, s.x + w.rand(-4, 4), s.z + w.rand(-4, 4), 6, 4);
+      if (w.rng.next() < (s.kind === "rocket" ? GUN_CALL.back.rocket : GUN_CALL.back.arty)) {
+        d.shellAt = w.t + GUN_CALL.back.rest;
+        shell(w, d, s.x + w.rand(-4, 4), s.z + w.rand(-4, 4), GUN_CALL.back.r, GUN_CALL.back.shells);
         tell(w, d, s.kind === "rocket" ? "Thấy khói rocket địch. Phản pháo!" : "Thấy chớp pháo địch. Phản pháo!", 4);
         return;
       }
@@ -1140,7 +1140,7 @@ function autoFire(w: World, d: Division, P: P2, h: Plan): void {
     const q = { ...centerOf(L), p };
     // chỗ sư đoàn mình đang đánh vẫn đáng bắn hơn chỗ của bạn
     const k = dist(e, P) > 90 ? p * 0.6 : p;
-    if (rocketNow && p > 2.6 && k > cp && dist(q, rk!.c) < UNITS.rocket.range) {
+    if (rocketNow && p > GUN_CALL.crowd && k > cp && dist(q, rk!.c) < UNITS.rocket.range) {
       cp = k;
       c = q;
     }
@@ -1154,7 +1154,7 @@ function autoFire(w: World, d: Division, P: P2, h: Plan): void {
     return;
   }
   if (!b) return;
-  d.shellAt = w.t + (spec(d).style === "grind" ? 9 : 15);
+  d.shellAt = w.t + (spec(d).style === "grind" ? GUN_CALL.grind : GUN_CALL.rest);
   const T = (d.ranging = { x: b.x, z: b.z, t0: w.t, hit: null as { x: number; z: number; t: number } | null });
   const u = observer(w, d, b);
   if (u) {

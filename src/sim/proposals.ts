@@ -2,13 +2,13 @@
  * BAN THAM MƯU: tướng thấy cơ hội thì trình, Tư lệnh ký hoặc để đó. Mỗi tướng một tờ treo, cả bàn khoảng một tờ mỗi phút.
  * Điều kiện mất thì tờ tự rút. Việc nhỏ (nhờ trinh sát, chiếm vùng trống sát bên, bắn tuyến tiếp tế) thì tướng tự làm.
  */
-import { GENERALS, PLAN_HOW, type PlanKind } from "../content/generals";
+import { GENERALS, ODDS, PLAN_HOW, type PlanKind } from "../content/generals";
 import type { Wing } from "./air";
 import { seenWorks } from "./engineer";
 import { centerOf, clamp, dist, type P2 } from "./fmath";
 import { alive, assess, give, orderAttack, orderHold, orderRetreat, planHold, shell, tell } from "./general";
 import { AIRDROP, CITY_STOP, REFILL } from "../content/economy";
-import { ATTACK_MIN, REP } from "../content/rules";
+import { ATTACK_MIN, BOMBARD, REP } from "../content/rules";
 import { ORBITAL } from "../content/strategic";
 import { long, word } from "../content/words";
 import type { Division, Proposal, Province, Side } from "./types";
@@ -91,7 +91,7 @@ export class Staff {
       }
       case "bombard": {
         const P = w.provs[prov];
-        shell(w, d, P.x, P.z, 18, 24);
+        shell(w, d, P.x, P.z, BOMBARD.r, BOMBARD.shells);
         P.hurtUntil = w.t + CITY_STOP;
         w.sides[side].rep = Math.max(0, w.sides[side].rep - REP.bombard);
         tell(w, d, `Pháo dập ${P.name}.`, 6);
@@ -193,7 +193,7 @@ export class Staff {
   }
   private sure(ratio: number, known: number, P: Province): Proposal["sure"] {
     if (!known && P.owner >= 0) return "Chưa rõ địch";
-    return ratio >= 2 ? "Chắc" : ratio >= 1.15 ? "Ngang ngửa" : "Liều";
+    return ratio >= ODDS.sure ? "Chắc" : ratio >= ODDS.even ? "Ngang ngửa" : "Liều";
   }
   private bill(d: Division, ratio: number): string {
     const k = clamp(0.42 / Math.max(0.5, ratio), 0.04, 0.6);

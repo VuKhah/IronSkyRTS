@@ -5,8 +5,8 @@
  */
 import { MORALE } from "../content/effects";
 import { CAR_ON } from "../content/terrain";
-import { CAR_FIX, CAR_FLEE, CRUSH, UNITS } from "../content/units";
-import { AT_MISSILE, AUTO, CAR_MG, LUCK, LYNX_AT, NO_AMMO, PIN, SMOKE, TANK_GUN } from "../content/weapons";
+import { CAR_DRIVE, CAR_FIX, CAR_FLEE, CAR_PEEK, CRUSH, UNITS } from "../content/units";
+import { AT_MISSILE, AUTO, CAR_MG, GUN_TURN, LUCK, LYNX_AT, MOVING, NO_AMMO, PIN, SMOKE, TANK_GUN } from "../content/weapons";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
 import { keepBerm } from "./engineer";
@@ -479,7 +479,7 @@ export function runVehicle(w: World, u: Unit): void {
     ga = (u.back && u.path ? u.a : g) + k * (b.foes.length ? 0.4 : 1) + dsin(w.t * 0.55 + u.id * 2) * 0.28;
   }
   const dq = wrap(ga - u.ta);
-  u.ta = wrap(u.ta + clamp(dq, -1.9 * DT, 1.9 * DT) * (e ? 1 : 0.6));
+  u.ta = wrap(u.ta + clamp(dq, -GUN_TURN.car * DT, GUN_TURN.car * DT) * (e ? 1 : GUN_TURN.carIdle));
   if (!e && u.siege >= 0 && Math.abs(dq) < 0.08 && !quiet && u.reload <= 0 && w.t > b.routed && u.kind !== "hq") fireAtStruct(w, u);
   // 3. bắn
   if (e && Math.abs(dq) < 0.06 && !quiet && w.t > b.routed) {
@@ -499,15 +499,15 @@ export function runVehicle(w: World, u: Unit): void {
       }
       if (!blocked && w.sees(u.x, u.z, 2.2, e.x, e.z, e.vehicle ? 1.9 : 1, 14)) {
         u.reload = S.reload * w.rand(LUCK.tank[0], LUCK.tank[1]) * (b.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
-        shoot(w, u, e, "gun", w.rng.next() < (Math.abs(u.v) > 1.5 ? TANK_GUN.hitMoving : TANK_GUN.hit) * (w.night ? TANK_GUN.night : 1), d / TANK_GUN.v);
+        shoot(w, u, e, "gun", w.rng.next() < (Math.abs(u.v) > MOVING.gun ? TANK_GUN.hitMoving : TANK_GUN.hit) * (w.night ? TANK_GUN.night : 1), d / TANK_GUN.v);
       }
     } else if (u.kind === "ifv") {
-      if (u.reload <= 0 && e.kind === "tank" && d > LYNX_AT.min && Math.abs(u.v) < 1 && w.sees(u.x, u.z, 2.4, e.x, e.z, 1.9, 14)) {
+      if (u.reload <= 0 && e.kind === "tank" && d > LYNX_AT.min && Math.abs(u.v) < MOVING.at && w.sees(u.x, u.z, 2.4, e.x, e.z, 1.9, 14)) {
         u.reload = S.reload * w.rand(LUCK.ifv[0], LUCK.ifv[1]);
-        shoot(w, u, e, "at", w.rng.next() < LYNX_AT.hit - (Math.abs(e.v) > 3 ? LYNX_AT.dodge : 0), d / AT_MISSILE.v);
+        shoot(w, u, e, "at", w.rng.next() < LYNX_AT.hit - (Math.abs(e.v) > MOVING.target ? LYNX_AT.dodge : 0), d / AT_MISSILE.v);
       } else if (e.vehicle && w.t > u.mgAt && d < AUTO.range && w.sees(u.x, u.z, 2.2, e.x, e.z, 1.7, 14)) {
         u.mgAt = w.t + AUTO.reload;
-        shoot(w, u, e, "auto", w.rng.next() < (Math.abs(u.v) > 1.5 ? AUTO.hitMoving : AUTO.hit), d / AUTO.v);
+        shoot(w, u, e, "auto", w.rng.next() < (Math.abs(u.v) > MOVING.gun ? AUTO.hitMoving : AUTO.hit), d / AUTO.v);
       }
     }
   }
@@ -537,7 +537,7 @@ export function runVehicle(w: World, u: Unit): void {
   const s = u.spot;
   if (s?.n && b.foes.length && b.task.k !== "charge") {
     // nhô lên bắn, thụt xuống nạp đạn
-    const upNow = u.reload < 1.15 && !(w.t - u.hitAt < 1.6 && u.reload > 0.2);
+    const upNow = u.reload < CAR_PEEK.ready && !(w.t - u.hitAt < CAR_PEEK.hurt && u.reload > 0.2);
     const d = upNow ? s : s.n;
     const f = datan2(s.hx, s.hz);
     if (dist(u, d) > 1.1) steer(w, u, d.x, d.z, 5.2, !upNow, f);
@@ -563,7 +563,7 @@ export function settle(u: Unit, g: number): void {
   u.x += dsin(u.a) * u.v * DT;
   u.z += dcos(u.a) * u.v * DT;
   const d = wrap(g - u.a);
-  if (Math.abs(d) > 0.07) u.a = wrap(u.a + clamp(d, -1.2 * DT, 1.2 * DT));
+  if (Math.abs(d) > 0.07) u.a = wrap(u.a + clamp(d, -CAR_DRIVE.settle * DT, CAR_DRIVE.settle * DT));
 }
 
 export function followPath(w: World, u: Unit, vmax: number): void {
@@ -664,8 +664,8 @@ export function steer(w: World, u: Unit, tx: number, tz: number, vmax: number, r
   const e = Math.abs(d);
   if (!(keep !== undefined && e > 1.2)) u.a = wrap(u.a + clamp(d, -S.turn * DT, S.turn * DT));
   let v = e > 1 ? 0 : vmax * (1 - e * 0.65);
-  if (reverse) v = -v * 0.8;
-  u.v += clamp(v - u.v, -13 * DT, 7.5 * DT);
+  if (reverse) v = -v * CAR_DRIVE.reverse;
+  u.v += clamp(v - u.v, -CAR_DRIVE.brake * DT, CAR_DRIVE.acc * DT);
   u.x += dsin(u.a) * u.v * DT;
   u.z += dcos(u.a) * u.v * DT;
   // xe tăng húc đổ tường thấp, hàng rào, bao cát

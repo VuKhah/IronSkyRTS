@@ -2,7 +2,7 @@
 import { FX_TIME, MORALE } from "../content/effects";
 import { GROUND_COST } from "../content/terrain";
 import { RIDE_OUT, UNITS, WOUND, WRECK } from "../content/units";
-import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, LUCK, PIN, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
+import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, HIT_FACE, LUCK, MISS, MOVING, PIN, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
 import { clamp, dcos, dist, headingTo, type P2 } from "./fmath";
 import { bermStops, hurtWorks } from "./engineer";
 import type { Prop } from "./terrain";
@@ -14,8 +14,8 @@ export function missPoint(w: World, u: P2, e: P2, hit: boolean, d: number): P2 {
   if (hit) return { x: e.x, z: e.z };
   const hx = (e.x - u.x) / d;
   const hz = (e.z - u.z) / d;
-  const q = w.rng.next() < 0.45 ? w.rand(-8, -4) : w.rand(5, 14);
-  const l = w.rand(-2.6, 2.6);
+  const q = w.rng.next() < MISS.p ? w.rand(MISS.short[0], MISS.short[1]) : w.rand(MISS.over[0], MISS.over[1]);
+  const l = w.rand(-MISS.side, MISS.side);
   return { x: clamp(e.x + hx * q - hz * l, 2, w.map.w - 2), z: clamp(e.z + hz * q + hx * l, 2, w.map.h - 2) };
 }
 
@@ -30,13 +30,13 @@ export function shoot(w: World, u: Unit, e: Unit, kind: "gun" | "at" | "auto", h
 
 export function faceOf(e: Unit, from: P2): Face {
   const g = dcos(headingTo(e, from) - e.a);
-  return g > 0.5 ? "front" : g < -0.766 ? "rear" : "side";
+  return g > HIT_FACE.front ? "front" : g < HIT_FACE.rear ? "rear" : "side";
 }
 
 export function updateShots(w: World): void {
   for (const k of w.smokes) {
     k.t += DT;
-    k.r = k.R * Math.min(1, k.t / 1.6) * (k.t > k.life - 4 ? Math.max(0, (k.life - k.t) / 4) : 1);
+    k.r = k.R * Math.min(1, k.t / SMOKE.grow) * (k.t > k.life - SMOKE.fade ? Math.max(0, (k.life - k.t) / SMOKE.fade) : 1);
   }
   if (w.smokes.length) w.smokes = w.smokes.filter((k) => k.t < k.life);
   if (w.shells.length)
@@ -45,7 +45,7 @@ export function updateShots(w: World): void {
       if (s.t < s.fly) return true;
       const e = w.units[s.to];
       const u = w.units[s.from];
-      if (Math.abs(e.x - s.tx) + Math.abs(e.z - s.tz) > 6) s.hit = false;
+      if (Math.abs(e.x - s.tx) + Math.abs(e.z - s.tz) > MISS.dodge) s.hit = false;
       if (e.vehicle && s.hit && e.hp > 0 && e.ride < 0) {
         if (s.kind !== "auto" && bermStops(w, e, s)) return false;
         const face = faceOf(e, s);
@@ -115,14 +115,14 @@ export function leaveCover(u: Unit): void {
  */
 export function explode(w: World, x: number, z: number, R: number, men: number, by: Unit | null, cars = 0, bomb: 0 | 1 | 2 = 0): void {
   for (const s of [0, 1] as const)
-    for (const u of w.near(s, x, z, Math.max(R * 1.6, bomb ? EXPLOSION.stunBomb.r : 0))) {
+    for (const u of w.near(s, x, z, Math.max(R * EXPLOSION.reach, bomb ? EXPLOSION.stunBomb.r : 0))) {
       if (u.alt > 3) continue;
       const d = Math.sqrt((u.x - x) * (u.x - x) + (u.z - z) * (u.z - z));
-      const k = clamp(1.25 - d / R, 0, 1);
+      const k = clamp(EXPLOSION.falloff - d / R, 0, 1);
       if (cars && by && by.side !== u.side) {
         // bị pháo nã thì nản, kể cả khi mất ít quân
         u.bn.morale -= (bomb === 1 ? MORALE.bomb : MORALE.shell) / u.bn.full;
-        if (k > 0.2) u.bn.shakenUntil = w.t + FX_TIME.shaken;
+        if (k > EXPLOSION.shaken) u.bn.shakenUntil = w.t + FX_TIME.shaken;
         u.bn.div.shelledAt = w.t;
       }
       if (u.vehicle) {
@@ -132,7 +132,7 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
           const inBerm = u.berm !== null && u.berm >= 0 && w.works[u.berm]?.p >= 1 && !w.works[u.berm].gone;
           hurtVehicle(w, u, cars * k * k * (bomb === 1 && Math.abs(u.v) > EXPLOSION.movingOver ? EXPLOSION.bombMoving : 1) * (bomb === 2 && u.kind === "tank" ? EXPLOSION.rocketTank : 1) * (inBerm ? EXPLOSION.berm[bomb] : 1), by, "top");
         }
-      } else if (d < R * 1.6) {
+      } else if (d < R * EXPLOSION.reach) {
         const c = u.cover;
         const safe = c?.work !== undefined && dist(u, c) < 1.5 ? EXPLOSION.trench[bomb] : c && u.stand < 0.5 ? EXPLOSION.cover[bomb] : u.act.k === "dive" ? EXPLOSION.dive : 1;
         if (bomb === 2 && k > 0) u.sup = 1;
@@ -147,7 +147,7 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
     if (p.down || p.kind === "rock" || p.kind === "struct" || Math.abs(p.x - x) > 14 || Math.abs(p.z - z) > 14) continue;
     const d = Math.max(Math.abs(p.x - x) - p.w / 2, Math.abs(p.z - z) - p.d / 2);
     if (p.kind === "house") {
-      if (d >= R * 0.45) continue;
+      if (d >= R * EXPLOSION.houseReach) continue;
       const was = p.hp;
       p.hp -= men * EXPLOSION.house[size];
       if (p.hp <= 0) dropProp(w, p);
@@ -209,8 +209,8 @@ export function strafe(w: World, e: Unit, u: Unit, p: number, dmg: number, sup: 
     const dug = c.work !== undefined && w.works[c.work].side === e.side;
     const k = dug ? 1 : ((u.x - e.x) * c.nx + (u.z - e.z) * c.nz) / (d || 1);
     if (k > 0.3) p *= e.stand < 0.35 ? HIDE.down : dug ? HIDE.trench : HIDE.cover;
-  } else if (e.v > 3) p *= HIDE.running;
-  for (const a of e.bn.units) if (a.up && Math.abs(a.x - e.x) + Math.abs(a.z - e.z) < 3) a.sup = Math.min(1, a.sup + sup);
+  } else if (e.v > MOVING.man) p *= HIDE.running;
+  for (const a of e.bn.units) if (a.up && Math.abs(a.x - e.x) + Math.abs(a.z - e.z) < PIN.near) a.sup = Math.min(1, a.sup + sup);
   if (w.rng.next() < p) hurtMan(w, e, dmg, u);
 }
 

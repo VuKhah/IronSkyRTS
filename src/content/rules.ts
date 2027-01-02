@@ -15,6 +15,10 @@ export const NEED_ENEMY = 3;
 export const PROV_R = { big: 26, small: 20 } as const;
 /** Tiểu đoàn được tính là đang chiếm khi còn hơn alive phần quân. */
 export const TAKE_ALIVE = 0.25;
+/** Giữa tiểu đoàn phải cách điểm chiếm không quá vòng chiếm cộng reach, và ít nhất 1/share số quân đứng trong vòng. */
+export const TAKE_STAND = { reach: 26, share: 3 } as const;
+/** Xem một thành phố đã đổ nát tới đâu thì đếm nhà trong vòng này. */
+export const RUIN_R = 48;
 
 /** Sư đoàn còn dưới chừng này phần quân thì không nhận lệnh tấn công. */
 export const ATTACK_MIN = 0.4;
@@ -55,6 +59,8 @@ export const REP = {
   /** pháo dập thành phố; tấn công nước đứng ngoài thì tụt còn nhiều nhất */
   bombard: 8, betray: 30
 } as const;
+/** Tờ trình bắn phá thành phố: pháo rải trong vòng bao nhiêu, mấy quả. */
+export const BOMBARD = { r: 18, shells: 24 } as const;
 /** aid: nhân với quân phí mỗi phút. */
 export const REP_BANDS = [
   { from: 80, name: "Đồng minh", aid: 1.15 },
@@ -77,5 +83,8 @@ export const TREATIES: Record<Treaty, { name: string; about: string; need: numbe
 };
 /** Viện trợ mua thiện cảm: giá lần đầu, mỗi lần sau đắt thêm mấy phần, được mấy điểm. */
 export const GIFT = { cost: 60, more: 0.6, mood: 8 } as const;
-/** Yêu cầu của họ: lần đầu lúc nào, mấy giây một lần, cho mấy giây để làm, xin bao nhiêu tiền; thiện cảm được hay mất. */
-export const ASK = { first: 60, every: 180, wait: 90, money: 80, gainMoney: 12, gainLeave: 10, refuse: 4, missed: 6 } as const;
+/** Yêu cầu của họ: lần đầu lúc nào, mấy giây một lần, cho mấy giây để làm, xin bao nhiêu tiền; thiện cảm được hay mất. near: quân ta đứng trong vòng này thì họ xin rời đi. */
+export const ASK = { first: 60, every: 180, wait: 90, money: 80, gainMoney: 12, gainLeave: 10, refuse: 4, missed: 6, near: 60 } as const;
+// ---------- kịch bản ----------
+/** Câu hỏi của kịch bản chờ trả lời mấy giây, khi màn không nói khác. */
+export const QUESTION_TIME = 60;

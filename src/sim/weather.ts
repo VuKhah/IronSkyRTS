@@ -122,8 +122,8 @@ export class Weather {
       if (p < BOLT.radar && radars.length) ({ x, z } = radars[Math.floor(rng.next() * radars.length)]);
       else if (p < BOLT.unit && w.units.length) {
         const u = w.units[Math.floor(rng.next() * w.units.length)];
-        x = clamp(u.x + (rng.next() - 0.5) * 60, 8, w.map.w - 8);
-        z = clamp(u.z + (rng.next() - 0.5) * 60, 8, w.map.h - 8);
+        x = clamp(u.x + (rng.next() - 0.5) * BOLT.wild, 8, w.map.w - 8);
+        z = clamp(u.z + (rng.next() - 0.5) * BOLT.wild, 8, w.map.h - 8);
       }
       if (!w.structs.some((s) => s.kind === "hq" && dist(s, { x, z }) < BOLT.safe)) this.bolts.push({ x, z, at: w.t + BOLT.warn, done: false });
     }

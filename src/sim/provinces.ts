@@ -1,6 +1,6 @@
 /** TỈNH: chiếm, đổi chủ, điểm, quân phí, và ba đường thắng. Mỗi tỉnh có đúng một điểm chiếm. */
 import { INCOME } from "../content/economy";
-import { BASE_TIME, BASE_TIME_BURNT, LEAD_NAME, LEAD_SHARE, LEAD_TIME, MATCH_TIME, NEED_ENEMY, NEED_FREE, PORT_TIME, REP, REP_BANDS, TAKE_ALIVE, TAKE_TIME } from "../content/rules";
+import { BASE_TIME, BASE_TIME_BURNT, LEAD_NAME, LEAD_SHARE, LEAD_TIME, MATCH_TIME, NEED_ENEMY, NEED_FREE, PORT_TIME, REP, REP_BANDS, RUIN_R, TAKE_ALIVE, TAKE_STAND, TAKE_TIME } from "../content/rules";
 import { takeStructs } from "./bases";
 import { len } from "./fmath";
 import type { Province, Side } from "./types";
@@ -16,7 +16,7 @@ export function presence(w: World, P: Province, side: Side): Presence {
   let men = false;
   for (const b of w.bns) {
     if (b.side !== side || b.div.away || b.div.dead || w.t < b.routed || (b.kind !== "tank" && b.kind !== "ifv" && b.kind !== "inf") || w.peace.has(b.nation)) continue;
-    if (len(b.c.x - P.x, b.c.z - P.z) > P.r + 26) continue;
+    if (len(b.c.x - P.x, b.c.z - P.z) > P.r + TAKE_STAND.reach) continue;
     let up = 0;
     let k = 0;
     for (const u of b.units)
@@ -24,7 +24,7 @@ export function presence(w: World, P: Province, side: Side): Presence {
         up++;
         if (len(u.x - P.x, u.z - P.z) < P.r) k++;
       }
-    if (up <= b.full * TAKE_ALIVE || k * 3 < up) continue;
+    if (up <= b.full * TAKE_ALIVE || k * TAKE_STAND.share < up) continue;
     if (b.kind === "inf") men = true;
     // lính cơ giới đi cùng xe thì tính chung một tiểu đoàn
     if (b.kind === "inf" && b.mate && b.mate.units.some((u) => u.up)) continue;
@@ -134,7 +134,7 @@ function judge(w: World): void {
 }
 
 /** Phần nhà quanh trung tâm một vùng đã sập, 0..1. */
-export function hurtOf(w: World, P: Province, r = 48): number {
+export function hurtOf(w: World, P: Province, r: number = RUIN_R): number {
   let n = 0;
   let down = 0;
   for (const p of w.map.props) {

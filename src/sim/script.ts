@@ -1,4 +1,5 @@
 /** KỊCH BẢN: khung cho mã của từng màn. Màn nào cũng chỉ là "tới lúc này", "khi điều này xảy ra", rồi làm gì đó. Chạy mỗi giây. */
+import { QUESTION_TIME } from "../content/rules";
 import type { Proposal, Side } from "./types";
 import type { World } from "./world";
 
@@ -111,7 +112,7 @@ export class Script {
     lines.forEach(([who, text], i) => (i ? this.at(t0 + i * gap, () => this.say(who, text)) : this.say(who, text)));
   }
   ask(q: Omit<Question, "until" | "otherwise"> & { time?: number; otherwise?: number }): void {
-    this.question = { ...q, until: this.w.t + (q.time ?? 60), otherwise: q.otherwise ?? q.options.length - 1 };
+    this.question = { ...q, until: this.w.t + (q.time ?? QUESTION_TIME), otherwise: q.otherwise ?? q.options.length - 1 };
     this.w.ev.push({ k: "ask", text: q.title, side: 0 });
   }
   pick(id: string, n: number): string {

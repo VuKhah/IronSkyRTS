@@ -1,7 +1,7 @@
 /** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
 import { TRUCK_REACH } from "../content/economy";
 import { FLAK, RADAR_REACH } from "../content/weapons";
-import { LEAD_NAME, LEAD_TIME, PORT_TIME } from "../content/rules";
+import { LEAD_NAME, LEAD_TIME, PORT_TIME, SWAP_CALM } from "../content/rules";
 import { NUKE, ORBITAL } from "../content/strategic";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
@@ -1253,7 +1253,7 @@ export class Hud {
       const cost = id === "Duty Officer" ? GENERAL_COST.duty : GENERAL_COST.named;
       const n = el("div", "nut");
       n.append(btn(`Làm tướng chính <b>${cost}</b>`, () => {
-        if (w.t - d.lastHitAt < 20) return this.toast("Đang giữa trận, không thay tướng được.");
+        if (w.t - d.lastHitAt < SWAP_CALM) return this.toast("Đang giữa trận, không thay tướng được.");
         if (w.sides[me].money < cost) return this.toast(`Thiếu quân phí: cần ${cost}.`);
         this.d.order({ k: "general", d: d.id, general: id });
         this.closeModal();

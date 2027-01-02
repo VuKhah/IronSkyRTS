@@ -83,7 +83,7 @@ export class Landing {
     if (d.dead || d.parent >= 0) return false;
     const t = this.trip(d);
     if (t) return t.stage === "wait";
-    return !d.away && !!this.n.port(d.side, d.c) && dist(this.n.port(d.side, d.c)!, d.c) < 85;
+    return !d.away && !!this.n.port(d.side, d.c) && dist(this.n.port(d.side, d.c)!, d.c) < CARRY.port;
   }
   /** Bờ này ghé được không: đất trống, sát nước đủ sâu. */
   private shore(x: number, z: number): P2 | null {
@@ -104,7 +104,7 @@ export class Landing {
     if (!q) return "Chỗ này tàu không ghé được: cần đất trống sát nước.";
     const P = w.provs[w.map.provAt(x, z)];
     if (P && P.owner >= 0 && P.owner !== side && w.peace.has(P.nation)) return "Đó là bờ nước đang đứng ngoài.";
-    if (n.foes(side, 6).some((c) => dist(c, q) < 130 && !n.ships[c.id].H.meek)) return "Tàu chiến địch đang ở ngay đó. Đuổi chúng đi đã.";
+    if (n.foes(side, 6).some((c) => dist(c, q) < CARRY.foe && !n.ships[c.id].H.meek)) return "Tàu chiến địch đang ở ngay đó. Đuổi chúng đi đã.";
     return "";
   }
   start(side: Side, id: number, x: number, z: number): string {
@@ -280,12 +280,12 @@ export class Landing {
         L.forEach((u, i) => {
           if (w.rng.next() > r) return lose(w, u);
           const k = i / L.length - 0.5;
-          put(w, u, J.at.x + dsin(p.c.a) * k * 52 + (p.c.x - J.at.x) * 0.5 + w.rand(-5, 5), J.at.z + dcos(p.c.a) * k * 52 + (p.c.z - J.at.z) * 0.5 + w.rand(-5, 5), p.c.a);
+          put(w, u, J.at.x + dsin(p.c.a) * k * CARRY.spread + (p.c.x - J.at.x) * 0.5 + w.rand(-CARRY.wild, CARRY.wild), J.at.z + dcos(p.c.a) * k * CARRY.spread + (p.c.z - J.at.z) * 0.5 + w.rand(-CARRY.wild, CARRY.wild), p.c.a);
           u.alt = 24 + i * 0.5 + w.rand(0, 2);
           J.falling.push(u);
         });
       }
-      for (const u of J.falling) u.alt = Math.max(0, u.alt - 0.36);
+      for (const u of J.falling) u.alt = Math.max(0, u.alt - CARRY.sink);
       J.falling = J.falling.filter((u) => u.alt > 0 && u.hp > 0);
       if (J.falling.length || J.planes.some((p) => p.men.length)) continue;
       J.d.away = false;

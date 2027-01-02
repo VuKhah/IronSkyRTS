@@ -1,6 +1,6 @@
 /** VIỆC CỦA CẢ SƯ ĐOÀN: lập mới, tách biệt đội, nhập lại, đổi tướng, vỡ trận, và tướng có đang đánh đúng nếp của mình không. */
 import { DIVISIONS } from "../content/divisions";
-import { GENERAL_COST, GENERALS, STYLE } from "../content/generals";
+import { GENERAL_COST, GENERALS, STYLE, SURROUND } from "../content/generals";
 import { FROST } from "../content/economy";
 import { BREAK, DETACH, PRIZE, RAISE_TIME, SLOTS, SURVIVE, SWAP_CALM } from "../content/rules";
 import { UNITS } from "../content/units";
@@ -253,12 +253,12 @@ function sides(w: World, d: Division): number {
   const P = d.plan!.P;
   const A: number[] = [];
   for (const q of w.divs) {
-    if (q.side !== d.side || q.dead || dist(q.c, P) > 130) continue;
+    if (q.side !== d.side || q.dead || dist(q.c, P) > SURROUND.r) continue;
     for (const L of [q.a, q.b, q.inf])
       for (const b of alive(w, L)) {
-        if (w.t - b.hotAt > 6 && !b.units.some((u) => w.t - u.shotAt < 5)) continue;
+        if (w.t - b.hotAt > SURROUND.hot && !b.units.some((u) => w.t - u.shotAt < SURROUND.shot)) continue;
         const a = datan2(b.c.x - P.x, b.c.z - P.z);
-        if (A.every((v) => Math.abs(wrap(v - a)) > 1.05)) A.push(a);
+        if (A.every((v) => Math.abs(wrap(v - a)) > SURROUND.angle)) A.push(a);
       }
   }
   return A.length;

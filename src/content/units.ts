@@ -51,10 +51,20 @@ export const FOOT = { truck: 6.6, march: 3.9, calm: 3.6, post: 3.4, postFar: 4, 
  * treat: băng mấy giây. drag: tốc độ kéo thương binh. hp: băng xong còn bao nhiêu máu. Mỗi người chỉ được cứu một lần.
  */
 export const WOUND = { dead: 0.45, overkill: 60, bleed: 42, treat: 3.4, drag: 1.5, hp: 62 } as const;
+/** Ai ra cứu: trong vòng reach (quân y: medic), và không bị ghìm quá calm. Có quân y rảnh trong vòng wait của người bị thương thì để quân y lo. giveUp: kéo mấy giây mà chưa tới chỗ nấp thì băng tại chỗ. */
+export const RESCUE = { reach: 11, medic: 34, calm: 0.6, wait: 30, giveUp: 16 } as const;
+/** Nghe đạn rít thì lăn ra: còn warn giây nữa đạn rơi, trong vòng reach2 (bình phương khoảng cách: 34 là gần 6). Lăn time giây với tốc độ speed, nằm tới giây thứ lie mới dậy tìm chỗ nấp. */
+export const ROLL = { warn: 1.15, reach2: 34, time: 0.85, speed: 4.6, lie: 1.9 } as const;
+/** Lính nấp ló ra bắn từ mấy tới mấy giây (súng máy lâu thêm mg). Trước khi ló phải cúi wait giây, bị ghìm hết mức thì cúi thêm pinned giây. Ló ra rồi ngắm aim giây mới nổ súng, aimAt giây mới phóng tên lửa vác vai. */
+export const PEEK = { fire: [1.6, 3.2], mg: 1.5, wait: 0.5, pinned: 3.2, aim: 0.45, aimAt: 1.1 } as const;
 /** Ngồi trong xe lúc xe bị phá: sát thương từ bao nhiêu tới bao nhiêu. */
 export const RIDE_OUT = [20, 130] as const;
 
 // ==================== XE ====================
+/** acc: tăng tốc, brake: hãm, mỗi giây. reverse: lùi chậm còn chừng này phần. settle: đứng rồi thì xoay thân chậm rãi về hướng cần quay, mỗi giây bấy nhiêu. */
+export const CAR_DRIVE = { acc: 7.5, brake: 13, reverse: 0.8, settle: 1.2 } as const;
+/** Xe nấp bờ: còn ready giây nữa nạp xong thì nhô lên bắn; vừa trúng đạn trong hurt giây mà chưa nạp xong thì chưa nhô. */
+export const CAR_PEEK = { ready: 1.15, hurt: 1.6 } as const;
 /** Từ tốc độ này xe cán được người. */
 export const CRUSH = 2.2;
 /**

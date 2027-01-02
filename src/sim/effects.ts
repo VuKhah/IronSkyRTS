@@ -1,5 +1,5 @@
 /** Gom mọi hiệu ứng đang tác động lên một tiểu đoàn, mỗi giây một lần. */
-import { BURN_R, EFFECTS, type Effect, type EffectId, FX_SCALE, FX_TIME, GROUP_FX, type GroupFx, LIMIT, MORALE } from "../content/effects";
+import { BURN_R, type Effect, type EffectId, EFFECTS, FX_SCALE, FX_SHARE, FX_TIME, GROUP_FX, type GroupFx, LIMIT, MORALE } from "../content/effects";
 import { GENERALS, type GeneralSpec, type Skill } from "../content/generals";
 import { REP } from "../content/rules";
 import type { Tag } from "../content/tags";
@@ -94,10 +94,10 @@ export function weigh(w: World, b: Battalion): void {
   if (w.t - d.headDeadAt < FX_TIME.headless) on("headless");
   if (w.t - d.leaderAt < FX_TIME.newLeader) on("newLeader");
   // nơi đứng
-  if (town > n / 2) on(car ? "carTown" : "infTown");
-  else if (woods > n / 2) on(car ? "carWoods" : "infWoods");
-  if (swamp > n / 2) on("swamp");
-  if (dug > n / 3) on("trench");
+  if (town > n / FX_SHARE.place) on(car ? "carTown" : "infTown");
+  else if (woods > n / FX_SHARE.place) on(car ? "carWoods" : "infWoods");
+  if (swamp > n / FX_SHARE.place) on("swamp");
+  if (dug > n / FX_SHARE.trench) on("trench");
   if (wade) b.wadedAt = w.t;
   b.wading = wade;
   if (wade === 1) on("ferry");

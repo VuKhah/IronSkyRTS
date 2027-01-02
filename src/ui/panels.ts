@@ -1,4 +1,5 @@
 /** Bảng chi tiết của thứ đang chọn: sư đoàn, không đoàn, hạm đội, công trình, vùng, địch đã thấy. */
+import { RECON } from "../content/recon";
 import { MORALE } from "../content/effects";
 import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
@@ -227,7 +228,7 @@ export function foe(h: Hud, id: number): HTMLElement[] {
     return e;
   }));
   const lenh = el("div", "m m-lenh");
-  if (w.rules.recon) lenh.append(tile({ pic: pic("scan"), cap: "Soi lại", cost: 10, mo: mota("Soi lại chỗ này", "Cử máy bay quét.", { cost: 10 }), f: () => h.d.order({ k: "scan", x: s.x, z: s.z }) }));
+  if (w.rules.recon) lenh.append(tile({ pic: pic("scan"), cap: "Soi lại", cost: RECON.scan.cost, mo: mota("Soi lại chỗ này", "Cử máy bay quét.", { cost: RECON.scan.cost }), f: () => h.d.order({ k: "scan", x: s.x, z: s.z }) }));
   lenh.append(...strikes(h, { x: s.x, z: s.z, name: placeOf(w, s.x, s.z) }));
   const pr = w.map.provAt(s.x, s.z);
   if (pr !== 255) lenh.append(cmd("quan", "Ai đánh?", () => h.select({ k: "prov", id: pr }), { mo: "Xem sư đoàn nào đánh được vùng này." }));

@@ -2,6 +2,7 @@
  * TƯ LỆNH ĐỊCH: cũng ngồi trước bàn như người chơi, ra lệnh qua cùng một cửa, chỉ biết những gì quân mình đã thấy.
  * Giữ ba cuốn sổ (tin, lệnh, kinh nghiệm), chọn một chiến dịch, gom quân, chuẩn bị, rồi đánh cùng lúc.
  */
+import { FOE } from "../content/foe";
 import { DIVISIONS } from "../content/divisions";
 import { GENERAL_COST, GENERALS } from "../content/generals";
 import { SLOTS } from "../content/rules";
@@ -55,9 +56,9 @@ export class Commander {
   readonly hands = new Set<number>();
   /** ghi lại việc đã quyết, để kiểm và để kể lại cuối trận */
   readonly diary: { t: number; text: string }[] = [];
-  private moleAt = 90;
-  private buyAt = 40;
-  private strikeAt = 60;
+  private moleAt = 0;
+  private buyAt: number = FOE.buy.first;
+  private strikeAt: number = FOE.strike.first;
   private movedAt = new Map<number, number>();
   private readonly mole: boolean;
 
@@ -67,7 +68,7 @@ export class Commander {
     readonly setup: BrainSetup
   ) {
     this.mole = setup.mole ?? setup.level > 0;
-    this.moleAt = setup.level > 1 ? 80 : 130;
+    this.moleAt = setup.level > 1 ? FOE.mole.first.hard : FOE.mole.first.other;
   }
   private do(o: Order): boolean {
     return apply(this.w, this.side, o) === "";
@@ -153,18 +154,18 @@ export class Commander {
   private listen(): void {
     const { w, side } = this;
     const foe = (1 - side) as Side;
-    this.moleAt = w.t + (this.setup.level > 1 ? 150 : 240);
+    this.moleAt = w.t + (this.setup.level > 1 ? FOE.mole.every.hard : FOE.mole.every.other);
     let prov = -1;
     if (w.recon.counterUntil[foe] > w.t && w.recon.lie[foe] >= 0) prov = w.recon.lie[foe];
     else {
-      const d = w.divs.filter((q) => q.side === foe && !q.dead && q.order.k === "attack" && q.order.prov >= 0 && w.t - q.order.t > 15 && w.t - q.order.t < 120)[0];
+      const d = w.divs.filter((q) => q.side === foe && !q.dead && q.order.k === "attack" && q.order.prov >= 0 && w.t - q.order.t > FOE.mole.from && w.t - q.order.t < FOE.mole.to)[0];
       if (d) prov = d.order.prov;
     }
     if (prov < 0) {
-      this.moleAt = w.t + 20;
+      this.moleAt = w.t + FOE.mole.again;
       return;
     }
-    this.believe(prov, 0.75);
+    this.believe(prov, FOE.mole.trust);
   }
   /** Nhận một mật báo. Kịch bản cũng dùng hàm này để gieo lệnh giả. */
   believe(prov: number, trust: number): void {
@@ -234,7 +235,7 @@ export class Commander {
 
   // ---------- đánh ----------
   private get odds(): number {
-    return { bold: 1.2, steady: 1.7, cunning: 1.4 }[this.setup.temper] - this.setup.level * 0.05;
+    return FOE.odds[this.setup.temper] - this.setup.level * FOE.oddsLevel;
   }
   private guess(P: Province): number {
     const { w, side } = this;
@@ -392,7 +393,7 @@ export class Commander {
   private air(): void {
     const { w, side } = this;
     if (w.t < this.strikeAt) return;
-    this.strikeAt = w.t + 35;
+    this.strikeAt = w.t + FOE.strike.every;
     for (const K of w.air.wings) {
       if (K.side !== side || K.dead || K.strike || w.air.ready(K, "valk").length < 2) continue;
       let best: { s: number; i: number } | null = null;
@@ -408,7 +409,7 @@ export class Commander {
       if (best) {
         const s = w.structs[best.i];
         this.do({ k: "strike", wing: K.id, x: s.x, z: s.z, struct: s.i });
-        this.strikeAt = w.t + 70;
+        this.strikeAt = w.t + FOE.strike.rest;
         return;
       }
     }
@@ -452,15 +453,15 @@ export class Commander {
     const { w, side } = this;
     const S = w.sides[side];
     if (w.t < this.buyAt) return;
-    this.buyAt = w.t + 12;
+    this.buyAt = w.t + FOE.buy.every;
     const has = (k: StructKind): boolean => w.structs.some((s) => s.side === side && s.kind === k && !s.gone);
     if (!w.nukes.why(side)) {
       this.nuke();
       return;
     }
     const slots = slotsUsed(w, side);
-    const want = this.setup.level > 1 ? SLOTS : this.setup.level > 0 ? 7 : 6;
-    if (slots < want && S.money > 700) {
+    const want = this.setup.level > 1 ? SLOTS : this.setup.level > 0 ? FOE.buy.slots.normal : FOE.buy.slots.easy;
+    if (slots < want && S.money > FOE.buy.army) {
       const G = freeGenerals(w, side).filter((g) => GENERALS[g].branch === "land");
       const g = G[Math.floor(w.rng.next() * G.length)] ?? "Duty Officer";
       const armor = w.divs.filter((d) => d.side === side && !d.dead && d.template === "armor").length;
@@ -468,10 +469,10 @@ export class Commander {
       if (S.money > DIVISIONS[t].cost + GENERAL_COST.named && this.do({ k: "raise", template: t, general: g })) this.note(`Lập thêm một sư đoàn ${DIVISIONS[t].name.toLowerCase()}.`);
       return;
     }
-    if (!has("radar") && S.money > 120) return void this.build("radar");
-    if (!has("sam") && S.money > 200 && w.air.wings.some((k) => k.side !== side && !k.dead)) return void this.build("sam");
-    if (!has("recon") && !has("airbase") && S.money > 300) return void this.build("recon");
-    if (this.setup.level > 0 && w.t > 240 && S.money > 560) {
+    if (!has("radar") && S.money > FOE.buy.radar) return void this.build("radar");
+    if (!has("sam") && S.money > FOE.buy.sam && w.air.wings.some((k) => k.side !== side && !k.dead)) return void this.build("sam");
+    if (!has("recon") && !has("airbase") && S.money > FOE.buy.recon) return void this.build("recon");
+    if (this.setup.level > 0 && w.t > FOE.buy.bigFrom && S.money > FOE.buy.big) {
       if (!has("arsenal")) return void this.build("arsenal");
       if (w.orbital.count(side) < this.setup.level && !w.orbital.whyNotBuy(side)) return void this.do({ k: "launcher" });
       if (w.nukes.allowed[side] && !has("tech")) return void this.build("tech");
@@ -481,11 +482,11 @@ export class Commander {
   /** Chỉ bắn khi đang thua điểm hoặc đã quá phút 16, và không bắn gần nhà mình. */
   private nuke(): void {
     const { w, side } = this;
-    if (w.t < NUKE.from + 60 || !(w.lead?.side === 1 - side || w.t > 960)) return;
+    if (w.t < NUKE.from + FOE.nuke.wait || !(w.lead?.side === 1 - side || w.t > FOE.nuke.late)) return;
     let best: Province | null = null;
     let m = 18;
     for (const P of w.provs) {
-      if (P.owner !== 1 - side || w.peace.has(P.nation) || dist(P, w.homes[side]) < 280 || w.near(side, P.x, P.z, 200).length > 4) continue;
+      if (P.owner !== 1 - side || w.peace.has(P.nation) || dist(P, w.homes[side]) < FOE.nuke.home || w.near(side, P.x, P.z, 200).length > 4) continue;
       const v = this.foeAt(P, 130) + P.value * 3;
       if (v > m) {
         m = v;

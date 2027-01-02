@@ -108,5 +108,7 @@ export const LIMIT = { atk: [-0.5, 0.8], outcast: 1.1, guard: [0.4, 2], pace: [0
 export const FX_TIME = { shaken: 20, headless: 45, newLeader: 60, scattered: 10, landed: 90, skyOurs: 3 } as const;
 /** Chịu đựng tốt hơn hay tệ hơn: nhân vào hiệu ứng. inf: bộ binh so với xe khi mưa, bão, tuyết. bitter: Đông khắc nghiệt. energy: có Nhà Năng Lượng mà hết dầu. */
 export const FX_SCALE = { winterMan: 0.5, grit: 0.5, energy: 0.85, infRain: 0.5, infStorm: 0.6, infSnow: 0.6, bitter: 1.6 } as const;
+/** Cả tiểu đoàn được tính là ở trong phố, trong rừng, dưới đầm khi hơn 1/place số quân đang đứng đó; trong công sự khi hơn 1/trench. */
+export const FX_SHARE = { place: 2, trench: 3 } as const;
 /** Vùng cháy quanh tỉnh rộng bao nhiêu. */
 export const BURN_R = 70;

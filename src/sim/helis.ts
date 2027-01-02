@@ -1,7 +1,7 @@
 /** TRỰC THĂNG CỦA SƯ ĐOÀN: bay sát đất, nấp sau đồi hay rìa rừng, nhô lên bắn vào sườn xe tăng rồi lặn xuống, đổi chỗ. Hai chiếc thay nhau nhô. */
 import { HELI } from "../content/planes";
 import { UNITS } from "../content/units";
-import { SMALL_VS_HELI, SMOKE } from "../content/weapons";
+import { AIR_PRIZE, SMALL_VS_HELI, SMOKE } from "../content/weapons";
 import type { Air } from "./air";
 import { shield } from "./effects";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -44,7 +44,7 @@ export class Heli implements Flyer {
   hitAt = -9;
   fallV = 0;
   readonly kind = "heli";
-  readonly prize = 20;
+  readonly prize = AIR_PRIZE.heli;
   constructor(
     readonly host: Helis,
     readonly u: Unit,
@@ -166,7 +166,7 @@ export class Helis {
     m.state = "back";
     m.tgt = -1;
     this.route(m, this.pad(m));
-    this.rest.set(m.d.id, Math.max(this.rest.get(m.d.id) ?? 0, this.w.t + 8));
+    this.rest.set(m.d.id, Math.max(this.rest.get(m.d.id) ?? 0, this.w.t + S.between));
   }
   private shift(m: Heli, L = this.threats(m.side)): void {
     const e = this.w.known[m.side].get(m.tgt);
@@ -257,8 +257,8 @@ export class Helis {
     const dz = tz - u.z;
     const d = len(dx, dz) || 1;
     const v = Math.min(slow * S.speed * (w.sky.wave === "rain" ? S.rain : 1), d * 1.15);
-    const ax = clamp((dx / d) * v - m.vx, -19 * DT, 19 * DT);
-    const az = clamp((dz / d) * v - m.vz, -19 * DT, 19 * DT);
+    const ax = clamp((dx / d) * v - m.vx, -S.acc * DT, S.acc * DT);
+    const az = clamp((dz / d) * v - m.vz, -S.acc * DT, S.acc * DT);
     m.vx += ax;
     m.vz += az;
     u.x = clamp(u.x + m.vx * DT, 2, w.map.w - 2);
@@ -428,7 +428,7 @@ export class Helis {
           m.hits++;
           m.misses = 0;
           this.fire(m, v, 1);
-          m.second = t + 0.4;
+          m.second = t + S.gap;
           if (v.kind === "tank" && v.smoke > 0 && t - (this.air.flak.sky[(1 - u.side) as Side].get(m) ?? -9) < 2 && w.rng.next() < SMOKE.vsHeli) {
             w.popSmoke(v, [{ x: u.x, z: u.z }]);
             w.say(v, "Tên lửa trực thăng! Thả khói!", 5);

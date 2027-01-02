@@ -1,4 +1,5 @@
 /** Kiểu dữ liệu chung của lõi. Không có luật ở đây. */
+import { RIFLE } from "../content/weapons";
 import { DIV_SUPPLY } from "../content/economy";
 import { MORALE } from "../content/effects";
 import type { UnitKind } from "../content/units";
@@ -103,7 +104,7 @@ export class Unit {
   squad = 0;
   sup = 0;
   stand = 1;
-  ammo = 30;
+  ammo: number = RIFLE.mag;
   nx: number;
   nz = 0;
   cover: Cover | null = null;

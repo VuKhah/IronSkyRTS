@@ -48,6 +48,16 @@ it("sát thương, nhịp bắn, tiền, máu, tinh thần, danh tiếng không 
   expect(show(bad)).toEqual([]);
 });
 
+it("xác suất, tốc độ quay và tăng tốc không viết số thẳng vào code", () => {
+  // Bỏ qua: sinh bản đồ, cách hạm trưởng nghĩ, cảm giác bay lượn; 0.5 là tung đồng xu chọn trái hay phải; dòng chỉ phát hình ảnh cũng không tính
+  const bad = SIM.filter((l) => {
+    const odds = /next\(\) < \(?(?:[^)]*\? )?0?\.(?!5\b)\d+/.test(l.text) && !/sim\/(terrain|admiral)\.ts/.test(l.at) && !/ev\.push|sink/.test(l.text);
+    const turn = /-\d+(?:\.\d+)? \* DT, \d/.test(l.text) && !/sim\/(air|helis)\.ts/.test(l.at);
+    return odds || turn;
+  });
+  expect(show(bad)).toEqual([]);
+});
+
 it("câu chữ trong game không chép tay con số của luật", () => {
   const bad = TEXT.filter((l) => (l.text.match(/"[^"]*"|`[^`]*`/g) ?? []).some((s) => /(?<![\w$#{.])\d+(?:,\d+)? ?(?:giây|phút|quân phí|%(?= )|km\b|tiểu đoàn|biệt đội)/.test(s)));
   expect(show(bad)).toEqual([]);

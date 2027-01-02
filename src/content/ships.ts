@@ -146,7 +146,7 @@ export const SHIP_NAMES: Record<number, string[]> = {
   2: ["Đá Ngầm", "Muối Trắng", "Mắt Bão", "Cát Lún", "Thủy Triều", "Vỏ Ốc", "Rặng San Hô", "Hoàng Hôn", "Chuông Đồng", "Mưa Bay"],
   3: ["Vô Danh"]
 };
-/** Loạt tàu mua thêm được trong trận: hai chiếc hộ tống hoặc một chiếc to. */
+/** CHƯA DÙNG: game chưa có nút mua hạm đội, sửa bảng này chưa có tác dụng. Loạt tàu mua thêm được trong trận: hai chiếc hộ tống hoặc một chiếc to. */
 export const FLEET_KITS: Record<string, { name: string; about: string; ships: HullId[] }> = {
   gun: { name: "Hải đội pháo", about: "Ba pháo hạm và một Phòng không hạm. Đánh tàu, bắn bờ.", ships: ["gunship", "gunship", "frigate", "aaship"] },
   strike: { name: "Hải đội tên lửa", about: "Hai tàu tên lửa, một khu trục, một Phòng không hạm.", ships: ["missile", "missile", "frigate", "aaship"] },
@@ -190,4 +190,18 @@ export const AIR_NET = { still: 1.2, rate: 1.6 } as const;
 
 // ==================== CHỞ QUÂN ====================
 /** load: lên tàu mấy giây. perShip: mỗi tàu chở bao nhiêu người và xe, ít nhất và nhiều nhất mấy tàu. perPlane: nhảy dù, mỗi máy bay chở bao nhiêu, ít nhất mấy chiếc. saved: tàu chìm mà còn tàu khác bên cạnh thì mỗi người lính được vớt với xác suất này. */
-export const CARRY = { load: 8, perShip: 22, minShips: 2, maxShips: 3, perPlane: 14, minPlanes: 2, saved: 0.5 } as const;
+/** port: sư đoàn phải cách cảng dưới chừng này mới lên tàu được. foe: có tàu chiến địch trong vòng này thì chưa đổ bộ được. Nhảy dù: spread, wild là bãi rơi trải dài, lệch thêm; sink: mỗi 0,1 giây rơi được bao nhiêu. */
+export const CARRY = { load: 8, perShip: 22, minShips: 2, maxShips: 3, perPlane: 14, minPlanes: 2, saved: 0.5, port: 85, foe: 130, spread: 52, wild: 5, sink: 0.36 } as const;
+// ==================== LÁI, LẶN, MẤT DẤU ====================
+/** reverse: lùi được mấy phần tốc độ. rudder: bánh lái quay nhanh bao nhiêu mỗi giây. turnLoss: bẻ hết lái thì mất mấy phần tốc độ. steer: chạy từ mấy phần tốc độ thì bẻ lái ăn hết mức. */
+export const SHIP_DRIVE = { reverse: 0.62, rudder: 1.5, turnLoss: 0.26, steer: 0.62 } as const;
+/** Tàu ngầm lặn, nổi mỗi giây được mấy phần (1 là lặn hẳn). */
+export const SUB_DIVE = { down: 0.3, up: 0.4 } as const;
+/**
+ * Mất dấu địch thì khoanh một vùng nghi vấn. ship: mất tàu nổi, sub: mất tàu ngầm; torp: chỗ kẻ vừa phóng ngư lôi, biết rõ hơn khi nghe nhiều vệt (torpMany) so với một vệt (torpOne).
+ * r: vòng lúc đầu, max: nở tới đâu. time: giữ mấy giây (vùng do Tư lệnh chỉ: FIRE_ORDER). grow: nở mỗi giây. drift: vùng của tàu nổi trôi theo hướng chạy trong mấy giây.
+ */
+export const DOUBT = {
+  ship: { r: 26, max: 78 }, sub: { r: 18, max: 52 }, torpMany: { r: 24, max: 70 }, torpOne: { r: 44, max: 90 },
+  time: { sub: 24, other: 34 }, grow: { torp: 2.8, other: 2 }, drift: 14
+} as const;

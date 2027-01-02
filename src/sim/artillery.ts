@@ -1,6 +1,6 @@
 /** PHÁO VÀ XE OANH TẠC. Pháo bắn thử, chỉnh, rồi bắn hiệu lực; rocket phóng cả giàn rồi chạy ngay vì khói đã chỉ chỗ cho pháo địch. */
 import { UNITS } from "../content/units";
-import { artyFlight, NO_AMMO, rocketFlight, ROCKETS_PER_TRUCK, SMOKE } from "../content/weapons";
+import { ARTY_MOVE, artyFlight, GUN_TURN, NO_AMMO, ROCKET, rocketFlight, ROCKETS_PER_TRUCK, SMOKE } from "../content/weapons";
 import { centerOf, clamp, dcos, dist, dsin, headingTo, TAU, wrap } from "./fmath";
 import { driveTo, followPath, settle } from "./vehicles";
 import type { Battalion, Unit } from "./types";
@@ -95,8 +95,8 @@ export function runGun(w: World, u: Unit): void {
     return;
   }
   const g = wrap(headingTo(u, m) - u.ta);
-  u.ta = wrap(u.ta + clamp(g, -1.3 * DT, 1.3 * DT));
-  u.elev = Math.min(1, u.elev + DT * 1.2);
+  u.ta = wrap(u.ta + clamp(g, -GUN_TURN.arty * DT, GUN_TURN.arty * DT));
+  u.elev = Math.min(1, u.elev + DT * GUN_TURN.artyRaise);
   if (Math.abs(g) > 0.08 || u.elev < 1 || u.reload > 0) return;
   const a = w.rng.next() * TAU;
   const q = Math.sqrt(w.rng.next()) * m.r;
@@ -112,13 +112,13 @@ export function runGun(w: World, u: Unit): void {
   w.rounds.push({ id: ++w.roundId, x, z, x0: u.x, z0: u.z, t: 0, fly: artyFlight(dist(u, { x, z })), kind: m.kind, side: u.side, from: u.id, load: null });
   w.ev.push({ k: "arty", id: u.id, x, z, side: u.side });
   if (--m.n <= 0) b.queue.shift();
-  if (++u.shotsSince >= 5 && !b.units.some((m) => m !== u && m.up && m.path)) {
+  if (++u.shotsSince >= ARTY_MOVE.after && !b.units.some((m) => m !== u && m.up && m.path)) {
     // bắn năm phát là phải dời trận địa, không thì ăn phản pháo; khẩu kia đang chạy thì nán lại bắn đỡ
     u.shotsSince = 0;
     u.offX = w.rand(-13, 13);
     u.offZ = w.rand(-13, 13);
-    const X = clamp(u.x + (w.rng.next() < 0.5 ? -1 : 1) * w.rand(9, 14), 6, w.map.w - 6);
-    const Z = clamp(u.z + (w.rng.next() < 0.5 ? -1 : 1) * w.rand(9, 14), 6, w.map.h - 6);
+    const X = clamp(u.x + (w.rng.next() < 0.5 ? -1 : 1) * w.rand(ARTY_MOVE.from, ARTY_MOVE.to), 6, w.map.w - 6);
+    const Z = clamp(u.z + (w.rng.next() < 0.5 ? -1 : 1) * w.rand(ARTY_MOVE.from, ARTY_MOVE.to), 6, w.map.h - 6);
     if (w.map.open(0, X, Z) && driveTo(w, u, X, Z, { K: 2 })) w.say(u, "Bắn xong, dời trận địa!", 2, 12);
   }
 }
@@ -158,17 +158,17 @@ export function runRocket(w: World, u: Unit): void {
   const G = u.volley;
   const M = G.m;
   const g = wrap(headingTo(u, M) - u.ta);
-  u.ta = wrap(u.ta + clamp(g, -1.6 * DT, 1.6 * DT));
-  u.elev = Math.min(1, u.elev + DT * 1.3);
+  u.ta = wrap(u.ta + clamp(g, -GUN_TURN.rocket * DT, GUN_TURN.rocket * DT));
+  u.elev = Math.min(1, u.elev + DT * GUN_TURN.rocketRaise);
   if (Math.abs(g) > 0.08 || u.elev < 1 || (G.t -= DT) > 0) return;
-  G.t = 0.1;
+  G.t = ROCKET.gap;
   const N = ROCKETS_PER_TRUCK;
   const i = N - G.n--;
   const L = dist(u, M) || 1;
   const fx = (M.x - u.x) / L;
   const fz = (M.z - u.z) / L;
-  const q = ((i / (N - 1)) * 2 - 1) * M.r + w.rand(-1.5, 1.5);
-  const l = (((i * 7 + u.i * 3) % N) / (N - 1) * 2 - 1) * M.r * 0.82 + w.rand(-1.3, 1.3);
+  const q = ((i / (N - 1)) * 2 - 1) * M.r + w.rand(-ROCKET.wild, ROCKET.wild);
+  const l = (((i * 7 + u.i * 3) % N) / (N - 1) * 2 - 1) * M.r * ROCKET.wide + w.rand(-ROCKET.wildSide, ROCKET.wildSide);
   const x = clamp(M.x + fx * q - fz * l, 2, w.map.w - 2);
   const z = clamp(M.z + fz * q + fx * l, 2, w.map.h - 2);
   M.load!.left++;

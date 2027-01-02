@@ -15,6 +15,8 @@ export const ORBITAL = {
   raise: 10, fly: 12, fold: 8, reload: 90,
   /** tốc độ xe, và nhân thêm khi chạy trên đường */
   speed: 8, road: 1.3, hp: 130,
+  /** mỗi giây quay thân được bao nhiêu; bị thấy rồi thì phe kia còn nhớ chỗ mấy giây */
+  turn: 1.8, known: 25,
   /** vòng nổ; sát thương lên lính, xe, tàu, cầu (cầu có 100); hố rộng, sâu */
   r: 14, men: 260, cars: 200, ship: 300, bridge: 30, hole: 5.5, deep: 1.5,
   /** lệch bao nhiêu khi có mắt nhìn gần mục tiêu, khi không có */
@@ -42,8 +44,8 @@ export const NUKE = {
   /** rơi trong mấy giây cuối (bắn hạ được); cháy tới giây thứ mấy */
   dive: 7,
   burn: 90,
-  /** tàu trong vòng chết; hố rộng, sâu */
-  ship: 900, hole: 18, deep: 4,
+  /** tàu trong vòng chết; hố rộng, sâu; đường bộ, đường ray đứt hẳn trong mấy phần vòng chết */
+  ship: 900, hole: 18, deep: 4, road: 0.9,
   /** vòng ngoài, càng xa tâm càng nhẹ: xe, lính (xác suất dính, sát thương), choáng mấy giây, mất tinh thần, công trình ngừng chạy mấy giây */
   edge: { cars: 60, hit: 0.8, men: 120, shaken: 20, morale: 45, off: 90 },
   /** cháy, phần máu mất mỗi giây: lúc đầu (early giây) ở gần tâm (trong core phần bán kính) mất hot; sau đó mid ở tâm, ra rìa bớt dần fade */
