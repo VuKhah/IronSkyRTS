@@ -305,6 +305,8 @@ export interface DivOrder {
   stand?: boolean;
   /** điểm địch giữ chắn giữa đường: phải lấy trước rồi mới tới đích */
   via?: number;
+  /** đã chờ sư đoàn có tăng xong rồi, từ giờ tự đi */
+  alone?: boolean;
   /** ai ra lệnh: người (hoặc Tư lệnh máy) hay tướng tự làm */
   by: "commander" | "general";
 }

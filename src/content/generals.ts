@@ -42,6 +42,12 @@ export const SURROUND = { r: 130, angle: 1.05, hot: 6, shot: 5 } as const;
  * sky: phòng không địch quá dày thì phi đội nhờ pháo trong vòng reach dập giùm; rest giây mới lại nhờ, pháo đó chưa bắn việc khác trong hold giây.
  */
 export const GUN_CALL = { rest: 15, grind: 9, stop: 6, test: 15, one: 3, many: 6, r: 5, rocket: 20, rocketR: 12.5, crowd: 2.6, back: { rest: 20, shells: 4, r: 6, arty: 0.22, rocket: 0.45 }, sky: { rest: 30, hold: 14, reach: 270, shells: 4, r: 6 } } as const;
+/**
+ * Hai sư đoàn cùng đánh một nơi: sư đoàn không có tăng dừng cách mục tiêu at mét, chờ sư đoàn có tăng lên ngang rồi bám theo vào.
+ * gap: giữa khối xe tăng phải vượt qua tiểu đoàn bộ binh đi đầu thêm mấy mét. 0 là đủ: lúc đó xe đầu đã ở trước xa rồi; để lớn thì xe tăng vào một mình.
+ * near: tăng đã vào trong vòng này thì thôi chờ. wait: chờ nhiều nhất mấy giây mỗi lệnh.
+ */
+export const JOIN = { at: 170, gap: 0, near: 98, wait: 90 } as const;
 /** Chữ ghi trên tờ trình và trên bàn: quân ta mạnh gấp sure lần thì "Chắc", gấp even lần thì "Ngang ngửa", ít hơn là "Liều". */
 export const ODDS = { sure: 2, even: 1.15 } as const;
 
@@ -68,7 +74,7 @@ export const GENERALS: Record<string, GeneralSpec> = {
   "Duty Officer": { id: "Duty Officer", name: "Duty Officer", branch: "land", style: "none", styleName: "Cân bằng", about: "Làm đúng sách. Không giỏi, không kém.", like: like(1, 1, 1, 0.6, 1.1, 0.7), risk: 0.45, chase: 0.4, counter: "flank", color: "#8b9296", airLoss: 0.25, airKeep: 0.3 }
 };
 
-export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march" | "stand" | "wait", string> = {
+export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march" | "stand" | "wait" | "join", string> = {
   dagger: "Mũi dùi",
   pincer: "Gọng kìm",
   grind: "Nghiền",
@@ -80,7 +86,8 @@ export const PLAN_NAME: Record<PlanKind | "hold" | "ambush" | "regroup" | "march
   ambush: "Phục kích",
   regroup: "Dừng, gom quân",
   march: "Hành quân",
-  wait: "Chờ trời tối"
+  wait: "Chờ trời tối",
+  join: "Chờ xe tăng"
 };
 export const PLAN_HOW: Record<PlanKind, string> = {
   dagger: "dồn xe tăng đâm thẳng",

@@ -2,7 +2,7 @@
  * TƯỚNG: đọc tình hình, chấm điểm các cách đánh theo tính cách, giao vai cho từng tiểu đoàn, CHỜ NHAU rồi mới đánh, đổi ý khi hỏng.
  * Tư lệnh chỉ nói "đánh chỗ này"; đánh thế nào là việc của tướng.
  */
-import { GENERALS, type GeneralSpec, GUN_CALL, PLAN_NAME, type PlanKind } from "../content/generals";
+import { GENERALS, type GeneralSpec, GUN_CALL, JOIN, PLAN_NAME, type PlanKind } from "../content/generals";
 import { UNITS } from "../content/units";
 import { centerOf, clamp, dcos, dist, dsin, headingTo, len, type P2 } from "./fmath";
 import { seenWorks } from "./engineer";
@@ -632,6 +632,44 @@ function planWait(w: World, d: Division, P: Goal, force?: PlanKind): void {
   next(w, d);
 }
 
+/** Xe tăng còn đánh được của sư đoàn. */
+const tanksOf = (w: World, d: Division): Unit[] => [...d.a, ...d.b].filter((b) => b.kind === "tank" && b.routed <= w.t).flatMap((b) => w.alive(b).filter((u) => !u.hurt));
+/** Sư đoàn không có tăng: có sư đoàn tăng nào của ta cùng đánh chỗ này mà còn ở phía sau không. */
+function armorBehind(w: World, d: Division, P: P2): Division | null {
+  if (d.order.k !== "attack" || d.order.alone || d.parent >= 0 || tanksOf(w, d).length) return null;
+  const at = d.order.via ?? d.order.prov;
+  const own = Math.min(...alive(w, [...d.a, ...d.b, ...d.inf]).map((b) => dist(b.c, P)));
+  for (const q of w.divs) {
+    if (q === d || q.side !== d.side || q.dead || q.away || q.parent >= 0 || q.order.k !== "attack" || (q.order.prov !== at && q.order.via !== at)) continue;
+    if (q.plan?.k === "regroup" || q.plan?.k === "retreat" || q.plan?.k === "wait") continue;
+    const U = tanksOf(w, q);
+    if (U.length && dist(centerOf(U), P) > Math.max(JOIN.near, own - JOIN.gap)) return q;
+  }
+  return null;
+}
+/** Dừng tại chỗ, nấp, chờ xe tăng vượt lên. */
+function planJoin(w: World, d: Division, P: Goal, q: Division): void {
+  const a = axisTo(w, d, P);
+  const t = kit(w, d, P, a, []);
+  const name = `Chờ xe tăng của ${q.name}`;
+  open(w, d, "join", PLAN_NAME.join, P, a, [
+    {
+      name,
+      max: JOIN.wait,
+      enter() {
+        for (const b of alive(w, d.all)) {
+          if (b.kind === "hq") continue;
+          const c = w.alive(b).length ? centerOf(w.alive(b)) : b.c;
+          give(w, b, { k: "hold", ...w.map.snap(b.kind === "inf" ? 1 : 0, c.x, c.z), ...t.H, hide: true });
+        }
+        tell(w, d, `Dừng ở đây, chờ xe tăng của ${q.name} lên trước rồi cùng vào ${P.name}.`, 6);
+      },
+      done: () => false
+    }
+  ], []);
+  next(w, d);
+}
+
 /** Hành quân đường dài: nối đuôi theo thứ tự, dừng ở chỗ khuất ngoài tầm mắt địch rồi mới bày trận. */
 function planApproach(w: World, d: Division, P: Goal, then: () => void): void {
   const lead = alive(w, [...d.a, ...d.b, ...d.inf]);
@@ -852,6 +890,14 @@ export function thinkGeneral(w: World, d: Division): void {
   autoFire(w, d, P, h);
   d.doing = h.phase;
   if (h.k === "march") return onMarch(w, d, h, P, foes);
+  if (h.k === "join") {
+    const close = foes.filter((e) => dist(e, d.c) < 78);
+    const late = w.t - h.phaseAt > JOIN.wait;
+    if (!late && w.power(close) <= d.power * 0.3 && armorBehind(w, d, P)) return;
+    d.order.alone = true;
+    tell(w, d, late ? "Xe tăng chưa lên được. Không chờ nữa, ta tự vào!" : "Hết chờ. Tiến vào!", 6);
+    return planAttack(w, d);
+  }
   if (h.k === "wait") {
     const seen = w.t - d.lastHitAt < 2 && w.t - h.t0 > 3;
     if (seen) tell(w, d, "Bị lộ rồi! Không chờ nữa, đánh ngay!", 7);
@@ -886,6 +932,11 @@ export function thinkGeneral(w: World, d: Division): void {
       planAttack(w, d);
     }
     return;
+  }
+  // đã đứng sát mục tiêu lúc nhận lệnh: chưa vào thế đánh thì vẫn kịp dừng lại chờ
+  if (h.i === 0 && w.t - d.order.t < 4) {
+    const q = armorBehind(w, d, P);
+    if (q) return planJoin(w, d, P, q);
   }
   if (d.power < h.power0 * (1 - spec(d).risk) && d.foePower > d.power * 0.7) return planRegroup(w, d, h);
   // cánh vòng bị lộ: đánh luôn, không chờ nữa
@@ -963,6 +1014,10 @@ function onMarch(w: World, d: Division, h: Plan, P: Goal, foes: Intel[]): void {
     const go = arriveThen.get(d);
     if (go) planApproach(w, d, P, go);
     return;
+  }
+  if (alive(w, [...d.a, ...d.b, ...d.inf]).some((b) => dist(b.c, P) < JOIN.at)) {
+    const q = armorBehind(w, d, P);
+    if (q) return planJoin(w, d, P, q);
   }
   const ph = h.phases[0];
   const t = w.t - h.phaseAt;

@@ -28,7 +28,7 @@ Mọi con số để chỉnh cân bằng nằm trong thư mục này. Muốn đ�
 | Tinh thần, buff và debuff, hệ số chung của cả nhóm quân | `effects.ts` | `MORALE`, `EFFECTS`, `GROUP_FX`, `LIMIT` |
 | Mùa, thời tiết, ngày đêm, sét, lốc | `seasons.ts` | `SEASONS`, `WAVE_SIGHT`, `BOLT`, `TWISTER` |
 | Tốc độ trên từng loại đất, rừng che mắt, máu nhà | `terrain.ts` | `GROUND_COST`, `CAR_ON`, `MAN_ON`, `PROP_HP` |
-| Tướng: giá, phong cách, tài riêng, mấy lâu gọi pháo một lần | `generals.ts` | `GENERAL_COST`, `STYLE`, `TALENT`, `GUN_CALL` |
+| Tướng: giá, phong cách, tài riêng, mấy lâu gọi pháo một lần, bộ binh chờ sư đoàn tăng | `generals.ts` | `GENERAL_COST`, `STYLE`, `TALENT`, `GUN_CALL`, `JOIN` |
 | Tư lệnh máy: liều tới đâu, mua gì lúc nào, nội gián, không kích | `foe.ts` | `FOE` |
 | Các loại sư đoàn | `divisions.ts` | `DIVISIONS` |
 | Gói khởi đầu | `forces.ts` | `PACKS` |

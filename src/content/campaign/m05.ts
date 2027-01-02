@@ -158,7 +158,8 @@ export const M05: Mission = {
     if (ben.owner === 0 && d2 && !d2.away && d2.c.x < 330 && N.canLand(d2)) order({ k: "land", d: d2.id, x: 456, z: 322 });
     if (ben.owner === 0 && !w.structs.some((x) => x.side === 0 && x.kind === "depot" && x.x > 330)) order({ k: "build", kind: "depot", x: 500, z: 300 });
     if (ben.owner === 0 && d2 && !d2.away && d2.c.x > 330) {
-      const calm = !w.divs.some((d) => d.side === 1 && !d.dead && Math.hypot(d.c.x - ben.x, d.c.z - ben.z) < 90);
+      // như Lam dặn: còn quân phản công nhắm vào bến thì tử thủ, kể cả khi chúng đang dừng chờ nhau ở xa
+      const calm = !w.divs.some((d) => d.side === 1 && !d.dead && (Math.hypot(d.c.x - ben.x, d.c.z - ben.z) < 90 || (d.order.k === "attack" && d.order.prov === ben.id)));
       if (calm || w.t > 640) {
         go(d1, "muoi");
         go(d2, "muoi");
