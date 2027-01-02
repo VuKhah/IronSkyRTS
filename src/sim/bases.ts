@@ -1,6 +1,7 @@
 /** CÔNG TRÌNH: máu, sập, tự sửa, mắt canh, pháo phòng thủ, và việc quân bộ bắn phá công trình địch. */
 import { STRUCT_TAGS, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
+import { EXPLOSION, NO_AMMO, SIEGE } from "../content/weapons";
 import { clamp, datan2, dcos, dsin, headingTo, len, segDist, wrap } from "./fmath";
 import { explode, hurtVehicle } from "./combat";
 import { shield } from "./effects";
@@ -143,7 +144,7 @@ function siege(w: World): void {
     u.siege = -1;
     if (u.target >= 0 && u.vehicle) continue;
     if (u.bn.task.holdFire || w.t < u.bn.routed) continue;
-    const R = u.kind === "tank" ? 60 : u.kind === "ifv" ? 44 : 34;
+    const R = SIEGE[u.kind].range;
     let best = 1e9;
     for (const s of list) {
       if (s.side === u.side || w.peace.has(s.nation) || w.peace.has(u.nation)) continue;
@@ -160,11 +161,11 @@ function siege(w: World): void {
     if (u.kind === "inf" && u.siege >= 0) {
       const s = w.structs[u.siege];
       const d = len(s.x - u.x, s.z - u.z);
-      if (d < 16) hurtStruct(w, s, 3.2 * u.bn.atk, u.side);
+      if (d < SIEGE.inf.charge.range) hurtStruct(w, s, SIEGE.inf.charge.dmg * u.bn.atk, u.side);
       else if (u.role === "at" && u.reload <= 0) {
-        u.reload = 9;
+        u.reload = SIEGE.inf.rocket.reload;
         u.shotAt = w.t;
-        hurtStruct(w, s, 26 * u.bn.atk, u.side);
+        hurtStruct(w, s, SIEGE.inf.rocket.dmg * u.bn.atk, u.side);
         w.ev.push({ k: "siege", id: u.id, x: s.x, z: s.z, side: u.side, kind: "at" });
       } else if (w.rng.next() < 0.35) w.ev.push({ k: "mg", id: u.id, x: s.x + w.rand(-2, 2), z: s.z + w.rand(-2, 2) });
     }
@@ -175,9 +176,9 @@ export function fireAtStruct(w: World, u: Unit): void {
   const s = w.structs[u.siege];
   if (!s || s.hp <= 0) return;
   const tank = u.kind === "tank";
-  u.reload = (tank ? UNITS.tank.reload : 0.9) * w.rand(0.95, 1.15) * (u.bn.div.sup.ammo <= 0 ? 1.7 : 1);
+  u.reload = (tank ? UNITS.tank.reload : SIEGE.ifv.reload) * w.rand(0.95, 1.15) * (u.bn.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
   u.shotAt = w.t;
-  hurtStruct(w, s, (tank ? 24 : 5) * u.bn.atk, u.side);
+  hurtStruct(w, s, (tank ? SIEGE.tank.dmg : SIEGE.ifv.dmg) * u.bn.atk, u.side);
   w.ev.push({ k: "siege", id: u.id, x: s.x + w.rand(-2, 2), z: s.z + w.rand(-2, 2), side: u.side, kind: tank ? "gun" : "auto" });
 }
 
@@ -278,6 +279,6 @@ export function blastStructs(w: World, x: number, z: number, R: number, men: num
     if (d > R) continue;
     if (by >= 0 && by === s.side) continue;
     const k = 1 - d / R;
-    hurtStruct(w, s, (men * 0.28 + cars * (bomb === 1 ? 2 : 0.7)) * k, by);
+    hurtStruct(w, s, (men * EXPLOSION.struct.men + cars * (bomb === 1 ? EXPLOSION.struct.carsBomb : EXPLOSION.struct.cars)) * k, by);
   }
 }

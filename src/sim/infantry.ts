@@ -3,6 +3,8 @@
  * Từng người lính: tìm chỗ nấp, nhô lên bắn, thụt xuống, bị bắn rát thì cúi lâu hơn, nghe tiếng rít thì lăn ra xa, kéo thương binh vào chỗ khuất rồi băng.
  * Mọi quyết định đều lộ ra bằng thân người, vì "thông minh thì phải thấy mới biết là thông minh".
  */
+import { UNITS } from "../content/units";
+import { AT_MISSILE, MAN_AT, RIFLE } from "../content/weapons";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
 import { buildWorks, dropShovels, digStep, wireSlows } from "./engineer";
@@ -444,8 +446,8 @@ export function runSoldier(w: World, s: Unit): void {
   const quiet = s.bn.task.holdFire && !s.bn.loud;
   if (v.phase === "reload") {
     s.stand = 0;
-    if (v.t > 1.9) {
-      s.ammo = s.role === "mg" ? 70 : 30;
+    if (v.t > RIFLE.load) {
+      s.ammo = s.role === "mg" ? RIFLE.mg.mag : RIFLE.mag;
       duck(s, 0.3);
     }
     return;
@@ -457,7 +459,7 @@ export function runSoldier(w: World, s: Unit): void {
       const E = w.units[e.id];
       if (E.alt > 3) continue;
       const d = dist(s, e);
-      if (d > (s.role === "at" ? 46 : 50)) continue;
+      if (d > (s.role === "at" ? MAN_AT.range : UNITS.inf.range)) continue;
       let p = -d;
       if (E.vehicle) {
         if (s.role !== "at" || s.reload > 0) continue;
@@ -491,7 +493,7 @@ export function runSoldier(w: World, s: Unit): void {
       const d = dist(s, M);
       const x = c ? c.px : s.x;
       const z = c ? c.pz : s.z;
-      if (d < 50 && w.sees(x, z, c?.work !== undefined ? 2.1 : 1.55, M.x, M.z, 1.3, 16)) s.act = { k: "cover", t: 0, phase: "fire", dur: w.rand(1.6, 3.2) + (s.role === "mg" ? 1.5 : 0) };
+      if (d < UNITS.inf.range && w.sees(x, z, c?.work !== undefined ? 2.1 : 1.55, M.x, M.z, 1.3, 16)) s.act = { k: "cover", t: 0, phase: "fire", dur: w.rand(1.6, 3.2) + (s.role === "mg" ? 1.5 : 0) };
       else if (v.t > 5 && w.t > s.lookAt) {
         s.lookAt = w.t + 7;
         const n = findCover(w, s, foes, { c: s, R: 10, hx: s.nx, hz: s.nz });
@@ -510,8 +512,8 @@ export function runSoldier(w: World, s: Unit): void {
     const E = w.units[M.id];
     if (E.vehicle) {
       if (s.role === "at" && s.reload <= 0 && v.t > 1.1) {
-        s.reload = 8.5;
-        shoot(w, s, E, "at", w.rng.next() < 0.82 - (Math.abs(E.v) > 3 ? 0.2 : 0), dist(s, E) / 82);
+        s.reload = MAN_AT.reload;
+        shoot(w, s, E, "at", w.rng.next() < MAN_AT.hit - (Math.abs(E.v) > 3 ? MAN_AT.dodge : 0), dist(s, E) / AT_MISSILE.v);
         v.dur = v.t + 0.7;
       }
     } else rifle(w, s, 1, E);
@@ -522,11 +524,11 @@ function rifle(w: World, s: Unit, k: number, E?: Unit): void {
   E = E ?? w.units[s.seen[0]];
   if (!E || E.vehicle || !E.up || w.t < s.burst) return;
   const mg = s.role === "mg";
-  s.burst = w.t + (mg ? 0.13 : 0.24) + (w.rng.next() < 0.25 ? 0.45 : 0);
+  s.burst = w.t + (mg ? RIFLE.mg.reload : UNITS.inf.reload) + (w.rng.next() < 0.25 ? 0.45 : 0);
   s.ammo--;
   s.shotAt = w.t;
   w.ev.push({ k: "rifle", id: s.id, x: E.x + w.rand(-0.6, 0.6), z: E.z + w.rand(-0.6, 0.6), ok: mg });
-  strafe(w, E, s, 0.1 * k * (w.night ? 0.8 : 1), 34, mg ? 0.13 : 0.075);
+  strafe(w, E, s, RIFLE.hit * k * (w.night ? RIFLE.night : 1), RIFLE.dmg, mg ? RIFLE.mg.pin : RIFLE.pin);
 }
 
 /** Xe lao tới thì bước ngang ra khỏi vệt bánh. Đang bị ghìm chặt, hoặc đang dìu người, thì không né nổi. */

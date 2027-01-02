@@ -6,6 +6,7 @@
  *   Từng xe, từng lính (vehicles, infantry)   -> chọn chỗ nấp, chỗ bắn, khi nào thụt vào
  */
 import { UNITS, type UnitKind } from "../content/units";
+import { RIFLE, SMOKE } from "../content/weapons";
 import { clamp, dist, type P2, Rng } from "./fmath";
 import type { MapDef, StructKind } from "./mapdef";
 import { PathFinder, type Path } from "./path";
@@ -247,7 +248,7 @@ export class World {
     if (k === "inf") {
       u.role = (["lead", "mg", "at", "medic", "rifle", "at"] as const)[i % 6];
       u.squad = Math.floor(i / 6);
-      u.ammo = u.role === "mg" ? 70 : 30;
+      u.ammo = u.role === "mg" ? RIFLE.mg.mag : RIFLE.mag;
     }
     this.units.push(u);
     b.units.push(u);
@@ -384,7 +385,7 @@ export class World {
     if (u.kind === "inf") u.sign = { k, t: 0, x, z };
   }
   putSmoke(x: number, z: number, r = 6): void {
-    this.smokes.push({ x, z, r: 0, R: r, t: 0, life: 15 });
+    this.smokes.push({ x, z, r: 0, R: r, t: 0, life: SMOKE.life });
     this.ev.push({ k: "smoke", x, z, r });
   }
   /** Xe tự thả khói che mình trước mặt địch. */
@@ -395,7 +396,7 @@ export class World {
     const d = dist(e, u) || 1;
     const fx = (e.x - u.x) / d;
     const fz = (e.z - u.z) / d;
-    for (const s of [-1, 1]) this.putSmoke(u.x + fx * 8 + fz * 3.6 * s, u.z + fz * 8 - fx * 3.6 * s, 5.5);
+    for (const s of [-1, 1]) this.putSmoke(u.x + fx * 8 + fz * 3.6 * s, u.z + fz * 8 - fx * 3.6 * s, SMOKE.car);
     return true;
   }
   fireMission(b: Battalion | undefined, m: FireMission): void {

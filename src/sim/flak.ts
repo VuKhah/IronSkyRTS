@@ -1,5 +1,5 @@
 /** LƯỚI LỬA: ra đa thấy gì, bệ nào ngắm ai, tên lửa bay thế nào. Dùng chung cho xe SkyGuard, tháp, căn cứ, tàu. */
-import { FLAK, type GunSpec, MISSILES, type MissileKind, RADAR_REACH } from "../content/planes";
+import { FLAK, FLAK_VS, type GunSpec, MISSILES, type MissileKind, RADAR_REACH, SAM_FIRE, WARHEAD } from "../content/weapons";
 import { working } from "./bases";
 import { explode, hurtVehicle } from "./combat";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -328,14 +328,14 @@ export class Flak {
     if (h < 9 && w.map.inside(e.x, e.z) && !w.map.clear(g.x, g.z, g.y - this.floor(g.x, g.z), e.x, e.z, Math.max(0.5, h), 13)) return e;
     if (++B.burst > 30) B.burst = 0;
     if (S.gun && e.kind !== "orbital" && d < S.gun && B.burst < 22) {
-      const k = e.kind === "falcon" ? 0.4 : e.kind === "heli" ? 0.85 : e.kind === "cruise" ? 0.3 : e.kind === "swarm" ? 0.42 : e.kind === "nuke" ? 0.2 : 0.8;
+      const k = FLAK_VS[e.kind as keyof typeof FLAK_VS] ?? FLAK_VS.other;
       e.hurt(S.dps * (g.rate ?? 1) * DT * clamp(1.15 - d / (S.gun * 1.17), 0.15, 1) * k, g.side, g.key, "gun");
       if (w.tick % 2 === 0) w.ev.push({ k: "flak", id: g.key, x: g.x, z: g.z, y: g.y, tx: e.x + w.rand(-2, 2), tz: e.z + w.rand(-2, 2), r: e.y + w.rand(-2, 2), side: g.side });
     }
     B.lock += DT;
-    if (S.sam && g.guided && g.still && d > 16 && d < S.sam && B.lock > (e.kind === "heli" ? 1.5 : 0.5) && w.t > B.next) {
+    if (S.sam && g.guided && g.still && d > SAM_FIRE.min && d < S.sam && B.lock > (e.kind === "heli" ? SAM_FIRE.lockHeli : SAM_FIRE.lock) && w.t > B.next) {
       B.n++;
-      B.next = w.t + (B.n % S.salvo ? 0.7 : S.rest) / (g.rate ?? 1);
+      B.next = w.t + (B.n % S.salvo ? SAM_FIRE.gap : S.rest) / (g.rate ?? 1);
       const c = Math.max(0.5, up);
       const m = this.launch("sam", g.side, g.x, g.y, g.z, dsin(g.ta) * dcos(c), dsin(c), dcos(g.ta) * dcos(c), g.key);
       m.fly = e;
@@ -604,7 +604,7 @@ export class Flak {
     m.dead = true;
     if (m.fly && !ground) {
       w.ev.push({ k: "airburst", x: m.x, z: m.z, y: m.y, n: 1 });
-      m.fly.hurt(MISSILES[m.kind].dmg, m.side, m.from, m.kind);
+      m.fly.hurt(MISSILES[m.kind].dmg ?? 0, m.side, m.from, m.kind);
       return;
     }
     if (m.kind === "aam" || m.kind === "sam" || !w.map.inside(m.x, m.z, 0)) {
@@ -620,7 +620,7 @@ export class Flak {
       return;
     }
     if (m.aim?.ship !== undefined && skims(m.kind)) {
-      w.navy?.hitBy(m.aim.ship, m.dmg || 90, m.side);
+      w.navy?.hitBy(m.aim.ship, m.dmg || WARHEAD.stray.ship, m.side);
       return;
     }
     if (skims(m.kind) && w.navy && w.navy.sea.at(m.x, m.z) > 0) {
@@ -629,14 +629,14 @@ export class Flak {
     }
     if (m.kind === "swarm") {
       w.ev.push({ k: "boom", x: m.x, z: m.z, n: 1 });
-      explode(w, m.x, m.z, 5, 60, null, 34);
+      explode(w, m.x, m.z, WARHEAD.swarm.r, WARHEAD.swarm.men, null, WARHEAD.swarm.cars);
       return;
     }
     if (m.kind === "cruise") {
       w.ev.push({ k: "boom", x: m.x, z: m.z, n: 3, kind: "bomb" });
-      explode(w, m.x, m.z, 9, 170, null, 88, 1);
-      w.map.crater(m.x, m.z, 3.6, 1.1, true);
-      w.ev.push({ k: "crater", x: m.x, z: m.z, r: 3.6, ok: true });
+      explode(w, m.x, m.z, WARHEAD.cruise.r, WARHEAD.cruise.men, null, WARHEAD.cruise.cars, 1);
+      w.map.crater(m.x, m.z, WARHEAD.cruise.hole, WARHEAD.cruise.deep, true);
+      w.ev.push({ k: "crater", x: m.x, z: m.z, r: WARHEAD.cruise.hole, ok: true });
       return;
     }
     if (m.kind === "agm" && m.aim?.unit !== undefined) {
@@ -644,11 +644,12 @@ export class Flak {
       const c = dcos(datan2(m.x0 - u.x, m.z0 - u.z) - u.a);
       const face = c > 0.5 ? "front" : c < -0.766 ? "rear" : "side";
       w.ev.push({ k: "hit", id: u.id, x: u.x, z: u.z, kind: face, side: m.side });
-      hurtVehicle(w, u, { front: 24, side: 46, rear: 90 }[face], null, face);
+      hurtVehicle(w, u, WARHEAD.agm[face], null, face);
       return;
     }
     w.ev.push({ k: "boom", x: m.x, z: m.z, n: 1 });
-    explode(w, m.x, m.z, 5, 34, null, m.kind === "arm" ? 75 : 12);
+    const E = m.kind === "arm" ? WARHEAD.arm : WARHEAD.stray;
+    explode(w, m.x, m.z, E.r, E.men, null, E.cars);
   }
 }
 export type { P2 };

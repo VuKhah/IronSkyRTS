@@ -1,5 +1,6 @@
 /** PHÁO VÀ XE OANH TẠC. Pháo bắn thử, chỉnh, rồi bắn hiệu lực; rocket phóng cả giàn rồi chạy ngay vì khói đã chỉ chỗ cho pháo địch. */
-import { artyFlight, rocketFlight, ROCKETS_PER_TRUCK, UNITS } from "../content/units";
+import { UNITS } from "../content/units";
+import { artyFlight, NO_AMMO, rocketFlight, ROCKETS_PER_TRUCK, SMOKE } from "../content/weapons";
 import { centerOf, clamp, dcos, dist, dsin, headingTo, TAU, wrap } from "./fmath";
 import { driveTo, followPath, settle } from "./vehicles";
 import type { Battalion, Unit } from "./types";
@@ -105,7 +106,7 @@ export function runGun(w: World, u: Unit): void {
     b.queue.shift();
     return;
   }
-  u.reload = S.reload * (m.kind === "smoke" ? 0.6 : 1) * (b.div.sup.ammo <= 0 ? 2.2 : 1);
+  u.reload = S.reload * (m.kind === "smoke" ? SMOKE.reload : 1) * (b.div.sup.ammo <= 0 ? NO_AMMO.arty : 1);
   u.shotAt = w.t;
   m.spot?.(x, z);
   w.rounds.push({ id: ++w.roundId, x, z, x0: u.x, z0: u.z, t: 0, fly: artyFlight(dist(u, { x, z })), kind: m.kind, side: u.side, from: u.id, load: null });
@@ -176,7 +177,7 @@ export function runRocket(w: World, u: Unit): void {
   w.ev.push({ k: "rocket", id: u.id, x, z, side: u.side, ok: i === 0 });
   if (G.n > 0) return;
   u.volley = null;
-  u.reload = S.reload * (b.div.sup.ammo <= 0 ? 2 : 1);
+  u.reload = S.reload * (b.div.sup.ammo <= 0 ? NO_AMMO.rocket : 1);
   for (let k = 0; k < 8; k++) {
     const c = w.rng.next() * TAU;
     const X = clamp(u.x + dsin(c) * 25, 6, w.map.w - 6);

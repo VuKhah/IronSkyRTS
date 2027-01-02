@@ -4,6 +4,7 @@
  * Từng xe: tìm chỗ thấy địch mà thân xe khuất sau gờ đất, nhô lên bắn rồi thụt xuống nạp đạn, luôn quay giáp trước về phía địch.
  */
 import { UNITS } from "../content/units";
+import { AT_MISSILE, AUTO, CAR_MG, LYNX_AT, NO_AMMO, TANK_GUN } from "../content/weapons";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
 import { keepBerm } from "./engineer";
@@ -495,22 +496,23 @@ export function runVehicle(w: World, u: Unit): void {
         }
       }
       if (!blocked && w.sees(u.x, u.z, 2.2, e.x, e.z, e.vehicle ? 1.9 : 1, 14)) {
-        u.reload = S.reload * w.rand(0.92, 1.12) * (b.div.sup.ammo <= 0 ? 1.7 : 1);
-        shoot(w, u, e, "gun", w.rng.next() < (Math.abs(u.v) > 1.5 ? 0.7 : 0.9) * (w.night ? 0.86 : 1), d / 260);
+        u.reload = S.reload * w.rand(0.92, 1.12) * (b.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
+        shoot(w, u, e, "gun", w.rng.next() < (Math.abs(u.v) > 1.5 ? TANK_GUN.hitMoving : TANK_GUN.hit) * (w.night ? TANK_GUN.night : 1), d / TANK_GUN.v);
       }
     } else if (u.kind === "ifv") {
-      if (u.reload <= 0 && e.kind === "tank" && d > 14 && Math.abs(u.v) < 1 && w.sees(u.x, u.z, 2.4, e.x, e.z, 1.9, 14)) {
+      if (u.reload <= 0 && e.kind === "tank" && d > LYNX_AT.min && Math.abs(u.v) < 1 && w.sees(u.x, u.z, 2.4, e.x, e.z, 1.9, 14)) {
         u.reload = S.reload * w.rand(0.95, 1.2);
-        shoot(w, u, e, "at", w.rng.next() < 0.78 - (Math.abs(e.v) > 3 ? 0.18 : 0), d / 82);
-      } else if (e.vehicle && w.t > u.mgAt && d < 40 && w.sees(u.x, u.z, 2.2, e.x, e.z, 1.7, 14)) {
-        u.mgAt = w.t + 0.42;
-        shoot(w, u, e, "auto", w.rng.next() < (Math.abs(u.v) > 1.5 ? 0.6 : 0.82), d / 180);
+        shoot(w, u, e, "at", w.rng.next() < LYNX_AT.hit - (Math.abs(e.v) > 3 ? LYNX_AT.dodge : 0), d / AT_MISSILE.v);
+      } else if (e.vehicle && w.t > u.mgAt && d < AUTO.range && w.sees(u.x, u.z, 2.2, e.x, e.z, 1.7, 14)) {
+        u.mgAt = w.t + AUTO.reload;
+        shoot(w, u, e, "auto", w.rng.next() < (Math.abs(u.v) > 1.5 ? AUTO.hitMoving : AUTO.hit), d / AUTO.v);
       }
     }
   }
   if (!quiet && w.t > u.mgAt && w.t > b.routed) {
     let q: Unit | null = null;
-    let qd = u.kind === "hq" ? 36 : 44;
+    const G = u.kind === "ifv" ? CAR_MG.ifv : CAR_MG.other;
+    let qd: number = u.kind === "hq" ? CAR_MG.rangeHq : CAR_MG.range;
     for (const id of u.seen) {
       const a = w.units[id];
       if (a.vehicle || !a.up) continue;
@@ -520,11 +522,11 @@ export function runVehicle(w: World, u: Unit): void {
         q = a;
       }
     }
-    u.mgAt = w.t + (q ? (u.kind === "ifv" ? 0.22 : 0.3) : 0.6);
+    u.mgAt = w.t + (q ? G.reload : 0.6);
     if (q && w.rng.next() < 0.75) {
       u.shotAt = w.t;
       w.ev.push({ k: "mg", id: u.id, x: q.x + w.rand(-1, 1), z: q.z + w.rand(-1, 1) });
-      strafe(w, q, u, u.kind === "ifv" ? 0.075 : 0.05, 30, u.kind === "ifv" ? 0.13 : 0.1);
+      strafe(w, q, u, G.hit, CAR_MG.dmg, G.pin);
     }
   }
   // 4. đi

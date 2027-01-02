@@ -1,5 +1,5 @@
 /** ĐÔ ĐỐC: nghĩ cho cả hạm đội mỗi giây một lần. Đi thành đội hình, dàn hàng quay mạn, đánh gọng kìm bằng ngư lôi, rút khi yếu; tàu ngầm thì rình. */
-import { TORP } from "../content/ships";
+import { TORP } from "../content/weapons";
 import { clamp, dcos, dist, dsin, headingTo, type P2, wrap } from "./fmath";
 import type { Contact, Fleet, Navy, Ship } from "./naval";
 import type { Side } from "./types";

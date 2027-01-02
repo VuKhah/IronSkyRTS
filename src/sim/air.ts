@@ -4,7 +4,8 @@
  */
 import { WAVE_FLY } from "../content/seasons";
 import { GENERALS, type GeneralSpec } from "../content/generals";
-import { BOMB, PLANES, type PlaneKind } from "../content/planes";
+import { PLANES, type PlaneKind } from "../content/planes";
+import { AAM_FIRE, BOMB, PLANE_GUN } from "../content/weapons";
 import { nearHome } from "./artillery";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
@@ -1435,13 +1436,13 @@ export class Air {
       m.shots--;
       m.dropped = true;
       D.dropped++;
-      const wild = 1.6 + (1 - this.flyK()) * 7 + (w.night ? 1.2 : 0);
+      const wild = BOMB.wild + (1 - this.flyK()) * BOMB.wildWeather + (w.night ? BOMB.wildNight : 0);
       const x = m.x + dsin(m.a) * lead + w.rand(-wild, wild);
       const z = m.z + dcos(m.a) * lead + w.rand(-wild, wild);
       if (!D.load) w.volleys.push((D.load = { side: m.side, x, z, left: 0, until: w.t + 9, cars: 0, men: 0, works: 0, houses: 0, bomb: true }));
       D.load.left++;
       this.bombs.push({ x, z, x0: m.x, y0: m.y - 1, z0: m.z, at: w.t + fallT, born: w.t, load: D.load, side: m.side });
-      w.sides[m.side].missiles = Math.max(0, w.sides[m.side].missiles - 0.03);
+      w.sides[m.side].missiles = Math.max(0, w.sides[m.side].missiles - BOMB.stock);
     }
     if (s > 4 || !m.shots) m.passed = true;
   }
@@ -1459,8 +1460,8 @@ export class Air {
       w.load = b.load;
       explode(w, b.x, b.z, BOMB.r, BOMB.men, null, BOMB.cars, 1);
       w.load = null;
-      w.navy?.blast(b.x, b.z, BOMB.r, 95, b.side);
-      dig(w, b.x, b.z, 4.2, 1.3, true);
+      w.navy?.blast(b.x, b.z, BOMB.r, BOMB.ship, b.side);
+      dig(w, b.x, b.z, BOMB.hole, BOMB.deep, true);
       return false;
     });
   }
@@ -1531,14 +1532,14 @@ export class Air {
       return true;
     }
     this.steer(m, tx, tz, { v: e.kind === "heli" ? 44 : d > 45 ? 74 : 58, y: e.y + (e.kind === "heli" ? 9 : 1), g: 1.35 });
-    if (m.shots > 0 && !m.arms && w.t > m.next && d > 20 && d < 88 && g < 0.3) {
-      m.next = w.t + 1.8;
+    if (m.shots > 0 && !m.arms && w.t > m.next && d > AAM_FIRE.min && d < AAM_FIRE.max && g < 0.3) {
+      m.next = w.t + AAM_FIRE.rest;
       m.shots--;
       const q = this.flak.launch("aam", m.side, m.x, m.y - 0.6, m.z, dsin(m.a), (e.y - m.y) / d, dcos(m.a), -1);
       q.fly = e;
-    } else if (d < 34 && g < 0.24) {
+    } else if (d < PLANE_GUN.range && g < 0.24) {
       const good = spec(K).good === "air" ? 1.15 : spec(K).bad === "air" ? 0.85 : 1;
-      e.hurt(2.3 * good * (e.kind === "falcon" ? 0.7 : 1), m.side, -1, "gun");
+      e.hurt(PLANE_GUN.dmg * good * (e.kind === "falcon" ? PLANE_GUN.vsFalcon : 1), m.side, -1, "gun");
       if (w.tick % 2 === 0) w.ev.push({ k: "airgun", id: m.id, x: m.x, z: m.z, y: m.y, tx: e.x, tz: e.z, r: e.y, side: m.side });
     }
     return true;

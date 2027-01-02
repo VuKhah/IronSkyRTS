@@ -1,5 +1,6 @@
 /** TRỰC THĂNG CỦA SƯ ĐOÀN: bay sát đất, nấp sau đồi hay rìa rừng, nhô lên bắn vào sườn xe tăng rồi lặn xuống, đổi chỗ. Hai chiếc thay nhau nhô. */
-import { PLANES, FLAK } from "../content/planes";
+import { PLANES } from "../content/planes";
+import { SMALL_VS_HELI } from "../content/weapons";
 import type { Air } from "./air";
 import { shield } from "./effects";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -338,13 +339,13 @@ export class Helis {
     // súng dưới đất bắn lên khi nó ở gần và thấy được
     if (w.tick % 4 === u.id % 4 && u.alt > 1) {
       let n = 0;
-      for (const e of w.near((1 - u.side) as Side, u.x, u.z, 29)) {
+      for (const e of w.near((1 - u.side) as Side, u.x, u.z, SMALL_VS_HELI.range)) {
         if (n > 2) break;
         if (!(e.role === "mg" || e.kind === "tank" || e.kind === "hq" || e.kind === "ifv") || e.act.k === "down" || (e.bn.task.holdFire && !e.bn.loud)) continue;
         if (!w.sees(e.x, e.z, 2, u.x, u.z, Math.max(1, u.alt), 10)) continue;
         n++;
         e.shotAt = t;
-        this.hurt(m, 1.1);
+        this.hurt(m, SMALL_VS_HELI.dmg);
         w.ev.push({ k: "flak", id: e.id, x: e.x, z: e.z, y: w.map.y(e.x, e.z) + 2, tx: u.x, tz: u.z, r: m.y, side: e.side });
       }
       if (u.hp <= 0) return;
@@ -448,4 +449,3 @@ export class Helis {
     }
   }
 }
-void FLAK;

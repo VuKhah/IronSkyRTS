@@ -1,5 +1,6 @@
 /** BẮN, NỔ, PHÁ: mọi thứ gây sát thương đều đi qua đây. Chỗ đạn rơi quyết ngay lúc bắn, nên hình bay luôn khớp kết quả. */
-import { ARMOR, AUTOCANNON, type Face, UNITS } from "../content/units";
+import { UNITS } from "../content/units";
+import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
 import { clamp, dcos, dist, headingTo, type P2 } from "./fmath";
 import { bermStops, hurtWorks } from "./engineer";
 import type { Prop } from "./terrain";
@@ -46,16 +47,16 @@ export function updateShots(w: World): void {
       if (e.vehicle && s.hit && e.hp > 0 && e.ride < 0) {
         if (s.kind !== "auto" && bermStops(w, e, s)) return false;
         const face = faceOf(e, s);
-        const soft = e.kind === "tank" ? 1 : 2;
-        const dmg = s.kind === "auto" ? AUTOCANNON[face] : ARMOR[face] * (s.kind === "at" ? 1.45 : 1);
+        const soft = e.kind === "tank" ? 1 : THIN_SKIN;
+        const dmg = s.kind === "auto" ? AUTOCANNON[face] : ARMOR[face] * (s.kind === "at" ? AT_MISSILE.power : 1);
         w.ev.push({ k: "hit", id: e.id, x: s.tx, z: s.tz, kind: face, side: s.side });
         hurtVehicle(w, e, dmg * soft * u.bn.atk, u, face);
       } else {
         const x = s.hit ? e.x : s.tx;
         const z = s.hit ? e.z : s.tz;
         w.ev.push({ k: "boom", x, z, n: 0 });
-        if (s.kind === "auto") explode(w, x, z, 1.4, 16 * u.bn.atk, u);
-        else explode(w, x, z, s.kind === "at" ? 1.8 : 3, (s.kind === "at" ? 25 : 44) * u.bn.atk, u);
+        if (s.kind === "auto") explode(w, x, z, AUTO.r, AUTO.men * u.bn.atk, u);
+        else explode(w, x, z, s.kind === "at" ? AT_MISSILE.r : TANK_GUN.r, (s.kind === "at" ? AT_MISSILE.men : TANK_GUN.men) * u.bn.atk, u);
       }
       return false;
     });
@@ -65,22 +66,22 @@ export function updateShots(w: World): void {
       if (p.t < p.fly) return true;
       const u = p.from >= 0 ? w.units[p.from] : null;
       const k = u?.bn.atk ?? 1;
-      if (p.kind === "smoke") w.putSmoke(p.x, p.z, p.small ? 5 : 7);
+      if (p.kind === "smoke") w.putSmoke(p.x, p.z, p.small ? SMOKE.grenade : SMOKE.shell);
       else if (p.kind === "rocket") {
         w.ev.push({ k: "boom", x: p.x, z: p.z, n: 0, kind: "rocket" });
         w.load = p.load;
-        explode(w, p.x, p.z, 5.4, 78 * k, u, 34 * k, 2);
+        explode(w, p.x, p.z, ROCKET.r, ROCKET.men * k, u, ROCKET.cars * k, 2);
         w.load = null;
         if (p.load) {
           p.load.left--;
           p.load.until = w.t + 1.1;
         }
-        if (++w.rockets % 3 === 0) dig(w, p.x, p.z, 1.9, 0.3, false);
+        if (++w.rockets % ROCKET.holeEvery === 0) dig(w, p.x, p.z, ROCKET.hole, ROCKET.deep, false);
       } else {
         w.ev.push({ k: "boom", x: p.x, z: p.z, n: p.kind === "he" ? 1 : 2 });
-        const big = p.kind !== "he";
-        explode(w, p.x, p.z, big ? 7.5 : 6, (big ? 110 : 76) * k, u, (big ? 80 : 38) * k);
-        dig(w, p.x, p.z, big ? 3.2 : 2.3, big ? 0.8 : 0.42, false);
+        const B = p.kind !== "he" ? SHELL.heavy : SHELL.he;
+        explode(w, p.x, p.z, B.r, B.men * k, u, B.cars * k);
+        dig(w, p.x, p.z, B.hole, B.deep, false);
       }
       return false;
     });
@@ -112,7 +113,7 @@ export function leaveCover(u: Unit): void {
  */
 export function explode(w: World, x: number, z: number, R: number, men: number, by: Unit | null, cars = 0, bomb: 0 | 1 | 2 = 0): void {
   for (const s of [0, 1] as const)
-    for (const u of w.near(s, x, z, Math.max(R * 1.6, bomb ? 13 : 0))) {
+    for (const u of w.near(s, x, z, Math.max(R * 1.6, bomb ? EXPLOSION.stunBomb.r : 0))) {
       if (u.alt > 3) continue;
       const d = Math.sqrt((u.x - x) * (u.x - x) + (u.z - z) * (u.z - z));
       const k = clamp(1.25 - d / R, 0, 1);
@@ -123,21 +124,22 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
         u.bn.div.shelledAt = w.t;
       }
       if (u.vehicle) {
-        if (bomb === 1 && d < 13) u.stun = w.t + w.rand(2.6, 4.6);
-        if (bomb === 2 && d < 9) u.stun = Math.max(u.stun, w.t + w.rand(1.2, 2.4));
+        if (bomb === 1 && d < EXPLOSION.stunBomb.r) u.stun = w.t + w.rand(EXPLOSION.stunBomb.from, EXPLOSION.stunBomb.to);
+        if (bomb === 2 && d < EXPLOSION.stunRocket.r) u.stun = Math.max(u.stun, w.t + w.rand(EXPLOSION.stunRocket.from, EXPLOSION.stunRocket.to));
         if (cars && k > 0) {
           const inBerm = u.berm !== null && u.berm >= 0 && w.works[u.berm]?.p >= 1 && !w.works[u.berm].gone;
-          hurtVehicle(w, u, cars * k * k * (bomb === 1 && Math.abs(u.v) > 3 ? 0.5 : 1) * (bomb === 2 && u.kind === "tank" ? 0.62 : 1) * (inBerm ? [0.75, 1, 0.45][bomb] : 1), by, "top");
+          hurtVehicle(w, u, cars * k * k * (bomb === 1 && Math.abs(u.v) > 3 ? EXPLOSION.bombMoving : 1) * (bomb === 2 && u.kind === "tank" ? EXPLOSION.rocketTank : 1) * (inBerm ? EXPLOSION.berm[bomb] : 1), by, "top");
         }
       } else if (d < R * 1.6) {
         const c = u.cover;
-        const safe = c?.work !== undefined && dist(u, c) < 1.5 ? [0.3, 0.85, 0.12][bomb] : c && u.stand < 0.5 ? [0.38, 0.5, 0.62][bomb] : u.act.k === "dive" ? 0.4 : 1;
+        const safe = c?.work !== undefined && dist(u, c) < 1.5 ? EXPLOSION.trench[bomb] : c && u.stand < 0.5 ? EXPLOSION.cover[bomb] : u.act.k === "dive" ? EXPLOSION.dive : 1;
         if (bomb === 2 && k > 0) u.sup = 1;
         u.sup = Math.min(1, u.sup + 0.5);
         if (k > 0) hurtMan(w, u, men * k * safe * w.rand(0.6, 1.2), by);
       }
     }
-  hurtWorks(w, x, z, bomb === 1 ? 8 : cars ? 4.6 : 2.4, bomb === 1 ? 130 : bomb === 2 ? 4 : cars ? 21 : 6);
+  const size = bomb === 1 ? "bomb" : bomb === 2 ? "rocket" : cars ? "shell" : "small";
+  hurtWorks(w, x, z, EXPLOSION.works[size].r, EXPLOSION.works[size].dmg);
   if (R < 2) return;
   for (const p of w.map.props) {
     if (p.down || p.kind === "rock" || p.kind === "struct" || Math.abs(p.x - x) > 14 || Math.abs(p.z - z) > 14) continue;
@@ -145,10 +147,10 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
     if (p.kind === "house") {
       if (d >= R * 0.45) continue;
       const was = p.hp;
-      p.hp -= men * (bomb === 1 ? 1.15 : bomb === 2 ? 0.2 : cars ? 0.7 : 0.5);
+      p.hp -= men * EXPLOSION.house[size];
       if (p.hp <= 0) dropProp(w, p);
       else if (was >= 100 && p.hp < 100) w.ev.push({ k: "crack", id: p.id, x: p.x, z: p.z });
-    } else if (cars && d < R * (bomb === 1 ? 0.75 : 0.3) && (p.hp -= bomb === 1 ? 99 : bomb === 2 ? 16 : 30) <= 0) dropProp(w, p);
+    } else if (size !== "small" && cars && d < R * EXPLOSION.fence[size].r && (p.hp -= EXPLOSION.fence[size].dmg) <= 0) dropProp(w, p);
   }
   w.blast?.(x, z, R, men, cars, by, bomb);
 }
@@ -199,13 +201,13 @@ export function hurtVehicle(w: World, e: Unit, dmg: number, by: Unit | null, fac
 /** Một loạt đạn bắn vào một người lính: trúng hay không, và làm những người quanh đó cúi xuống. */
 export function strafe(w: World, e: Unit, u: Unit, p: number, dmg: number, sup: number): void {
   const d = dist(e, u);
-  p *= clamp(1.35 - d / 55, 0.15, 1.1) * u.bn.atk;
+  p *= clamp(FALLOFF.base - d / FALLOFF.per, FALLOFF.min, FALLOFF.max) * u.bn.atk;
   const c = e.cover;
   if (c) {
     const dug = c.work !== undefined && w.works[c.work].side === e.side;
     const k = dug ? 1 : ((u.x - e.x) * c.nx + (u.z - e.z) * c.nz) / (d || 1);
-    if (k > 0.3) p *= e.stand < 0.35 ? 0.04 : dug ? 0.2 : 0.32;
-  } else if (e.v > 3) p *= 0.55;
+    if (k > 0.3) p *= e.stand < 0.35 ? HIDE.down : dug ? HIDE.trench : HIDE.cover;
+  } else if (e.v > 3) p *= HIDE.running;
   for (const a of e.bn.units) if (a.up && Math.abs(a.x - e.x) + Math.abs(a.z - e.z) < 3) a.sup = Math.min(1, a.sup + sup);
   if (w.rng.next() < p) hurtMan(w, e, dmg, u);
 }

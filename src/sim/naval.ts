@@ -4,9 +4,9 @@
  * Đô đốc nghĩ cho cả hạm đội ở admiral.ts, đổ bộ ở landing.ts.
  */
 import { GENERALS } from "../content/generals";
-import { FLAK } from "../content/planes";
-import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, SHIP_TAGS, TORP } from "../content/ships";
+import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, SHIP_TAGS } from "../content/ships";
 import { STRUCTS } from "../content/structures";
+import { COAST_SHELL, FLAK, GUN_VS_TORP, NAVAL_SHELL, NAVAL_SPREAD, SHIP_DECOY, SHIP_WAVE, TORP, WARHEAD } from "../content/weapons";
 import { thinkFleet, thinkSub } from "./admiral";
 import { hurtStruct, working } from "./bases";
 import { explode } from "./combat";
@@ -831,7 +831,7 @@ export class Navy {
     const hz = (P.z - s.z) / d;
     let X = P.x;
     let Z = P.z;
-    let spread = (3 + d * 0.03) * (w.sky.wave === "blizzard" || w.sky.wave === "storm" ? 1.35 : 1) * (f && GENERALS[f.general]?.good === "ship" ? 0.86 : 1);
+    let spread = (NAVAL_SPREAD.base + d * NAVAL_SPREAD.per) * (w.sky.wave === "blizzard" || w.sky.wave === "storm" ? NAVAL_SPREAD.storm : 1) * (f && GENERALS[f.general]?.good === "ship" ? 0.86 : 1);
     let go = ready;
     if (c && s.target >= 0) {
       const g = f?.sol.id === s.target ? f.sol : null;
@@ -860,7 +860,7 @@ export class Navy {
       const r = s.zone.r * Math.sqrt(((k % 17) + 0.5) / 17);
       X += dsin(k * 2.4) * r;
       Z += dcos(k * 2.4) * r;
-      spread = 8;
+      spread = NAVAL_SPREAD.zone;
       if (!k) this.say(s, "Dội vào vùng nghi vấn!", 4, 8);
       s.beatAt = w.t + H.guns[0].reload * 0.5;
     } else if (H.beat) go = ready.slice(0, 1);
@@ -898,11 +898,11 @@ export class Navy {
   coastShot(q: P2, side: Side, e: Ship, turn: number): void {
     const { w } = this;
     const d = dist(q, e);
-    const T = d / 190 + 0.3;
-    const err = 4 + d * 0.03;
+    const T = d / COAST_SHELL.v + 0.3;
+    const err = COAST_SHELL.spread + d * COAST_SHELL.per;
     const x = e.x + dsin(e.a) * e.v * T;
     const z = e.z + dcos(e.a) * e.v * T;
-    for (const o of [-1, 1]) this.shells.push({ id: ++this.nid, side, from: -1, x0: q.x + dsin(turn) * 6, z0: q.z + dcos(turn) * 6, y0: w.map.ground(q.x, q.z) + 4, x: x + w.rand(-err, err) + o, z: z + w.rand(-err, err), t: 0, fly: T, dmg: 24, big: true, hx: (x - q.x) / d, hz: (z - q.z) / d });
+    for (const o of [-1, 1]) this.shells.push({ id: ++this.nid, side, from: -1, x0: q.x + dsin(turn) * 6, z0: q.z + dcos(turn) * 6, y0: w.map.ground(q.x, q.z) + 4, x: x + w.rand(-err, err) + o, z: z + w.rand(-err, err), t: 0, fly: T, dmg: COAST_SHELL.dmg, big: true, hx: (x - q.x) / d, hz: (z - q.z) / d });
   }
   private fall(): void {
     const { w } = this;
@@ -942,12 +942,13 @@ export class Navy {
       // bê tông chịu đạn tốt hơn người và xe nhiều: vài chiếc tàu phải nã cỡ một phút mới xong một công trình
       const blast = w.blast;
       w.blast = null;
-      explode(w, p.x, p.z, p.big ? 7.5 : 5.5, p.dmg * (p.big ? 7 : 9), null, p.dmg * (p.big ? 4 : 5));
+      const B = p.big ? NAVAL_SHELL.big : NAVAL_SHELL.small;
+      explode(w, p.x, p.z, B.r, p.dmg * B.men, null, p.dmg * B.cars);
       w.blast = blast;
-      for (const q of w.structs) if (q.side === 1 - p.side && q.hp > 0 && len(q.x - p.x, q.z - p.z) < 11) hurtStruct(w, q, p.dmg * 0.5, p.side);
+      for (const q of w.structs) if (q.side === 1 - p.side && q.hp > 0 && len(q.x - p.x, q.z - p.z) < NAVAL_SHELL.structReach) hurtStruct(w, q, p.dmg * NAVAL_SHELL.struct, p.side);
       if (w.rng.next() < 0.5) {
-        w.map.crater(p.x, p.z, p.big ? 3.2 : 2, p.big ? 0.8 : 0.4, false);
-        w.ev.push({ k: "crater", x: p.x, z: p.z, r: p.big ? 3.2 : 2, ok: false });
+        w.map.crater(p.x, p.z, B.hole, B.deep, false);
+        w.ev.push({ k: "crater", x: p.x, z: p.z, r: B.hole, ok: false });
       }
       return false;
     });
@@ -1047,7 +1048,7 @@ export class Navy {
       P = { x: c.x + dsin(c.a) * c.v * T, z: c.z + dcos(c.a) * c.v * T };
     }
     const d = dist(s, P);
-    if (s.torps <= 0 || w.t < s.tubeAt || d > TORP.run * 0.82 || d < 20 || !this.wet(s, P)) return false;
+    if (s.torps <= 0 || w.t < s.tubeAt || d > TORP.run * 0.82 || d < TORP.min || !this.wet(s, P)) return false;
     const g = headingTo(s, P);
     const rel = Math.abs(wrap(g - s.a));
     if (s.H.dives ? rel > 0.9 : rel < 0.45 || rel > 2.7) return false;
@@ -1058,7 +1059,7 @@ export class Navy {
       const a = g + (i - (s.H.tubes - 1) / 2) * 0.08;
       const x0 = s.x + dsin(s.a) * nose + dsin(g) * (s.H.dives ? 1 : s.H.B + 4);
       const z0 = s.z + dcos(s.a) * nose + dcos(g) * (s.H.dives ? 1 : s.H.B + 4);
-      this.torps.push({ id: ++this.nid, salvo, side: s.side, from: s.id, x: x0, z: z0, px: x0, pz: z0, a, a0: a, pa: a, t: -i * 0.3, run: 0, foe: -1, lure: null, heard: false, told: false, hp: 2.6, k: quiet ? 1.5 : 1 });
+      this.torps.push({ id: ++this.nid, salvo, side: s.side, from: s.id, x: x0, z: z0, px: x0, pz: z0, a, a0: a, pa: a, t: -i * 0.3, run: 0, foe: -1, lure: null, heard: false, told: false, hp: TORP.hp, k: quiet ? TORP.surprise : 1 });
     }
     s.torps--;
     s.tubeAt = w.t + s.H.tubeLoad;
@@ -1107,7 +1108,7 @@ export class Navy {
           this.say(this.ships[was], "Lách được rồi!", 4, 5);
         }
       }
-      if (P) t.a = wrap(t.a + clamp(wrap(headingTo(t, P) - t.a), -TORP.turn * DT * (t.lure ? 1.8 : 1), TORP.turn * DT * (t.lure ? 1.8 : 1)));
+      if (P) t.a = wrap(t.a + clamp(wrap(headingTo(t, P) - t.a), -TORP.turn * DT * (t.lure ? TORP.toLure : 1), TORP.turn * DT * (t.lure ? TORP.toLure : 1)));
       const v = TORP.v * Math.min(1, 0.45 + t.t * 0.5) * DT;
       for (let k = 0; k < 2; k++) {
         t.x += (dsin(t.a) * v) / 2;
@@ -1128,7 +1129,7 @@ export class Navy {
       for (const s of this.ships) {
         if (s.hp <= 0 || !s.H.mounts) continue;
         let b: Torp | null = null;
-        let m = 46 + s.H.L * 0.5;
+        let m = GUN_VS_TORP.range + s.H.L * 0.5;
         for (const t of this.torps) {
           const d = dist(t, s);
           if (t.side !== s.side && t.heard && t.t > 0 && !t.lure && d < m) {
@@ -1137,7 +1138,7 @@ export class Navy {
           }
         }
         if (!b) continue;
-        b.hp -= 0.055 * w.rand(0, 2);
+        b.hp -= GUN_VS_TORP.dmg * w.rand(0, 2);
         if (w.tick % 4 === 0) w.ev.push({ k: "wetfire", id: s.id, side: s.side, x: b.x + w.rand(-3, 3), z: b.z + w.rand(-3, 3) });
       }
   }
@@ -1148,9 +1149,9 @@ export class Navy {
     const { w } = this;
     if (s.waves <= 0 || w.t < s.waveAt || s.second) return false;
     const P = foe >= 0 ? this.ships[foe] : { x, z };
-    if (dist(s, P) > 330) return false;
+    if (dist(s, P) > SHIP_WAVE.range) return false;
     s.waves--;
-    s.waveAt = w.t + 34;
+    s.waveAt = w.t + SHIP_WAVE.rest;
     s.shotAt = w.t;
     s.second = { id: foe, x: P.x, z: P.z, at: w.t + (s.H.light ? 1.5 : 0) };
     this.volley(s, "swarm", s.H.light, foe, P);
@@ -1163,10 +1164,10 @@ export class Navy {
     for (let i = 0; i < n; i++) {
       const g = headingTo(s, P) + w.rand(-0.5, 0.5);
       const m = flak.launch(kind, s.side, s.x + dsin(s.a) * w.rand(-0.5, 0.5) * s.H.L, 4, s.z + dcos(s.a) * w.rand(-0.5, 0.5) * s.H.L, dsin(g) * 0.35, 1, dcos(g) * 0.35, SHIP_KEY + s.id * 8);
-      const j = foe >= 0 ? 0 : 22;
+      const j = foe >= 0 ? 0 : SHIP_WAVE.wild;
       m.aim = { x: P.x + w.rand(-j, j), y: 1.5, z: P.z + w.rand(-j, j), ship: foe >= 0 ? foe : undefined };
       m.delay = i * (kind === "swarm" ? 0.16 : 0.45);
-      m.dmg = kind === "swarm" ? 9 : 62;
+      m.dmg = WARHEAD[kind].ship;
     }
   }
   private rockets(s: Ship): void {
@@ -1211,13 +1212,13 @@ export class Navy {
       if (dist(m, e) > 74) continue;
       if (e.podAt <= w.t && e.pods > 0) {
         e.pods--;
-        e.podAt = w.t + 15;
+        e.podAt = w.t + SHIP_DECOY.rest;
         w.ev.push({ k: "chaff", id: e.id, side: e.side, x: e.x, z: e.z });
         this.say(e, "Tung mồi!", 3, 8);
         let n = 0;
         for (const o of flak.missiles) if (!o.dead && !o.decoyed && o.aim?.ship === e.id && dist(o, e) < 110 && n < 4) {
           n++;
-          if (w.rng.next() < 0.75) this.stray(o, e);
+          if (w.rng.next() < SHIP_DECOY.fool) this.stray(o, e);
         }
       }
     }

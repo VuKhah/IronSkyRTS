@@ -32,16 +32,3 @@ export const UNITS: Record<UnitKind, UnitSpec> = {
   inf: { name: "Bộ binh", short: "Bộ binh", hp: 100, speed: 4.4, turn: 7, reload: 0.24, range: 50, sight: 54, size: 12, cost: 2.4, worth: 0.5, tags: ["Lục quân", "Bộ binh"] },
   heli: { name: "Trực thăng", short: "Trực thăng", hp: 60, speed: 20, turn: 1.6, reload: 7, range: 58, sight: 78, size: 2, cost: 45, worth: 1.5, tags: ["Lục quân", "Đột kích"] }
 };
-
-/** Sát thương đạn xe tăng theo mặt trúng. Trước dày nhất, sau mỏng nhất: đánh sườn mới là đánh thắng. */
-export const ARMOR = { front: 17, side: 34, rear: 85 } as const;
-export type Face = keyof typeof ARMOR;
-/** Pháo 30 mm của xe bộ binh bắn vào xe */
-export const AUTOCANNON = { front: 2.2, side: 6, rear: 12 } as const;
-
-/** Tốc độ đạn. Đạn tăng gần như tức thì; tên lửa vác vai đủ chậm để mắt theo kịp; pháo bay vòng cung nên lâu hơn. */
-export const SHELL_SPEED = { gun: 260, at: 82 } as const;
-export const artyFlight = (d: number): number => 0.9 + d / 125;
-/** Rocket vọt lên quá tầm nhìn rồi mới rơi: đủ lâu để thấy tách bạch lúc phóng, lúc im, lúc rơi. */
-export const rocketFlight = (d: number): number => 3.6 + d / 180;
-export const ROCKETS_PER_TRUCK = 16;

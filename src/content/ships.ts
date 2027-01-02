@@ -1,6 +1,6 @@
 /** Khung tàu. Mọi thứ riêng của từng lớp nằm ở bảng này, luật chỉ đọc bảng chứ không hỏi tên lớp. Mọi con số là số tạm. */
-import type { FLAK } from "./planes";
 import type { Tags } from "./tags";
+import type { FLAK } from "./weapons";
 
 export type HullId = "frigate" | "gunship" | "missile" | "battleship" | "aaship" | "carrier" | "sub" | "tanker" | "transport";
 
@@ -137,9 +137,6 @@ export const HULLS: Record<HullId, HullSpec> = {
     tubes: 0, torps: 0, tubeLoad: 0, light: 0, heavy: 0, waves: 0, pods: 1, lures: 1, flak: null, mounts: 0, keep: 400, worth: 4, cost: 0, meek: true
   }
 };
-
-/** Ngư lôi: chạy bao nhanh, bao xa, tự ngoặt trong tầm bao nhiêu, nổ mạnh cỡ nào. */
-export const TORP = { v: 17, turn: 0.1, run: 270, home: 56, dmg: 56 } as const;
 
 /** Tên tàu, mỗi nước một giọng. */
 export const SHIP_NAMES: Record<number, string[]> = {
