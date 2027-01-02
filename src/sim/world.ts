@@ -6,7 +6,9 @@
  *   Từng xe, từng lính (vehicles, infantry)   -> chọn chỗ nấp, chỗ bắn, khi nào thụt vào
  */
 import { START } from "../content/economy";
+import { SIGHT } from "../content/recon";
 import { PROV_R, PROV_VALUE } from "../content/rules";
+import { WOODS_SEE } from "../content/terrain";
 import { SQUAD, UNITS, type UnitKind } from "../content/units";
 import { RIFLE, SMOKE } from "../content/weapons";
 import { clamp, dist, type P2, Rng } from "./fmath";
@@ -300,7 +302,7 @@ export class World {
     return s;
   }
   /** Nhìn thấy nhau, tính cả khói. */
-  sees(x1: number, z1: number, h1: number, x2: number, z2: number, h2: number, woods = 11): boolean {
+  sees(x1: number, z1: number, h1: number, x2: number, z2: number, h2: number, woods: number = WOODS_SEE): boolean {
     if (this.smokes.length) {
       const dx = x2 - x1;
       const dz = z2 - z1;
@@ -324,9 +326,9 @@ export class World {
     for (const e of this.near((1 - u.side) as Side, u.x, u.z, far)) {
       if (!this.hostile(u, e)) continue;
       const d = dist(u, e);
-      const fired = this.t - e.shotAt < 2;
-      if (d > far * (e.vehicle || fired ? 1 : 0.78)) continue;
-      if (!this.sees(u.x, u.z, eye, e.x, e.z, e.alt > 1 ? e.alt : e.vehicle ? 2.1 : 1.4, fired ? 16 : d < 20 ? 11 : 6)) continue;
+      const fired = this.t - e.shotAt < SIGHT.fired;
+      if (d > far * (e.vehicle || fired ? 1 : SIGHT.man)) continue;
+      if (!this.sees(u.x, u.z, eye, e.x, e.z, e.alt > 1 ? e.alt : e.vehicle ? 2.1 : 1.4, fired ? SIGHT.wood.fired : d < SIGHT.near ? SIGHT.wood.near : SIGHT.wood.far)) continue;
       const old = B.get(e.id);
       if (!old || this.t - old.t > 14) {
         if (!this.foes(u.side, e.x, e.z, 40, 14).length) {

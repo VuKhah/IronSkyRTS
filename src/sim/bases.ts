@@ -2,7 +2,7 @@
 import { STOCK_MAX, STOCK_START } from "../content/economy";
 import { STORE_BLOW, STRUCT_FIX, STRUCT_GUNS, STRUCT_SEEN, STRUCT_TAGS, STRUCT_TAKEN, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
-import { EXPLOSION, NO_AMMO, SIEGE } from "../content/weapons";
+import { EXPLOSION, LUCK, NO_AMMO, SIEGE } from "../content/weapons";
 import { clamp, datan2, dcos, dsin, headingTo, len, segDist, wrap } from "./fmath";
 import { explode, hurtVehicle } from "./combat";
 import { shield } from "./effects";
@@ -175,7 +175,7 @@ export function fireAtStruct(w: World, u: Unit): void {
   const s = w.structs[u.siege];
   if (!s || s.hp <= 0) return;
   const tank = u.kind === "tank";
-  u.reload = (tank ? UNITS.tank.reload : SIEGE.ifv.reload) * w.rand(0.95, 1.15) * (u.bn.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
+  u.reload = (tank ? UNITS.tank.reload : SIEGE.ifv.reload) * w.rand(LUCK.siege[0], LUCK.siege[1]) * (u.bn.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
   u.shotAt = w.t;
   hurtStruct(w, s, (tank ? SIEGE.tank.dmg : SIEGE.ifv.dmg) * u.bn.atk, u.side);
   w.ev.push({ k: "siege", id: u.id, x: s.x + w.rand(-2, 2), z: s.z + w.rand(-2, 2), side: u.side, kind: tank ? "gun" : "auto" });

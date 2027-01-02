@@ -23,14 +23,14 @@ export const AUTOCANNON = { front: 2.2, side: 6, rear: 12 } as const;
 export const AUTO = { v: 180, reload: 0.42, range: 40, hit: 0.82, hitMoving: 0.6, r: 1.4, men: 16 } as const;
 
 // ---------- súng bắn lính ----------
-/** Súng máy trên xe (tầm của xe chỉ huy: units.ts). hit: trúng mỗi loạt, pin: làm lính quanh đó cúi xuống bao nhiêu. */
+/** Súng máy trên xe (tầm của xe chỉ huy: units.ts). hit: trúng mỗi loạt, pin: làm lính quanh đó cúi xuống bao nhiêu. busy: có mục tiêu thì mỗi nhịp bắn với xác suất này. */
 export const CAR_MG = {
-  range: 44, dmg: 30,
+  range: 44, dmg: 30, busy: 0.75,
   ifv: { reload: 0.22, hit: 0.075, pin: 0.13 },
   other: { reload: 0.3, hit: 0.05, pin: 0.1 }
 } as const;
-/** Súng trường và súng máy của lính. Tầm và nhịp của súng trường: units.ts (inf). mag: băng đạn, load: thay băng. */
-export const RIFLE = { hit: 0.1, night: 0.8, dmg: 34, pin: 0.075, mag: 30, load: 1.9, mg: { reload: 0.13, pin: 0.13, mag: 70 } } as const;
+/** Súng trường và súng máy của lính. Tầm và nhịp của súng trường: units.ts (inf). mag: băng đạn, load: thay băng. rest: sau mỗi viên có xác suất p nghỉ thêm time giây. walk: đang đi chậm hơn under thì mỗi nhịp bắn với xác suất p, trúng còn hit phần. */
+export const RIFLE = { hit: 0.1, night: 0.8, dmg: 34, pin: 0.075, mag: 30, load: 1.9, mg: { reload: 0.13, pin: 0.13, mag: 70 }, rest: { p: 0.25, time: 0.45 }, walk: { under: 4, p: 0.05, hit: 0.3 } } as const;
 /** Bắn lính càng xa càng khó trúng: nhân với (base - khoảng cách / per), kẹp trong min..max. */
 export const FALLOFF = { base: 1.35, per: 55, min: 0.15, max: 1.1 } as const;
 /** Lính được che thì xác suất trúng còn lại: cúi hẳn, đứng trong hào, sau vật che; và lính đang chạy ngoài trống. */
@@ -49,10 +49,20 @@ export const ROCKETS_PER_TRUCK = 16;
 export const artyFlight = (d: number): number => 0.9 + d / 125;
 /** Rocket vọt lên quá tầm nhìn rồi mới rơi: đủ lâu để thấy tách bạch lúc phóng, lúc im, lúc rơi. */
 export const rocketFlight = (d: number): number => 3.6 + d / 180;
-/** Vòng khói của lựu đạn, đạn pháo, xe tự thả; khói tan sau mấy giây. reload: pháo nạp đạn khói nhanh hơn. */
-export const SMOKE = { grenade: 5, shell: 7, car: 5.5, life: 15, reload: 0.6 } as const;
+/** Vòng khói của lựu đạn, đạn pháo, xe tự thả; khói tan sau mấy giây. reload: pháo nạp đạn khói nhanh hơn. restMan, restCar: một tiểu đoàn bộ binh, xe thả xong thì nghỉ mấy giây. vsHeli, flanked: xác suất xe kịp thả khói khi trúng tên lửa trực thăng, khi bị đánh bên hông. */
+export const SMOKE = { grenade: 5, shell: 7, car: 5.5, life: 15, reload: 0.6, restMan: 17, restCar: 9, vsHeli: 0.65, flanked: 0.6 } as const;
 /** Sư đoàn hết đạn thì nạp chậm gấp mấy lần. */
 export const NO_AMMO = { car: 1.7, arty: 2.2, rocket: 2 } as const;
+
+/** May rủi mỗi phát: sát thương và thời gian nạp nhân với một số ngẫu nhiên trong khoảng [từ, tới]. */
+export const LUCK = {
+  /** sát thương: mảnh nổ vào lính, đạn tàu, ngư lôi, súng tàu bắn ngư lôi */
+  blast: [0.6, 1.2], shipShell: [0.8, 1.2], torp: [0.9, 1.1], gunVsTorp: [0, 2],
+  /** thời gian nạp: xe tăng, tên lửa xe bộ binh, pháo tàu, xe bắn công trình */
+  tank: [0.92, 1.12], ifv: [0.95, 1.2], shipGun: [0.95, 1.1], siege: [0.95, 1.15]
+} as const;
+/** Lính bị ghìm (0 là bình tĩnh, 1 là nằm bẹp): nổ gần thì cộng blast; mỗi nhịp 0,1 giây nguôi ease, đang cúi nấp thì nguôi easeDuck. stunLoad: xe choáng xong phải chờ ít nhất mấy giây mới bắn. */
+export const PIN = { blast: 0.5, ease: 0.017, easeDuck: 0.03, stunLoad: 0.8 } as const;
 
 // ---------- luật chung của mọi vụ nổ ----------
 /** Mỗi dãy ba số: [đạn pháo, bom máy bay, rocket]. */
@@ -61,9 +71,12 @@ export const EXPLOSION = {
   trench: [0.3, 0.85, 0.12],
   cover: [0.38, 0.5, 0.62],
   dive: 0.4,
+  /** thấy máy bay lao xuống mà không kịp tránh bom */
+  unaware: 0.12,
   /** xe nấp sau ụ đất */
   berm: [0.75, 1, 0.45],
-  /** xe đang chạy trước bom; xe tăng trước rocket */
+  /** xe đang chạy nhanh hơn movingOver trước bom; xe tăng trước rocket */
+  movingOver: 3,
   bombMoving: 0.5,
   rocketTank: 0.62,
   /** choáng xe: trong vòng mấy đơn vị, từ mấy tới mấy giây */
@@ -149,6 +162,8 @@ export const FLAK: Record<"truck" | "sam" | "flak" | "base" | "frigate" | "escor
 };
 /** Ra đa công trình nhìn được bao xa. */
 export const RADAR_REACH = 200;
+/** Tên lửa chống ra đa lao tới thì ra đa phải tắt mấy giây: công trình, xe phòng không. shelled: xe bị pháo nã. */
+export const RADAR_OFF = { struct: 14, car: 9, shelled: 7 } as const;
 /** Pháo phòng không ăn thua tới đâu với từng loại mục tiêu: nhân với dps. */
 export const FLAK_VS = { falcon: 0.4, heli: 0.85, cruise: 0.3, swarm: 0.42, nuke: 0.2, other: 0.8 } as const;
 /** min: gần hơn thì không phóng. gap: giữa hai quả trong một loạt. lock: phải khóa mấy giây mới phóng. */
@@ -165,11 +180,11 @@ export const AAM_FIRE = { min: 20, max: 88, rest: 1.8 } as const;
 export const BOMB = { r: 9, men: 185, cars: 95, ship: 95, hole: 4.2, deep: 1.3, fall: 26, carry: 0.8, wild: 1.6, wildWeather: 7, wildNight: 1.2, stock: 0.03 } as const;
 
 // ---------- trên biển ----------
-/** Đạn tàu rơi lên bờ: men, cars nhân với sát thương của nòng pháo (ships.ts). big là nòng của Thiết giáp hạm và pháo bờ. */
+/** Đạn tàu rơi lên bờ: men, cars nhân với sát thương của nòng pháo (ships.ts). big là nòng của Thiết giáp hạm và pháo bờ. torp: rơi trúng quãng có ngư lôi thì trừ máu ngư lôi. */
 export const NAVAL_SHELL = {
   small: { r: 5.5, men: 9, cars: 5, hole: 2, deep: 0.4 },
   big: { r: 7.5, men: 7, cars: 4, hole: 3.2, deep: 0.8 },
-  struct: 0.5, structReach: 11
+  struct: 0.5, structReach: 11, torp: 2, torpReach: 4
 } as const;
 /** Độ tản của pháo tàu: base + khoảng cách x per; bão thì nhân storm. zone: khi dội vào vùng nghi vấn. */
 export const NAVAL_SPREAD = { base: 3, per: 0.03, storm: 1.35, zone: 8 } as const;
@@ -183,3 +198,5 @@ export const GUN_VS_TORP = { range: 46, dmg: 0.055 } as const;
 export const SHIP_WAVE = { range: 330, rest: 34, wild: 22 } as const;
 /** Mồi chống tên lửa: nghỉ giữa hai cụm, xác suất lừa được mỗi quả. */
 export const SHIP_DECOY = { rest: 15, fool: 0.75 } as const;
+/** Mồi chống ngư lôi: thả khi ngư lôi vào vòng near mà không lách kịp, nghỉ rest giây, mồi sống life giây, lừa mỗi quả trong vòng reach với xác suất fool. */
+export const TORP_DECOY = { near: 74, rest: 5, life: 9, reach: 95, fool: 0.52 } as const;

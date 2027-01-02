@@ -7,9 +7,10 @@ import type { Wing } from "./air";
 import { seenWorks } from "./engineer";
 import { centerOf, clamp, dist, type P2 } from "./fmath";
 import { alive, assess, give, orderAttack, orderHold, orderRetreat, planHold, shell, tell } from "./general";
-import { CITY_STOP, REFILL } from "../content/economy";
-import { REP } from "../content/rules";
+import { AIRDROP, CITY_STOP, REFILL } from "../content/economy";
+import { ATTACK_MIN, REP } from "../content/rules";
 import { ORBITAL } from "../content/strategic";
+import { long, word } from "../content/words";
 import type { Division, Proposal, Province, Side } from "./types";
 import type { World } from "./world";
 import { working } from "./bases";
@@ -84,7 +85,7 @@ export class Staff {
       case "take":
       case "thrust":
       case "encircle": {
-        if (d.strength < 0.4) return `${d.name} không còn đủ quân để đánh.`;
+        if (d.strength < ATTACK_MIN) return `${d.name} không còn đủ quân để đánh.`;
         orderAttack(w, d, prov, { force: p.kind === "thrust" ? "dagger" : p.kind === "encircle" ? "pincer" : undefined, night: !!(p.data as { night?: boolean } | undefined)?.night });
         return "";
       }
@@ -271,14 +272,14 @@ export class Staff {
     if (g?.good === "arty" && d.arty.some((b) => w.alive(b).length))
       for (const q of w.provs) {
         if (q.kind !== "city" || q.owner !== 1 - d.side || w.peace.has(q.nation) || dist(q, d.c) > 230 || w.foes(d.side, q.x, q.z, 40, 20).length < 6) continue;
-        out.push({ kind: "bombard", title: `Bắn phá ${q.name}`, what: `Pháo ${d.name} dập vào ${q.name} trước khi bộ binh vào.`, gain: "Quân địch trong phố mất chỗ nấp, choáng một lúc.", price: `Danh tiếng giảm ${REP.bombard}. Thành phố ngừng nộp quân phí ba phút.`, sure: "Chắc", intelAt: w.t, x: q.x, z: q.z, prov: q.id, score: 30 });
+        out.push({ kind: "bombard", title: `Bắn phá ${q.name}`, what: `Pháo ${d.name} dập vào ${q.name} trước khi bộ binh vào.`, gain: "Quân địch trong phố mất chỗ nấp, choáng một lúc.", price: `Danh tiếng giảm ${REP.bombard}. Thành phố ngừng nộp quân phí ${long(CITY_STOP)}.`, sure: "Chắc", intelAt: w.t, x: q.x, z: q.z, prov: q.id, score: 30 });
       }
     return out;
   }
   private urgent(d: Division): Draft[] {
     const { w } = this;
     const out: Draft[] = [];
-    if (d.feeder < 0 && lowest(d) < 2 && w.sky.wave !== "blizzard") out.push({ kind: "airdrop", title: `Xin thả dù cho ${d.name}`, what: `Máy bay vận tải thả hàng xuống ${d.name}. Tuyến của họ đang bị cắt.`, gain: "Thêm khoảng hai phút dầu, đạn, lương.", price: "Chuyến bay có thể bị bắn rơi.", sure: "Ngang ngửa", intelAt: w.t, x: d.c.x, z: d.c.z, urgent: true, score: 80 });
+    if (d.feeder < 0 && lowest(d) < 2 && w.sky.wave !== "blizzard") out.push({ kind: "airdrop", title: `Xin thả dù cho ${d.name}`, what: `Máy bay vận tải thả hàng xuống ${d.name}. Tuyến của họ đang bị cắt.`, gain: `Thêm khoảng ${word(AIRDROP.load)} phút dầu, đạn, lương.`, price: "Chuyến bay có thể bị bắn rơi.", sure: "Ngang ngửa", intelAt: w.t, x: d.c.x, z: d.c.z, urgent: true, score: 80 });
     if (d.strength <= 0.5 && d.strength >= 0.28 && d.foePower > d.power * 0.8 && w.t - d.lastHitAt < 12 && !d.order.stand && d.plan?.k !== "retreat") {
       let best: Province | null = null;
       let m = 1e9;

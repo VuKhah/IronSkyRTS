@@ -4,6 +4,7 @@ import { GENERAL_COST, GENERALS, STYLE } from "../content/generals";
 import { FROST } from "../content/economy";
 import { BREAK, DETACH, PRIZE, RAISE_TIME, SLOTS, SURVIVE, SWAP_CALM } from "../content/rules";
 import { UNITS } from "../content/units";
+import { word } from "../content/words";
 import { centerOf, datan2, dist, wrap } from "./fmath";
 import { alive, planHold, tell } from "./general";
 import { addDivision } from "./spawn";
@@ -65,9 +66,9 @@ export function split(w: World, d: Division, bns: readonly number[]): Division |
   for (const b of [...L]) if (b.mate && !L.includes(b.mate) && w.alive(b.mate).length) L.push(b.mate);
   const n = L.filter((b) => !(b.kind === "inf" && b.mate)).length;
   if (!n) return "Chưa chọn tiểu đoàn nào.";
-  if (n > DETACH.bns) return "Biệt đội tối đa ba tiểu đoàn.";
+  if (n > DETACH.bns) return `Biệt đội tối đa ${word(DETACH.bns)} tiểu đoàn.`;
   if (d.all.filter((b) => b.kind !== "hq" && !(b.kind === "inf" && b.mate) && w.alive(b).length).length - n < DETACH.left) return "Tách thêm thì sư đoàn chính không còn đủ quân.";
-  if (w.divs.filter((q) => q.parent === d.id && !q.dead).length >= DETACH.max) return "Sư đoàn này đã tách hai biệt đội rồi.";
+  if (w.divs.filter((q) => q.parent === d.id && !q.dead).length >= DETACH.max) return `Sư đoàn này đã tách ${word(DETACH.max)} biệt đội rồi.`;
   let k = 0;
   while (w.divs.some((q) => q.parent === d.id && !q.dead && q.name === `${d.name}${NAME_OF[k]}`)) k++;
   const c = centerOf(L.flatMap((b) => w.alive(b)));
@@ -238,7 +239,7 @@ export function judgeStyle(w: World, d: Division): void {
     case "bridgehead":
       if (d.landedAt < 0) break;
       if (w.t - d.landedAt < STYLE.landed || d.feeder >= 0) set(1, "Vừa đổ bộ, hoặc đã nối tuyến");
-      else set(-1, "Quá 90 giây chưa nối được tuyến");
+      else set(-1, `Quá ${STYLE.landed} giây chưa nối được tuyến`);
       break;
     case "blizzard":
       if (w.sky.wave === "snow" || w.sky.wave === "blizzard") set(1, "Đang có tuyết");

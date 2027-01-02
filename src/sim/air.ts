@@ -7,7 +7,7 @@ import { GENERALS, type GeneralSpec, TALENT } from "../content/generals";
 import { HAND_FLY, PATROL, PLANE_CRASH, PLANE_EYE, PLANES, type PlaneKind, WING } from "../content/planes";
 import { WAVE_FLY } from "../content/seasons";
 import { FOOT } from "../content/units";
-import { AAM_FIRE, BOMB, PLANE_GUN } from "../content/weapons";
+import { AAM_FIRE, BOMB, EXPLOSION, PLANE_GUN } from "../content/weapons";
 import { nearHome } from "./artillery";
 import { working } from "./bases";
 import { dig, explode } from "./combat";
@@ -1072,7 +1072,7 @@ export class Air {
     for (const u of w.near(foe, D.aim.x, D.aim.z, 19)) {
       if (u.dodgeAt === D.t0 || u.act.k === "down") continue;
       u.dodgeAt = D.t0;
-      if (w.rng.next() < 0.12) continue;
+      if (w.rng.next() < EXPLOSION.unaware) continue;
       const l = (u.x - D.aim.x) * dz - (u.z - D.aim.z) * dx;
       const s = l >= 0 ? 1 : -1;
       if (u.vehicle) {

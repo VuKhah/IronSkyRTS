@@ -15,3 +15,5 @@ export const BERM = { stop: 0.5, wear: 11 } as const;
 export const WORK_ROT = { after: 45, loss: 2.5 } as const;
 /** Lính lội qua kẽm gai: tốc độ còn lại mấy phần. */
 export const WIRE_SLOW = 0.32;
+/** Đắp xong thì ô đất ở đó khó đi thêm bao nhiêu (cùng thang với GROUND_COST ở terrain.ts): kẽm gai với người, hào và ụ đất với xe. */
+export const WORK_TOLL = { wire: 3, trench: 1.6, berm: 2.4 } as const;

@@ -3,6 +3,7 @@ import { PACKS } from "../content/forces";
 import { ALL_GENERALS, type FreeOptions, freeSetup, LEVELS, MAX_GENERALS, RIVALS } from "../content/free";
 import { GENERALS } from "../content/generals";
 import { FREE_MAPS } from "../content/maps/tu-do";
+import { LEAD_NAME } from "../content/rules";
 import { SEASONS } from "../content/seasons";
 import { Game } from "../sim/game";
 import type { Season } from "../sim/types";
@@ -108,7 +109,7 @@ export function freePage(a: { back(): void; go(o: FreeOptions, g: Game): void })
   dropSea();
   drawPeople();
   body.append(
-    el("small", "", "Không kịch bản. Giữ hai phần ba số điểm, hoặc chiếm Tòa Tư Lệnh."), el("h1", "", "Trận tự do"),
+    el("small", "", `Không kịch bản. Giữ ${LEAD_NAME} số điểm, hoặc chiếm Tòa Tư Lệnh.`), el("h1", "", "Trận tự do"),
     row("Chiến trường", FREE_MAPS.map((m, i) => [i, m.map.name] as [number, string]), () => o.map, (v) => { o.map = v; dropSea(); drawPeople(); }, () => FREE_MAPS[o.map].about),
     row("Gói khởi đầu", (Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => [k, PACKS[k].name] as [keyof typeof PACKS, string]), () => o.pack, (v) => (o.pack = v), () => `${PACKS[o.pack].about} ${PACKS[o.pack].perk}`),
     people,

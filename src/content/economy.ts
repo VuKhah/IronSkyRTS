@@ -97,5 +97,5 @@ export const CARGO_LEFT = { keep: 0.25, spill: 5 } as const;
 export const RAIL_FIX = 10;
 
 // ---------- cầu ----------
-/** Mỗi quả trúng trừ bao nhiêu máu cầu. heal: cầu còn đứng, sau healAfter giây không bị đánh thì tự hồi mấy phần máu mỗi giây. rebuild: cầu sập, dựng lại trong mấy giây khi không có địch. fall: lính rơi theo cầu mất bao nhiêu máu (xe thì mất hẳn). */
-export const BRIDGE = { hp: 100, bomb: 27, rocket: 4, shell: 9, heal: 0.01, healAfter: 15, rebuild: 30, fall: 45 } as const;
+/** Mỗi quả trúng trừ bao nhiêu máu cầu. heal: cầu còn đứng, sau healAfter giây không bị đánh thì tự hồi mấy phần máu mỗi giây. rebuild: cầu sập, dựng lại trong mấy giây khi không có địch trong vòng foe. fall: lính rơi theo cầu mất bao nhiêu máu (xe thì mất hẳn). */
+export const BRIDGE = { hp: 100, bomb: 27, rocket: 4, shell: 9, heal: 0.01, healAfter: 15, rebuild: 30, foe: 45, fall: 45 } as const;

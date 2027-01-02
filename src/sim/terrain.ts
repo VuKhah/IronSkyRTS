@@ -4,6 +4,7 @@
  * Đất bị phá là phá thật: hố bom hạ độ cao, rừng bị san, nhà sập.
  */
 import { BRIDGE } from "../content/economy";
+import { GROUND_COST, PROP_HP, WOODS_SEE } from "../content/terrain";
 import { clamp, dexp, len, noise, Rng, segDist } from "./fmath";
 import { type BridgeDef, type MapDef, type Pt, STRIP_HALF, type StructKind, stripOf } from "./mapdef";
 
@@ -350,7 +351,7 @@ export class Terrain {
     }
   }
 
-  private addProp(kind: PropKind, x: number, z: number, w: number, d: number, h: number, town = -1, look = 0, hp = kind === "house" ? 160 : kind === "rock" ? 1e9 : 40): Prop {
+  private addProp(kind: PropKind, x: number, z: number, w: number, d: number, h: number, town = -1, look = 0, hp: number = kind === "house" ? PROP_HP.house : kind === "rock" ? 1e9 : PROP_HP.wall): Prop {
     const p: Prop = { id: this.props.length, kind, x, z, w, d, h, h0: h, hp, hp0: hp, down: false, look, town };
     this.props.push(p);
     this.stamp(p);
@@ -557,7 +558,7 @@ export class Terrain {
 
   /** Sông gần cầu còn tốt thì công binh có sẵn bến phà, qua nhanh hơn hẳn. */
   nearBridge(x: number, z: number): boolean {
-    for (const b of this.bridges) if (b.ok && (b.x - x) * (b.x - x) + (b.z - z) * (b.z - z) < 3600) return true;
+    for (const b of this.bridges) if (b.ok && (b.x - x) * (b.x - x) + (b.z - z) * (b.z - z) < GROUND_COST.river.reach * GROUND_COST.river.reach) return true;
     return false;
   }
 
@@ -570,6 +571,7 @@ export class Terrain {
     j1 = Math.min(nz - 1, j1);
     const [bv, bi, bs] = this.block;
     const [cv, ci, cs] = this.cost;
+    const { car: C, man: M, river: R } = GROUND_COST;
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const k = j * nx + i;
@@ -581,19 +583,19 @@ export class Terrain {
         const slope = Math.abs(this.ground(x + 1.5, z) - this.ground(x - 1.5, z)) + Math.abs(this.ground(x, z + 1.5) - this.ground(x, z - 1.5));
         const f = this.forest[k];
         const sw = this.swamp[k];
-        let v = 1 + (f ? 1.7 : 0) + (wet === 1 ? 1.8 : 0) + (sw ? 2.4 : 0) + slope * 0.5;
-        let s = 1 + (f ? 0.05 : 0) + (wet === 1 ? 0.7 : 0) + (sw ? 0.8 : 0) + slope * 0.2;
+        let v = 1 + (f ? C.woods : 0) + (wet === 1 ? C.ford : 0) + (sw ? C.swamp : 0) + slope * C.slope;
+        let s = 1 + (f ? M.woods : 0) + (wet === 1 ? M.ford : 0) + (sw ? M.swamp : 0) + slope * M.slope;
         if (this.road[k] === 1 && wet < 2) {
-          v = 0.62;
-          s = 0.9;
-        } else if (this.road[k] === 2 && wet < 2) v = Math.min(v, 1.1);
+          v = C.road;
+          s = M.road;
+        } else if (this.road[k] === 2 && wet < 2) v = Math.min(v, C.track);
         if (wet === 2) {
-          const c = this.nearBridge(x, z) ? 4 : 14;
+          const c = this.nearBridge(x, z) ? R.near : R.open;
           v = s = c;
           const q = this.onBridge(x, z);
-          if (q && q.b.ok) v = s = 2.6;
+          if (q && q.b.ok) v = s = R.bridge;
         }
-        if (rock) s = 2.4;
+        if (rock) s = M.rock;
         cv[k] = v;
         ci[k] = s;
         const sea = wet === 3;
@@ -619,7 +621,7 @@ export class Terrain {
           if (hard) {
             if (a < 1.7 && b < 1.7 && !bv[k]) bv[k] = 1;
             if (a < 0.35 && b < 0.35) bi[k] = 1;
-          } else if (!p.down && a < 1.2 && b < 1.2) cv[k] += 1.6;
+          } else if (!p.down && a < 1.2 && b < 1.2) cv[k] += C.clutter;
         }
     }
     for (let j = Math.floor((j0 * CELL) / COARSE); j <= Math.min(this.cz - 1, Math.floor((j1 * CELL) / COARSE)); j++)
@@ -676,7 +678,7 @@ export class Terrain {
 
   // ---------- tầm nhìn ----------
   /** Hai điểm có nhìn thấy nhau không: tia đi trên mặt đất nhấp nhô, vướng nhà, tường, rừng sâu. h là độ cao mắt so với đất. */
-  clear(x1: number, z1: number, h1: number, x2: number, z2: number, h2: number, woods = 11): boolean {
+  clear(x1: number, z1: number, h1: number, x2: number, z2: number, h2: number, woods: number = WOODS_SEE): boolean {
     const dx = x2 - x1;
     const dz = z2 - z1;
     const L = Math.sqrt(dx * dx + dz * dz);
@@ -724,7 +726,7 @@ export class Terrain {
     if (!big) return false;
     this.clearForest(x, z, r * 1.6);
     this.disc(x, z, r, (k, d) => {
-      if (d < r) this.cost[0][k] += 0.9;
+      if (d < r) this.cost[0][k] += GROUND_COST.car.crater;
     });
     if (this.holes.some((o) => len(o.x - x, o.z - z) < r * 1.15)) return false;
     this.holes.push({ x, z });
@@ -741,7 +743,7 @@ export class Terrain {
     this.disc(x, z, r, (k, d) => {
       if (d < r && this.forest[k]) {
         this.forest[k] = 0;
-        this.cost[0][k] = Math.max(1, this.cost[0][k] - 1.2);
+        this.cost[0][k] = Math.max(1, this.cost[0][k] - GROUND_COST.car.cleared);
         n++;
       }
     });

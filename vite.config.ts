@@ -52,7 +52,7 @@ function rulesMark(): string {
     for (const f of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const p = `${dir}/${f.name}`;
       if (f.isDirectory()) walk(p);
-      else if (!f.name.endsWith(".test.ts")) h.update(f.name).update(readFileSync(p, "utf8").replace(/\r/g, ""));
+      else if (f.name.endsWith(".ts") && !f.name.endsWith(".test.ts")) h.update(f.name).update(readFileSync(p, "utf8").replace(/\r/g, ""));
     }
   };
   walk("src/sim");

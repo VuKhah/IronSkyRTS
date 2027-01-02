@@ -4,6 +4,7 @@
  */
 import { JUSTICE_FILL } from "../content/abilities";
 import { AIRDROP, BOUNTY, BRIDGE, CARGO_LEFT, CONVOY_HIT, type ConvoyKind, DIV_TRIP, EAT, HELI_REACH, HQ_STOCK, MISSILE_STOCK, OUTSIDE, RAIL_FIX, REFILL, RIDE_SLOW, RIDES, START, STOCK_MAX, TRUCK_REACH } from "../content/economy";
+import { SIGHT } from "../content/recon";
 import { REP, TYRANT_SUPPLY } from "../content/rules";
 import { type Struct, working } from "./bases";
 import { hurtMan, hurtVehicle } from "./combat";
@@ -640,7 +641,7 @@ export class Supply {
         this.hurt(c, dmg * (c.kind === "train" ? H.train : 1), foe);
         if (c.dead) break;
       }
-      if (c.seen[foe] < 0) for (const s of w.structs) if (s.side === foe && s.hp > 0 && dist(s, c) < 60 * w.sightK) c.seen[foe] = w.t;
+      if (c.seen[foe] < 0) for (const s of w.structs) if (s.side === foe && s.hp > 0 && dist(s, c) < SIGHT.convoy * w.sightK) c.seen[foe] = w.t;
     }
   }
   private blast(x: number, z: number, R: number, cars: number, bomb: number): void {
@@ -702,7 +703,7 @@ export class Supply {
         continue;
       }
       if (!w.rules.fixBridges) continue;
-      const near = [w.near(0, b.x, b.z, 45).length > 0, w.near(1, b.x, b.z, 45).length > 0];
+      const near = [w.near(0, b.x, b.z, BRIDGE.foe).length > 0, w.near(1, b.x, b.z, BRIDGE.foe).length > 0];
       const own = w.provs[w.map.provAt(b.x, b.z)]?.owner ?? -1;
       if (own < 0 ? near[0] && near[1] : near[1 - own]) continue;
       // vừa dồn thợ sửa gấp nơi khác thì ở đây không có ai

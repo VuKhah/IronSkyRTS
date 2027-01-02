@@ -2,7 +2,7 @@
 import type { Temper } from "../sim/commander";
 import type { GameSetup } from "../sim/game";
 import type { Pack, Season } from "../sim/types";
-import { deploy } from "./forces";
+import { deploy, PACKS } from "./forces";
 import { GENERALS } from "./generals";
 import { FREE_MAPS } from "./maps/tu-do";
 
@@ -39,13 +39,12 @@ export const MAX_GENERALS = 6;
 export function freeSetup(o: FreeOptions): GameSetup {
   const F = FREE_MAPS[o.map] ?? FREE_MAPS[0];
   const R = RIVALS[o.foe] ?? RIVALS[0];
-  const money = { mech: 200, garrison: 760, landing: 420 };
   return {
     map: F.map, seed: o.seed, seasons: [o.season], start: 2,
     rules: { points: true, hq: true, ports: !!F.map.sea, raise: true, build: true, recon: true, income: true, dip: false },
     sides: [
-      { pack: o.pack, money: money[o.pack], rep: 60, generals: o.generals, missiles: 4, helis: 2 },
-      { pack: R.pack, money: money[R.pack], rep: 60, generals: R.generals, missiles: 4, helis: 2, brain: { name: R.name, temper: R.temper, level: o.level, mode: "free", economy: true } }
+      { pack: o.pack, money: PACKS[o.pack].money, rep: 60, generals: o.generals, missiles: 4, helis: 2 },
+      { pack: R.pack, money: PACKS[R.pack].money, rep: 60, generals: R.generals, missiles: 4, helis: 2, brain: { name: R.name, temper: R.temper, level: o.level, mode: "free", economy: true } }
     ],
     build(w) {
       deploy(w, 0, o.pack, o.generals);

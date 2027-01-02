@@ -4,8 +4,9 @@
  * Mọi quyết định đều lộ ra bằng thân người, vì "thông minh thì phải thấy mới biết là thông minh".
  */
 import { MORALE } from "../content/effects";
+import { MAN_ON } from "../content/terrain";
 import { FOOT, UNITS, WOUND } from "../content/units";
-import { AT_MISSILE, MAN_AT, RIFLE } from "../content/weapons";
+import { AT_MISSILE, MAN_AT, PIN, RIFLE, SMOKE } from "../content/weapons";
 import { WIRE_SLOW } from "../content/works";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
@@ -273,7 +274,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
     const exposed = M.some((s) => w.sees(e.x, e.z, 1.8, s.x, s.z, 1.4));
     const thrower = us.find((s) => s.smoke > 0 && s.act.k === "cover");
     if (exposed && thrower && dist(e, m) < 48 && w.t > b.smokeAt) {
-      b.smokeAt = w.t + 17;
+      b.smokeAt = w.t + SMOKE.restMan;
       thrower.smoke--;
       const d = dist(m, e) || 1;
       const q = Math.min(11, d * 0.45);
@@ -356,7 +357,7 @@ export function runSoldier(w: World, s: Unit): void {
   if (s.alt > 0.1) return;
   v.t += DT;
   if (s.sign && (s.sign.t += DT) > 1.7) s.sign = null;
-  s.sup = Math.max(0, s.sup - (v.k === "cover" && v.phase === "duck" ? 0.03 : 0.017));
+  s.sup = Math.max(0, s.sup - (v.k === "cover" && v.phase === "duck" ? PIN.easeDuck : PIN.ease));
   s.reload -= DT;
   if (v.k === "down") {
     s.bleed -= DT;
@@ -524,7 +525,7 @@ function rifle(w: World, s: Unit, k: number, E?: Unit): void {
   E = E ?? w.units[s.seen[0]];
   if (!E || E.vehicle || !E.up || w.t < s.burst) return;
   const mg = s.role === "mg";
-  s.burst = w.t + (mg ? RIFLE.mg.reload : UNITS.inf.reload) + (w.rng.next() < 0.25 ? 0.45 : 0);
+  s.burst = w.t + (mg ? RIFLE.mg.reload : UNITS.inf.reload) + (w.rng.next() < RIFLE.rest.p ? RIFLE.rest.time : 0);
   s.ammo--;
   s.shotAt = w.t;
   w.ev.push({ k: "rifle", id: s.id, x: E.x + w.rand(-0.6, 0.6), z: E.z + w.rand(-0.6, 0.6), ok: mg });
@@ -598,11 +599,11 @@ function walk(w: World, s: Unit): void {
     } else idle(s);
     return;
   }
-  let speed = v.speed! * (1 - 0.25 * s.sup) * w.footK * s.bn.pace;
+  let speed = v.speed! * (1 - MAN_ON.pinned * s.sup) * w.footK * s.bn.pace;
   const cell = w.map.cell(s.x, s.z);
   const k = w.map.cost[1][cell];
-  if (w.map.water[cell] === 2) speed = Math.min(speed, k < 3 ? 3.5 : k < 6 ? 1.9 : 0.6);
-  else if (k > 1.5) speed *= 0.65;
+  if (w.map.water[cell] === 2) speed = Math.min(speed, k < 3 ? MAN_ON.river.bridge : k < 6 ? MAN_ON.river.near : MAN_ON.river.open);
+  else if (k > MAN_ON.hard) speed *= MAN_ON.hardK;
   if (k > 2.5 && wireSlows(w, s)) {
     speed *= WIRE_SLOW;
     w.say(s, "Vướng kẽm gai!", 4, 12);
@@ -622,7 +623,7 @@ function walk(w: World, s: Unit): void {
       idle(s);
     }
   }
-  if (speed < 4 && s.seen.length && w.rng.next() < 0.05) rifle(w, s, 0.3);
+  if (speed < RIFLE.walk.under && s.seen.length && w.rng.next() < RIFLE.walk.p) rifle(w, s, RIFLE.walk.hit);
 }
 
 function reachWounded(w: World, s: Unit): void {

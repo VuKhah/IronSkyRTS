@@ -1,5 +1,6 @@
 /** Sáu kiểu mùa. Thêm một kiểu mới chỉ là thêm một dòng. Số giây là số tạm. */
 import type { Season, Wave } from "../sim/types";
+import { pct } from "./words";
 
 export interface SeasonSpec {
   name: string;
@@ -21,16 +22,16 @@ export const SEASONS: Record<Season, SeasonSpec> = {
   bitter: { name: "Đông khắc nghiệt", about: "Lạnh nhất, bão tuyết dày. Máy bay gần như nằm đất.", winter: true, waves: [["blizzard", 3], ["snow", 1]], gap: [45, 75], len: [120, 190] }
 };
 export const WAVE_NAME: Record<Wave, string> = { none: "Trời quang", heat: "Nắng nóng", rain: "Mưa", storm: "Giông bão", snow: "Tuyết", blizzard: "Bão tuyết" };
+/** tầm nhìn còn bao nhiêu phần */
+export const WAVE_SIGHT: Record<Wave, number> = { none: 1, heat: 1, rain: 0.85, storm: 0.7, snow: 0.8, blizzard: 0.42 };
 export const WAVE_ABOUT: Record<Wave, string> = {
   none: "Nhìn xa, bay tốt.",
   heat: "Quân ngoài trống mất tinh thần. Rừng và phố thì không sao.",
   rain: "Xe chậm, nhìn gần hơn, ném bom kém chính xác.",
   storm: "Có sét. Xe rất chậm, máy bay khó cất cánh.",
-  snow: "Mọi xe chậm lại, tốn dầu và lương gấp đôi.",
-  blizzard: "Nhìn còn một phần ba. Máy bay nằm đất."
+  snow: "Mọi xe chậm lại. Cả mùa đông tốn dầu và lương hơn.",
+  blizzard: `Tầm nhìn còn ${pct(WAVE_SIGHT.blizzard)}. Máy bay nằm đất.`
 };
-/** tầm nhìn còn bao nhiêu phần */
-export const WAVE_SIGHT: Record<Wave, number> = { none: 1, heat: 1, rain: 0.85, storm: 0.7, snow: 0.8, blizzard: 0.42 };
 /** máy bay còn bay được mấy phần: 0 là nằm đất */
 export const WAVE_FLY: Record<Wave, number> = { none: 1, heat: 1, rain: 0.7, storm: 0.25, snow: 0.7, blizzard: 0 };
 /** một ngày: sáng 40, hồng 5, đêm 40, hồng 5 (giây) */

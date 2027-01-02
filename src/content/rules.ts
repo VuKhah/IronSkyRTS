@@ -2,6 +2,7 @@
  * LUẬT VÁN CHƠI: chiếm đất, điểm, thắng thua, suất quân, danh tiếng, nước nhỏ. Mọi con số là số tạm.
  * Dài: 1 là 10 m. Thời gian: giây. Tiền và tiếp tế: economy.ts.
  */
+import { part } from "./words";
 
 // ---------- chiếm đất ----------
 /** Đất trống cần 1 tiểu đoàn, đất có chủ cần NEED_ENEMY; đứng đủ TAKE_TIME giây. Căn cứ thì cần có bộ binh và BASE_TIME giây, đang cháy vì nhiệt hạch thì BASE_TIME_BURNT. */
@@ -15,10 +16,14 @@ export const PROV_R = { big: 26, small: 20 } as const;
 /** Tiểu đoàn được tính là đang chiếm khi còn hơn alive phần quân. */
 export const TAKE_ALIVE = 0.25;
 
+/** Sư đoàn còn dưới chừng này phần quân thì không nhận lệnh tấn công. */
+export const ATTACK_MIN = 0.4;
+
 // ---------- điểm và thắng thua ----------
 export const PROV_VALUE = { city: 4, port: 4, res: 2, wild: 1, base: 1 } as const;
-/** Giữ top / of số điểm thì bắt đầu đếm. Lời trong các màn chiến dịch viết sẵn "hai phần ba", đổi số ở đây thì sửa cả lời ở campaign/. */
-export const LEAD_SHARE = { top: 2, of: 3, name: "hai phần ba" } as const;
+/** Giữ top / of số điểm thì bắt đầu đếm. */
+export const LEAD_SHARE = { top: 2, of: 3 } as const;
+export const LEAD_NAME = part(LEAD_SHARE.top, LEAD_SHARE.of);
 /** Giữ đủ số điểm (hoặc mọi cảng) bao lâu thì thắng. */
 export const LEAD_TIME = 60;
 export const PORT_TIME = 45;

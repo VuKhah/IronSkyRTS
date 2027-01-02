@@ -1,7 +1,8 @@
 /** BẮN, NỔ, PHÁ: mọi thứ gây sát thương đều đi qua đây. Chỗ đạn rơi quyết ngay lúc bắn, nên hình bay luôn khớp kết quả. */
 import { FX_TIME, MORALE } from "../content/effects";
+import { GROUND_COST } from "../content/terrain";
 import { RIDE_OUT, UNITS, WOUND, WRECK } from "../content/units";
-import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
+import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, LUCK, PIN, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
 import { clamp, dcos, dist, headingTo, type P2 } from "./fmath";
 import { bermStops, hurtWorks } from "./engineer";
 import type { Prop } from "./terrain";
@@ -129,14 +130,14 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
         if (bomb === 2 && d < EXPLOSION.stunRocket.r) u.stun = Math.max(u.stun, w.t + w.rand(EXPLOSION.stunRocket.from, EXPLOSION.stunRocket.to));
         if (cars && k > 0) {
           const inBerm = u.berm !== null && u.berm >= 0 && w.works[u.berm]?.p >= 1 && !w.works[u.berm].gone;
-          hurtVehicle(w, u, cars * k * k * (bomb === 1 && Math.abs(u.v) > 3 ? EXPLOSION.bombMoving : 1) * (bomb === 2 && u.kind === "tank" ? EXPLOSION.rocketTank : 1) * (inBerm ? EXPLOSION.berm[bomb] : 1), by, "top");
+          hurtVehicle(w, u, cars * k * k * (bomb === 1 && Math.abs(u.v) > EXPLOSION.movingOver ? EXPLOSION.bombMoving : 1) * (bomb === 2 && u.kind === "tank" ? EXPLOSION.rocketTank : 1) * (inBerm ? EXPLOSION.berm[bomb] : 1), by, "top");
         }
       } else if (d < R * 1.6) {
         const c = u.cover;
         const safe = c?.work !== undefined && dist(u, c) < 1.5 ? EXPLOSION.trench[bomb] : c && u.stand < 0.5 ? EXPLOSION.cover[bomb] : u.act.k === "dive" ? EXPLOSION.dive : 1;
         if (bomb === 2 && k > 0) u.sup = 1;
-        u.sup = Math.min(1, u.sup + 0.5);
-        if (k > 0) hurtMan(w, u, men * k * safe * w.rand(0.6, 1.2), by);
+        u.sup = Math.min(1, u.sup + PIN.blast);
+        if (k > 0) hurtMan(w, u, men * k * safe * w.rand(LUCK.blast[0], LUCK.blast[1]), by);
       }
     }
   const size = bomb === 1 ? "bomb" : bomb === 2 ? "rocket" : cars ? "shell" : "small";
@@ -184,7 +185,7 @@ export function hurtVehicle(w: World, e: Unit, dmg: number, by: Unit | null, fac
   if (by) by.kills++;
   w.ev.push({ k: "wreck", id: e.id, x: e.x, z: e.z, side: e.side, kind: e.kind });
   if (e.alt > 2) return;
-  w.map.cost[0][w.map.cell(e.x, e.z)] += 8;
+  w.map.cost[0][w.map.cell(e.x, e.z)] += GROUND_COST.car.wreck;
   w.wrecks.push(e);
   if (e.kind === "hq") e.bn.div.headDeadAt = w.t;
   for (const s of e.bn.mate?.units ?? [])

@@ -3,6 +3,8 @@ import type { Division } from "../../sim/types";
 import type { StructKind } from "../../sim/mapdef";
 import { whyNotBuild } from "../../sim/orders";
 import { THANH_VONG } from "../maps/thanh-vong";
+import { FLAK } from "../weapons";
+import { far } from "../words";
 import { foeSide, type Mission, mine, only, pv, st } from "./kit";
 
 const END = 600;
@@ -46,7 +48,7 @@ export const M06: Mission = {
       s.goal("nam", "Còn đủ cả năm nơi", { main: false });
       s.goal("vien", "Bệnh viện không trúng quả nào", { main: false, x: 236, z: 420 });
 
-      s.at(3, () => s.say("Canopy", "Chúng tới sau một phút nữa. Bấm mục Xây: tên lửa phòng không với xa 1,3 cây số, pháo thì gần hơn nhưng rẻ."));
+      s.at(3, () => s.say("Canopy", `Chúng tới sau một phút nữa. Bấm mục Xây: tên lửa phòng không với xa ${far(FLAK.sam.sam).replace("km", "cây số")}, pháo thì gần hơn nhưng rẻ.`));
       s.at(9, () => s.hint("tab", { id: 5 }));
       s.at(45, () => s.hint("none"));
       s.at(30, () => s.say("Ashgrave", "Tư lệnh. Tôi đã hứa với dân tôi là chiến tranh này sẽ ngắn. Xin ngài giúp tôi giữ lời."));

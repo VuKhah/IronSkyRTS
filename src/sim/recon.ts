@@ -1,5 +1,5 @@
 /** TRINH SÁT: máy bay quét, đội trinh sát, lùng sục, vệ tinh, thám báo. Và cuốn sổ "ta biết gì về từng sư đoàn địch". */
-import { RECON, RECON_AIR, SCOUT_HIDE, SCOUT_HIT } from "../content/recon";
+import { RECON, RECON_AIR, SCOUT_HIDE, SCOUT_HIT, SIGHT } from "../content/recon";
 import { UNITS, type UnitKind } from "../content/units";
 import { working } from "./bases";
 import { centerOf, clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -347,7 +347,7 @@ export class Recon {
     if (f.kind === "sweep")
       for (const s of this.scouts)
         if (s.side === foe && !s.dead && dist(s, f.goal) < R) {
-          s.shown = w.t + 6;
+          s.shown = w.t + SCOUT_HIDE.shownSweep;
           if (++s.swept >= RECON.sweep.find) this.kill(s, "bị trực thăng lùng thấy");
         }
   }
@@ -412,14 +412,14 @@ export class Recon {
   private watch(s: Scout): void {
     const { w } = this;
     const foe = (1 - s.side) as Side;
-    const R = RECON.team.r * Math.max(0.6, w.sightK);
-    this.look({ side: s.side, kind: "team", x: s.x, z: s.z, r: 56, t: w.t });
+    const R = RECON.team.r * Math.max(SIGHT.floor, w.sightK);
+    this.look({ side: s.side, kind: "team", x: s.x, z: s.z, r: RECON.team.mark, t: w.t });
     for (const u of w.near(foe, s.x, s.z, R)) if (w.sees(s.x, s.z, 1.6, u.x, u.z, u.vehicle ? 2.1 : 1.4, 14)) w.learn(s.side, u);
     for (const c of w.supply.convoys) if (c.side === foe && !c.dead && dist(c, s) < R) c.seen[s.side] = w.t;
-    this.reveal(s.side, s, 52);
+    this.reveal(s.side, s, RECON.team.open);
     if (s.job === "mine") {
       const l = this.railNear(s);
-      s.shown = w.t + 3;
+      s.shown = w.t + SCOUT_HIDE.shownMine;
       if (!l) s.job = "watch";
       else if (++s.jobT >= RECON.team.mine) {
         w.supply.links[l.link].mine = { side: s.side, s: l.s };
@@ -435,7 +435,7 @@ export class Recon {
     const near = w.near(foe, s.x, s.z, H.reach * hide).filter((u) => u.kind === "inf");
     const P = w.provs[w.map.provAt(s.x, s.z)];
     const town = w.map.town[w.map.cell(s.x, s.z)] > 0 && P?.owner === foe;
-    if (near.length || (town && w.rng.next() < H.town)) s.shown = w.t + 5;
+    if (near.length || (town && w.rng.next() < H.town)) s.shown = w.t + H.shown;
     if (w.t > s.shown) {
       s.hp = Math.min(RECON.team.hp, s.hp + RECON.team.heal);
       return;

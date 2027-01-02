@@ -4,7 +4,9 @@ import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import { whyNot } from "../sim/orders";
+import { BASE_TIME, DETACH, NEED_ENEMY, NEED_FREE, TAKE_TIME } from "../content/rules";
 import { ORBITAL } from "../content/strategic";
+import { cap, far, long, word } from "../content/words";
 import { SIZE_NAME } from "../sim/recon";
 import { SUPPLY_KEYS, type Battalion, type Division } from "../sim/types";
 import { CARGO_NAME } from "../sim/supply";
@@ -100,14 +102,14 @@ export function division(h: Hud, d: Division): HTMLElement[] {
     const or = (why: string, f: () => void) => (): void => (why ? h.toast(why) : f());
     const land = (): HTMLElement => cmd("tau", "Đổ bộ", () => h.aimLand(d), { mo: "Lên tàu, chỉ một chỗ trên bờ để tàu ghé vào." });
     if (d.away && h.canLand(d)) lenh.append(land());
-    else if (splitting) lenh.append(el("p", "ghi", `Bấm chọn tối đa 3 tiểu đoàn. Đã chọn <b>${h.split!.bns.length}</b>`), cmd("toi", "Chọn nơi tới", () => h.aimSplit(), { c: "chinh", no: h.split!.bns.length ? "" : "Chưa chọn tiểu đoàn nào." }), cmd("hong", "Thôi", () => ((h.split = null), h.refresh())));
+    else if (splitting) lenh.append(el("p", "ghi", `Bấm chọn tối đa ${DETACH.bns} tiểu đoàn. Đã chọn <b>${h.split!.bns.length}</b>`), cmd("toi", "Chọn nơi tới", () => h.aimSplit(), { c: "chinh", no: h.split!.bns.length ? "" : "Chưa chọn tiểu đoàn nào." }), cmd("hong", "Thôi", () => ((h.split = null), h.refresh())));
     else {
       lenh.append(
         cmd("danh", "Tấn công", or(no, () => h.aimAttack(d)), { c: "chinh", no, chi: "attack", mo: "Chọn vùng để đánh. Kéo mũi tên từ ký hiệu sư đoàn cũng được." }),
         cmd("toi", "Điều tới", or(no2, () => h.aimMove(d)), { no: no2, chi: "move", mo: "Tới đứng ở một chỗ trên đất ta." }),
         cmd("khien", "Tử thủ", or(no2, () => h.stand(d)), { no: no2, chi: "stand", c: d.order.stand ? "dang" : "", mo: "Không lùi, không tan hàng, giữ tới người cuối." }),
         cmd("rut", "Rút về", or(no2, () => h.aimRetreat(d)), { no: no2, chi: "retreat", mo: "Bỏ chỗ này, về một vùng của ta." }),
-        d.parent >= 0 ? cmd("nhap", "Nhập lại", () => h.d.order({ k: "merge", d: d.id }), { c: "phu", mo: "Về với sư đoàn mẹ." }) : cmd("tach", "Tách", () => ((h.split = { d: d.id, bns: [] }), h.refresh()), { c: "phu", mo: "Tách một biệt đội, tối đa ba tiểu đoàn." }),
+        d.parent >= 0 ? cmd("nhap", "Nhập lại", () => h.d.order({ k: "merge", d: d.id }), { c: "phu", mo: "Về với sư đoàn mẹ." }) : cmd("tach", "Tách", () => ((h.split = { d: d.id, bns: [] }), h.refresh()), { c: "phu", mo: `Tách một biệt đội, tối đa ${word(DETACH.bns)} tiểu đoàn.` }),
         cmd("tuong", "Đổi tướng", () => h.changeGeneral(d), { c: "phu", mo: "Thay tướng chính hoặc chọn phó tướng." })
       );
       if (h.canLand(d)) lenh.append(land());
@@ -182,7 +184,7 @@ export function rig(h: Hud, id: number): HTMLElement[] {
   const no = w.orbital.why(me, id);
   const what = l.state === "raise" ? `Đang dựng bệ, phóng sau ${Math.ceil(l.until - w.t)} giây` : l.state === "fold" ? "Đang thu bệ" : l.state === "move" ? "Đang chạy" : no || "Sẵn sàng phóng";
   const hinh = el("div", "m m-hinh", `${pic("cruise")}<span class="muc ${l.hp < ORBITAL.hp * 0.5 ? "do" : ""}"><i style="width:${Math.round((l.hp / ORBITAL.hp) * 100)}%"></i></span>`);
-  hinh.dataset.mo = mota("Xe Tên lửa Quỹ đạo", "Thuộc thẳng Tư lệnh, không tốn suất. Bắn tới mọi nơi cách xe hơn 1,5 km. Chỉ tên lửa phòng không ở gần mục tiêu chặn được.");
+  hinh.dataset.mo = mota("Xe Tên lửa Quỹ đạo", `Thuộc thẳng Tư lệnh, không tốn suất. Bắn tới mọi nơi cách xe hơn ${far(ORBITAL.near)}. Chỉ tên lửa phòng không ở gần mục tiêu chặn được.`);
   const ten = el("div", "m m-ten", `<h2>Xe Tên lửa Quỹ đạo</h2><small>Ở ${placeOf(w, l.x, l.z)}. ${what}. Kho còn ${Math.floor(w.sides[me].missiles)} quả.</small>`);
   const lenh = el("div", "m m-lenh");
   lenh.append(
@@ -200,7 +202,7 @@ export function province(h: Hud, id: number): HTMLElement[] {
   const kind = { city: "Thành phố", port: "Cảng", res: "Vùng tài nguyên", wild: "Đất trống", base: "Căn cứ chính" }[P.kind];
   const who = own ? "của ta" : P.owner < 0 ? "chưa ai giữ" : peace ? "của nước đứng ngoài" : "của địch";
   const ten = el("div", "m m-ten", `<h2><i class="cham" style="background:${P.owner < 0 ? "#b9b6a8" : NATION[P.nation]}"></i>${P.name}${w.rules.points ? `<em>${P.value} điểm</em>` : ""}</h2><small>${kind}, ${who}.${P.taker >= 0 && P.hold > 0 ? ` <b>${P.taker === me ? "Ta" : "Địch"} đang chiếm.</b>` : ""}</small>`);
-  ten.dataset.mo = mota(P.name, own ? "Đất của ta. Bấm một sư đoàn để điều tới giữ." : P.owner < 0 ? "Một tiểu đoàn vào giữ 20 giây là chiếm được." : peace ? "Đánh vào là họ thành kẻ thù." : "Cần ba tiểu đoàn, giữ 20 giây không bị quấy.");
+  ten.dataset.mo = mota(P.name, own ? "Đất của ta. Bấm một sư đoàn để điều tới giữ." : P.owner < 0 ? `${cap(word(NEED_FREE))} tiểu đoàn vào giữ ${long(TAKE_TIME)} là chiếm được.` : peace ? "Đánh vào là họ thành kẻ thù." : `Cần ${word(NEED_ENEMY)} tiểu đoàn, giữ ${long(P.kind === "base" ? BASE_TIME : TAKE_TIME)} không bị quấy.`);
   const D = w.divs.filter((d) => d.side === me && !d.dead && !d.away).map((d) => ({ d, far: Math.hypot(d.c.x - P.x, d.c.z - P.z) })).sort((a, b) => a.far - b.far).slice(0, 6);
   const L = D.map(({ d, far }) => {
     const O = own || peace ? null : odds(w, d, P);

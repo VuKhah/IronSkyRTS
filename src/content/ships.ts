@@ -158,10 +158,13 @@ export const FLEET_KITS: Record<string, { name: string; about: string; ships: Hu
 /** Ra đa tàu, mắt trên bờ nhìn ra biển còn bao nhiêu phần khi trời xấu. */
 export const RADAR_WAVE: Record<Wave, number> = { none: 1, heat: 1, rain: 0.9, storm: 0.7, snow: 0.8, blizzard: 0.36 };
 /**
- * Nhân vào tầm ra đa, sonar của bảng trên. fired: vừa nổ súng thì bị thấy từ xa hơn. dived: tàu ngầm đang lặn thì ra đa kém. loud: tàu ngầm vừa phóng ngư lôi thì bị nghe từ xa hơn. subEar: tàu ngầm nghe tàu ngầm.
- * silent: tàu ngầm chạy chậm hơn chừng này thì không ai nghe được. plane, shore: máy bay, quân trên bờ thấy tàu từ bao xa. Công trình nhìn ra biển: SEA_EYE ở structures.ts.
+ * Nhân vào tầm ra đa, sonar của bảng trên. fired: vừa nổ súng thì bị thấy từ xa hơn. dived: tàu ngầm đang lặn thì ra đa kém. loud: tàu ngầm vừa phóng ngư lôi thì bị nghe từ xa hơn, trong loudFor giây. subEar: tàu ngầm nghe tàu ngầm.
+ * silent: tàu ngầm chạy chậm hơn chừng này thì không ai nghe được. plane, shore: máy bay, quân trên bờ thấy tàu từ bao xa. Công trình nhìn ra biển: SEA_EYE ở structures.ts. torpEar: nghe ngư lôi đang chạy từ xa hơn tầm sonar mấy lần. radarFloor: trời xấu, ra đa phòng không của tàu cũng không dưới chừng này phần.
  */
-export const SHIP_SPOT = { fired: 1.35, dived: 0.7, loud: 1.6, subEar: 0.8, silent: 0.9, plane: 95, shore: 95 } as const;
+export const SHIP_SPOT = { fired: 1.35, dived: 0.7, loud: 1.6, loudFor: 10, subEar: 0.8, silent: 0.9, torpEar: 1.5, radarFloor: 0.6, plane: 95, shore: 95 } as const;
+
+/** Lệnh "bắn vào chỗ này" cho tàu kéo dài mấy giây. */
+export const FIRE_ORDER = 45;
 
 // ==================== HỎNG VÀ SỬA ====================
 /** Nửa chiều dài quá chừng này là tàu to: tháp pháo khó hỏng, trúng ngư lôi ít mất máy hơn. */
@@ -186,5 +189,5 @@ export const SHIP_FIX = { self: 0.002, calm: 12, range: 105, hp: 0.011, engine: 
 export const AIR_NET = { still: 1.2, rate: 1.6 } as const;
 
 // ==================== CHỞ QUÂN ====================
-/** load: lên tàu mấy giây. perShip: mỗi tàu chở bao nhiêu người và xe, ít nhất và nhiều nhất mấy tàu. perPlane: nhảy dù, mỗi máy bay chở bao nhiêu, ít nhất mấy chiếc. */
-export const CARRY = { load: 8, perShip: 22, minShips: 2, maxShips: 3, perPlane: 14, minPlanes: 2 } as const;
+/** load: lên tàu mấy giây. perShip: mỗi tàu chở bao nhiêu người và xe, ít nhất và nhiều nhất mấy tàu. perPlane: nhảy dù, mỗi máy bay chở bao nhiêu, ít nhất mấy chiếc. saved: tàu chìm mà còn tàu khác bên cạnh thì mỗi người lính được vớt với xác suất này. */
+export const CARRY = { load: 8, perShip: 22, minShips: 2, maxShips: 3, perPlane: 14, minPlanes: 2, saved: 0.5 } as const;

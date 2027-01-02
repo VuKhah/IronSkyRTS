@@ -1,6 +1,6 @@
 /** TỈNH: chiếm, đổi chủ, điểm, quân phí, và ba đường thắng. Mỗi tỉnh có đúng một điểm chiếm. */
 import { INCOME } from "../content/economy";
-import { BASE_TIME, BASE_TIME_BURNT, LEAD_SHARE, LEAD_TIME, MATCH_TIME, NEED_ENEMY, NEED_FREE, PORT_TIME, REP, REP_BANDS, TAKE_ALIVE, TAKE_TIME } from "../content/rules";
+import { BASE_TIME, BASE_TIME_BURNT, LEAD_NAME, LEAD_SHARE, LEAD_TIME, MATCH_TIME, NEED_ENEMY, NEED_FREE, PORT_TIME, REP, REP_BANDS, TAKE_ALIVE, TAKE_TIME } from "../content/rules";
 import { takeStructs } from "./bases";
 import { len } from "./fmath";
 import type { Province, Side } from "./types";
@@ -112,9 +112,9 @@ function judge(w: World): void {
     if (side === undefined) w.lead = null;
     else if (!w.lead || w.lead.side !== side) {
       w.lead = { side, since: w.t };
-      w.news(side, "lead", `Ta giữ đủ ${LEAD_SHARE.name} số điểm. Giữ thêm ${LEAD_TIME} giây là thắng.`, 8);
-      w.news((1 - side) as Side, "lead", `Địch giữ đủ ${LEAD_SHARE.name} số điểm! Còn ${LEAD_TIME} giây để lấy lại một vùng.`, 9);
-    } else if (w.t - w.lead.since >= LEAD_TIME) w.over = { winner: side, why: `Giữ ${LEAD_SHARE.name} số điểm`, at: w.t };
+      w.news(side, "lead", `Ta giữ đủ ${LEAD_NAME} số điểm. Giữ thêm ${LEAD_TIME} giây là thắng.`, 8);
+      w.news((1 - side) as Side, "lead", `Địch giữ đủ ${LEAD_NAME} số điểm! Còn ${LEAD_TIME} giây để lấy lại một vùng.`, 9);
+    } else if (w.t - w.lead.since >= LEAD_TIME) w.over = { winner: side, why: `Giữ ${LEAD_NAME} số điểm`, at: w.t };
   }
   if (w.rules.ports && !w.over) {
     const ports = w.provs.filter((p) => p.kind === "port");

@@ -161,7 +161,7 @@ export class Landing {
       for (const u of L) {
         if (u.ride !== ABOARD) continue;
         // một phần được tàu bên cạnh vớt lên
-        if (other !== undefined && !u.vehicle && w.rng.next() < 0.5) t.on.get(other)!.push(u);
+        if (other !== undefined && !u.vehicle && w.rng.next() < CARRY.saved) t.on.get(other)!.push(u);
         else {
           lose(w, u);
           dead++;

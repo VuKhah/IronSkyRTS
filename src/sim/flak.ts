@@ -1,5 +1,6 @@
 /** LƯỚI LỬA: ra đa thấy gì, bệ nào ngắm ai, tên lửa bay thế nào. Dùng chung cho xe SkyGuard, tháp, căn cứ, tàu. */
-import { FLAK, FLAK_VS, type GunSpec, MISSILES, type MissileKind, RADAR_REACH, SAM_FIRE, WARHEAD } from "../content/weapons";
+import { SIGHT } from "../content/recon";
+import { FLAK, FLAK_VS, type GunSpec, MISSILES, type MissileKind, RADAR_OFF, RADAR_REACH, SAM_FIRE, WARHEAD } from "../content/weapons";
 import { working } from "./bases";
 import { explode, hurtVehicle } from "./combat";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -237,8 +238,8 @@ export class Flak {
         let ok = R.some((r) => sees(r.x, r.z, r.y, r.r));
         if (!ok) {
           let n = 0;
-          for (const u of w.near(f, e.x, e.z, 46 * Math.max(0.6, w.sightK))) {
-            if (sees(u.x, u.z, 2, 46)) {
+          for (const u of w.near(f, e.x, e.z, SIGHT.sky * Math.max(SIGHT.floor, w.sightK))) {
+            if (sees(u.x, u.z, 2, SIGHT.sky)) {
               ok = true;
               if (!S.has(e) && !skims(e.kind) && !falls(e.kind)) w.say(u, e.kind === "heli" ? "Trực thăng địch!" : "Máy bay địch!", 4, 9);
               break;
@@ -367,7 +368,7 @@ export class Flak {
     }
     if (w.t - u.bn.div.shelledAt < 0.6 && w.t - u.hitAt < 1 && !off && w.t > B.moveAt) {
       B.moveAt = w.t + 24;
-      this.shut(u, "Pháo tới! Tắt ra đa, dời trận địa!", 7);
+      this.shut(u, "Pháo tới! Tắt ra đa, dời trận địa!", RADAR_OFF.shelled);
       return true;
     }
     u.radar = !off && (!shy || B.sprung > w.t);
@@ -502,11 +503,11 @@ export class Flak {
           }
           if (!m.told && m.t > 0.35 && u.hp > 0) {
             m.told = true;
-            if (u.radar) this.shut(u, "Tên lửa chống ra đa! Tắt máy, chạy!", 9);
+            if (u.radar) this.shut(u, "Tên lửa chống ra đa! Tắt máy, chạy!", RADAR_OFF.car);
           }
         } else if (G.struct !== undefined && !m.told && m.t > 0.4) {
           m.told = true;
-          this.bat(STRUCT_KEY + G.struct).dark = w.t + 14;
+          this.bat(STRUCT_KEY + G.struct).dark = w.t + RADAR_OFF.struct;
         }
       } else if (m.kind === "agm" && G.unit !== undefined) {
         const u = w.units[G.unit];

@@ -1,10 +1,12 @@
 /** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
 import { TRUCK_REACH } from "../content/economy";
 import { FLAK, RADAR_REACH } from "../content/weapons";
-import { LEAD_SHARE, LEAD_TIME, PORT_TIME } from "../content/rules";
+import { LEAD_NAME, LEAD_TIME, PORT_TIME } from "../content/rules";
 import { NUKE, ORBITAL } from "../content/strategic";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
+import { EFFECTS, FX_TIME } from "../content/effects";
+import { far, long, pct } from "../content/words";
 import { GENERAL_COST, GENERALS, PLAN_NAME } from "../content/generals";
 import { nameOf, PEOPLE } from "../content/people";
 import { SEASONS, WAVE_ABOUT, WAVE_NAME } from "../content/seasons";
@@ -451,7 +453,7 @@ export class Hud {
     };
     const L = wide ? G : G.filter((g) => g.main && g.state === "open").slice(0, 1);
     let h = L.map(one).join("");
-    for (const [q, long, name] of [[w.lead, LEAD_TIME, `${LEAD_SHARE.name} số điểm`], [w.portLead, PORT_TIME, "mọi cảng"]] as const)
+    for (const [q, long, name] of [[w.lead, LEAD_TIME, `${LEAD_NAME} số điểm`], [w.portLead, PORT_TIME, "mọi cảng"]] as const)
       if (q && !w.over) h += `<li class="dem-nguoc ${q.side === me ? "ta" : "dich"}">${ic("dongho")}<span>${q.side === me ? "Ta" : "Địch"} đang giữ ${name}</span><time>${mmss(long - (w.t - q.since))}</time></li>`;
     if (this.viec.dataset.html === h) return;
     this.viec.dataset.html = h;
@@ -1022,7 +1024,7 @@ export class Hud {
     const { w } = this.d;
     const hit = w.provs.filter((p) => Math.hypot(p.x - x, p.z - z) < NUKE.land.r2).map((p) => p.name);
     const mine = w.divs.filter((d) => d.side === this.d.me && !d.dead && Math.hypot(d.c.x - x, d.c.z - z) < NUKE.land.r2 + 20).map((d) => d.name);
-    const p = el("div", "to hat", `<h2>Lệnh phóng</h2><small>Không ai trình tờ này</small><p>Trong vòng 1,3 km không còn gì. Vết cháy 90 giây không ai vào được.</p><p>${hit.length ? `Nằm trong vòng: <b>${hit.join(", ")}</b>.` : "Không trúng vùng nào."}${mine.length ? ` <b class="lieu">Quân ta cũng ở đó: ${mine.join(", ")}.</b>` : ""}</p><p>Ngay khi phóng, cả thế giới coi ta là Độc tài.</p>`);
+    const p = el("div", "to hat", `<h2>Lệnh phóng</h2><small>Không ai trình tờ này</small><p>Trong vòng ${far(NUKE.land.r1)} không còn gì. Vết cháy ${long(NUKE.burn)} không ai vào được.</p><p>${hit.length ? `Nằm trong vòng: <b>${hit.join(", ")}</b>.` : "Không trúng vùng nào."}${mine.length ? ` <b class="lieu">Quân ta cũng ở đó: ${mine.join(", ")}.</b>` : ""}</p><p>Ngay khi phóng, cả thế giới coi ta là Độc tài.</p>`);
     const b = el("button", "ky", "<i></i><span>Giữ để ký</span>");
     let t = 0;
     let on = 0;
@@ -1260,7 +1262,7 @@ export class Hud {
       c.append(n);
       L.append(c);
     }
-    box.append(el("h2", "", `Đổi tướng cho ${d.name}`), el("small", "", `Đang chỉ huy: ${d.general}${d.deputy ? `, phó ${d.deputy}` : ""}. Sư đoàn yếu đi 10% trong một phút sau khi đổi.`), free.length ? L : el("p", "", "Không còn tướng nào rảnh."), btn("Thôi", () => this.closeModal()));
+    box.append(el("h2", "", `Đổi tướng cho ${d.name}`), el("small", "", `Đang chỉ huy: ${d.general}${d.deputy ? `, phó ${d.deputy}` : ""}. Sư đoàn yếu đi ${pct(-EFFECTS.newLeader.atk)} trong ${long(FX_TIME.newLeader)} sau khi đổi.`), free.length ? L : el("p", "", "Không còn tướng nào rảnh."), btn("Thôi", () => this.closeModal()));
     this.modal(box);
   }
 

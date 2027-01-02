@@ -1,7 +1,7 @@
 /** TRỰC THĂNG CỦA SƯ ĐOÀN: bay sát đất, nấp sau đồi hay rìa rừng, nhô lên bắn vào sườn xe tăng rồi lặn xuống, đổi chỗ. Hai chiếc thay nhau nhô. */
 import { HELI } from "../content/planes";
 import { UNITS } from "../content/units";
-import { SMALL_VS_HELI } from "../content/weapons";
+import { SMALL_VS_HELI, SMOKE } from "../content/weapons";
 import type { Air } from "./air";
 import { shield } from "./effects";
 import { clamp, datan2, dcos, dist, dsin, len, type P2, wrap } from "./fmath";
@@ -429,7 +429,7 @@ export class Helis {
           m.misses = 0;
           this.fire(m, v, 1);
           m.second = t + 0.4;
-          if (v.kind === "tank" && v.smoke > 0 && t - (this.air.flak.sky[(1 - u.side) as Side].get(m) ?? -9) < 2 && w.rng.next() < 0.65) {
+          if (v.kind === "tank" && v.smoke > 0 && t - (this.air.flak.sky[(1 - u.side) as Side].get(m) ?? -9) < 2 && w.rng.next() < SMOKE.vsHeli) {
             w.popSmoke(v, [{ x: u.x, z: u.z }]);
             w.say(v, "Tên lửa trực thăng! Thả khói!", 5);
           }

@@ -5,8 +5,9 @@
  *   kẽm  : dây thép gai trước hào, làm chậm bộ binh; xe tăng cán qua thì đứt.
  * Đất được đắp THẬT vào bản đồ độ cao nên tầm nhìn, đường đạn, chỗ nấp tự đúng theo. Bom phá công sự nhanh nhất, rocket gần như vô ích.
  */
+import { SIGHT } from "../content/recon";
 import { FOOT } from "../content/units";
-import { BERM, WORK_HP, WORK_ROT, WORKS } from "../content/works";
+import { BERM, WORK_HP, WORK_ROT, WORK_TOLL, WORKS } from "../content/works";
 import { clamp, datan2, dcos, dexp, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { leaveCover } from "./combat";
 import { findCover, sendTo, toCover } from "./infantry";
@@ -264,7 +265,7 @@ function cellsOf(w: World, C: Work): Set<number> {
   }
   return S;
 }
-const toll = (C: Work): [0 | 1, number] => (C.kind === "wire" ? [1, 3] : [0, C.kind === "berm" ? 2.4 : 1.6]);
+const toll = (C: Work): [0 | 1, number] => [C.kind === "wire" ? 1 : 0, WORK_TOLL[C.kind]];
 
 function finish(w: World, C: Work): void {
   w.ev.push({ k: "workdone", id: C.id, x: C.x, z: C.z, side: C.side, kind: C.kind });
@@ -363,7 +364,7 @@ export function tickWorks(w: World): void {
   for (const C of w.works) {
     if (C.gone) continue;
     const foe = (1 - C.side) as Side;
-    if (!C.seenAt && C.p > 0.3 && w.near(foe, C.x, C.z, 60 * w.sightK).some((u) => w.sees(u.x, u.z, u.vehicle ? 2.3 : 1.6, C.x + C.hx * 2.3, C.z + C.hz * 2.3, 0.9, 9))) C.seenAt = w.t;
+    if (!C.seenAt && C.p > 0.3 && w.near(foe, C.x, C.z, SIGHT.work * w.sightK).some((u) => w.sees(u.x, u.z, u.vehicle ? 2.3 : 1.6, C.x + C.hx * 2.3, C.z + C.hz * 2.3, 0.9, 9))) C.seenAt = w.t;
     if (C.kind === "wire" && [...w.near(0, C.x, C.z, 8), ...w.near(1, C.x, C.z, 8)].some((u) => u.vehicle && Math.abs(u.v) > 1 && toWork(C, u.x, u.z) < 2.2)) {
       collapse(w, C);
       continue;

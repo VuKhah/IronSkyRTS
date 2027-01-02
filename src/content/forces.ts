@@ -3,12 +3,14 @@ import { addStruct } from "../sim/bases";
 import { addDivision } from "../sim/spawn";
 import type { Pack, Side } from "../sim/types";
 import type { World } from "../sim/world";
+import { EFFECTS } from "./effects";
 import { GENERALS } from "./generals";
+import { pct } from "./words";
 
 export const PACKS: Record<Exclude<Pack, "none">, { name: string; about: string; perk: string; money: number }> = {
-  mech: { name: "Cơ giới", about: "Bốn sư đoàn đủ quân, một không đoàn. Ít tiền.", perk: "Toàn quân đi nhanh hơn 10%.", money: 200 },
-  garrison: { name: "Đồn trú", about: "Bốn sư đoàn nhỏ, một không đoàn, tháp pháo dựng sẵn, nhiều tiền.", perk: "Đứng trên đất mình thì đỡ đòn tốt hơn 10%.", money: 760 },
-  landing: { name: "Đổ bộ", about: "Một sư đoàn dù, ba sư đoàn vừa, một không đoàn lớn. Có biển thì thêm hai tàu.", perk: "Bắn mạnh hơn 5%.", money: 420 }
+  mech: { name: "Cơ giới", about: "Bốn sư đoàn đủ quân, một không đoàn. Ít tiền.", perk: `Toàn quân đi nhanh hơn ${pct(EFFECTS.packMech.pace)}.`, money: 200 },
+  garrison: { name: "Đồn trú", about: "Bốn sư đoàn nhỏ, một không đoàn, tháp pháo dựng sẵn, nhiều tiền.", perk: `Đứng trên đất mình thì đỡ đòn tốt hơn ${pct(-EFFECTS.packGarrison.guard)}.`, money: 760 },
+  landing: { name: "Đổ bộ", about: "Một sư đoàn dù, ba sư đoàn vừa, một không đoàn lớn. Có biển thì thêm hai tàu.", perk: `Bắn mạnh hơn ${pct(EFFECTS.packLanding.atk)}.`, money: 420 }
 };
 const LAND: Record<Exclude<Pack, "none">, [template: string, size: number][]> = {
   mech: [["armor", 1], ["mixed", 1], ["mixed", 1], ["infantry", 1]],

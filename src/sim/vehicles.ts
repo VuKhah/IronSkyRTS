@@ -4,8 +4,9 @@
  * Từng xe: tìm chỗ thấy địch mà thân xe khuất sau gờ đất, nhô lên bắn rồi thụt xuống nạp đạn, luôn quay giáp trước về phía địch.
  */
 import { MORALE } from "../content/effects";
+import { CAR_ON } from "../content/terrain";
 import { CAR_FIX, CAR_FLEE, CRUSH, UNITS } from "../content/units";
-import { AT_MISSILE, AUTO, CAR_MG, LYNX_AT, NO_AMMO, TANK_GUN } from "../content/weapons";
+import { AT_MISSILE, AUTO, CAR_MG, LUCK, LYNX_AT, NO_AMMO, PIN, SMOKE, TANK_GUN } from "../content/weapons";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
 import { keepBerm } from "./engineer";
@@ -201,7 +202,7 @@ export function thinkArmor(w: World, b: Battalion, us: Unit[]): void {
       u.dodgeAt = w.t + 7;
       w.say(u, "Địch bên hông! Quay giáp trước!", 4, 4);
       if (!u.path || u.mode === "column") {
-        if (w.rng.next() < 0.6) w.popSmoke(u, foes);
+        if (w.rng.next() < SMOKE.flanked) w.popSmoke(u, foes);
         take(w, u, findSpot(w, u, { c: u, R: 14, foes, hx, hz, walk: 0.8 }), { K: 2 });
       }
     }
@@ -219,7 +220,7 @@ export function thinkArmor(w: World, b: Battalion, us: Unit[]): void {
   if (v.k === "march") {
     if (v.delay && w.t < (v.at ?? 0) + v.delay && !hot) return;
     if (v.quiet && hit && foes.length && w.t > b.smokeAt) {
-      b.smokeAt = w.t + 9;
+      b.smokeAt = w.t + SMOKE.restCar;
       const u = L.find((a) => a.smoke > 0);
       if (u && w.popSmoke(u, foes)) w.say(u, "Thả khói, lách tiếp!", 4);
     }
@@ -428,7 +429,7 @@ export function runVehicle(w: World, u: Unit): void {
   if (u.alt > 0.1 || u.kind === "heli") return;
   u.reload -= DT;
   if (w.t < u.stun) {
-    u.reload = Math.max(u.reload, 0.8);
+    u.reload = Math.max(u.reload, PIN.stunLoad);
     w.say(u, "Choáng quá! Không nghe thấy gì!", 4, 12);
     settle(u, u.a);
     return;
@@ -497,12 +498,12 @@ export function runVehicle(w: World, u: Unit): void {
         }
       }
       if (!blocked && w.sees(u.x, u.z, 2.2, e.x, e.z, e.vehicle ? 1.9 : 1, 14)) {
-        u.reload = S.reload * w.rand(0.92, 1.12) * (b.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
+        u.reload = S.reload * w.rand(LUCK.tank[0], LUCK.tank[1]) * (b.div.sup.ammo <= 0 ? NO_AMMO.car : 1);
         shoot(w, u, e, "gun", w.rng.next() < (Math.abs(u.v) > 1.5 ? TANK_GUN.hitMoving : TANK_GUN.hit) * (w.night ? TANK_GUN.night : 1), d / TANK_GUN.v);
       }
     } else if (u.kind === "ifv") {
       if (u.reload <= 0 && e.kind === "tank" && d > LYNX_AT.min && Math.abs(u.v) < 1 && w.sees(u.x, u.z, 2.4, e.x, e.z, 1.9, 14)) {
-        u.reload = S.reload * w.rand(0.95, 1.2);
+        u.reload = S.reload * w.rand(LUCK.ifv[0], LUCK.ifv[1]);
         shoot(w, u, e, "at", w.rng.next() < LYNX_AT.hit - (Math.abs(e.v) > 3 ? LYNX_AT.dodge : 0), d / AT_MISSILE.v);
       } else if (e.vehicle && w.t > u.mgAt && d < AUTO.range && w.sees(u.x, u.z, 2.2, e.x, e.z, 1.7, 14)) {
         u.mgAt = w.t + AUTO.reload;
@@ -524,7 +525,7 @@ export function runVehicle(w: World, u: Unit): void {
       }
     }
     u.mgAt = w.t + (q ? G.reload : 0.6);
-    if (q && w.rng.next() < 0.75) {
+    if (q && w.rng.next() < CAR_MG.busy) {
       u.shotAt = w.t;
       w.ev.push({ k: "mg", id: u.id, x: q.x + w.rand(-1, 1), z: q.z + w.rand(-1, 1) });
       strafe(w, q, u, G.hit, CAR_MG.dmg, G.pin);
@@ -656,8 +657,8 @@ export function steer(w: World, u: Unit, tx: number, tz: number, vmax: number, r
   }
   const k = w.map.cost[0][w.map.cell(u.x, u.z)];
   const wet = w.map.water[w.map.cell(u.x, u.z)] === 2;
-  if (wet) vmax = Math.min(vmax, k < 3 ? 4 : k < 6 ? 1.9 : 0.55);
-  else vmax *= k < 0.8 ? 1.18 : k > 2 ? 0.62 : 1;
+  if (wet) vmax = Math.min(vmax, k < 3 ? CAR_ON.river.bridge : k < 6 ? CAR_ON.river.near : CAR_ON.river.open);
+  else vmax *= k < CAR_ON.fast ? CAR_ON.fastK : k > CAR_ON.hard ? CAR_ON.hardK : 1;
   const h = reverse ? g + 3.141592653589793 : g;
   const d = wrap(h - u.a);
   const e = Math.abs(d);

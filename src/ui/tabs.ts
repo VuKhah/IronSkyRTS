@@ -3,10 +3,11 @@
  * Mép trái là người (Quân, Ký), mép phải là tình hình, góc phải dưới là ra tay (chiêu thức bày sẵn, Xây), tin ở giữa trên.
  * Trong ô chỉ có hình: bấm trái là làm, bấm phải (hoặc rê chuột, chạm giữ) là đọc. Thứ bị khóa trong màn thì không hiện.
  */
-import { RIDES } from "../content/economy";
+import { RIDES, TRUCK_REACH } from "../content/economy";
 import { RECON } from "../content/recon";
 import { RAISE_TIME, SLOTS, TREATIES, type Treaty } from "../content/rules";
 import { NUKE, ORBITAL } from "../content/strategic";
+import { cap, far, long } from "../content/words";
 import { ABILITIES, type AbilityId } from "../content/abilities";
 import { PLAN_NAME } from "../content/generals";
 import { BUILDABLE, STRUCTS } from "../content/structures";
@@ -130,7 +131,7 @@ export const TABS: Tab[] = [
         if (!b.ok) out.push(line({ pic: ic("mo"), c: "gap", text: `${b.name} đã sập`, sub: w.rules.fixBridges ? "Công binh sửa khi hết địch" : "Không sửa lại được", f: see }));
         else if (b.hp < b.hp0 * 0.75 && w.provs[w.map.provAt(b.x, b.z)]?.owner !== 1 - me) out.push(line({ pic: ic("mo"), c: "gap", text: `${b.name} hư`, sub: `Còn ${Math.round((b.hp / b.hp0) * 100)}%`, mo: mota(b.name, "Thêm bom là sập. Cho tiêm kích canh trời, hoặc dồn thợ vào sửa."), f: see, more: mend(b.x, b.z) }));
       }
-      for (const d of w.divs) if (d.side === me && !d.dead && d.feeder < 0 && !d.away) out.push(line({ pic: face(d.general, 28), text: `${shortName(d.name)} ngoài tầm tiếp tế`, mo: mota(d.name, "Xe tải đi được 3,5 km quanh một trạm. Xây trạm gần hơn, hoặc rút về."), f: () => h.select({ k: "div", id: d.id }, true) }));
+      for (const d of w.divs) if (d.side === me && !d.dead && d.feeder < 0 && !d.away) out.push(line({ pic: face(d.general, 28), text: `${shortName(d.name)} ngoài tầm tiếp tế`, mo: mota(d.name, `Xe tải đi được ${far(TRUCK_REACH)} quanh một trạm. Xây trạm gần hơn, hoặc rút về.`), f: () => h.select({ k: "div", id: d.id }, true) }));
       return out;
     }
   },
@@ -152,14 +153,14 @@ export const TABS: Tab[] = [
       const wait = (k: string): { no: string; wait: string } => { const t = rest(k); return { no: t > 0 ? `Chờ ${Math.ceil(t)} giây nữa.` : "", wait: left(t) }; };
       if (w.rules.recon) {
         const n = R.scouts.filter((s) => s.side === me && !s.dead).length;
-        add("scan", pic("scan"), "Máy bay quét", "Soi rõ xe và công trình trong vòng 500 m, không thấy người.", () => h.aimRecon("scan"), wait("scan"));
+        add("scan", pic("scan"), "Máy bay quét", `Soi rõ xe và công trình trong vòng ${far(RECON.scan.r)}, không thấy người.`, () => h.aimRecon("scan"), wait("scan"));
         add("team", pic("inf"), `Đội trinh sát ${n}/${RECON.team.max}`, "Đi bộ tới nơi, nằm lại quan sát, thấy cả người. Đặt được mìn ray.", () => h.aimRecon("team"), { no: n >= RECON.team.max ? "Đã cử đủ đội." : "" });
         add("sweep", pic("heli"), "Trực thăng lùng sục", "Bay thấp trên đất ta, tìm đội trinh sát địch đang lẩn.", () => h.aimRecon("sweep"), wait("sweep"));
         const spy = R.spyAt[me] > 0 ? R.spyAt[me] - w.t : 0;
-        add("spy", ic("thambao", "i bu"), "Thám báo", spy > 0 ? "Người của ta đang chép lệnh." : "Một phút sau có thể biết chúng định đánh đâu. Có khi về tay không.", () => h.d.order({ k: "spy" }), { cost: R.freeSpy[me] > 0 ? 0 : undefined, no: spy > 0 ? `Còn ${mmss(spy)} mới về.` : "", wait: left(spy) });
+        add("spy", ic("thambao", "i bu"), "Thám báo", spy > 0 ? "Người của ta đang chép lệnh." : `${cap(long(RECON.spy.time))} sau có thể biết chúng định đánh đâu. Có khi về tay không.`, () => h.d.order({ k: "spy" }), { cost: R.freeSpy[me] > 0 ? 0 : undefined, no: spy > 0 ? `Còn ${mmss(spy)} mới về.` : "", wait: left(spy) });
         const g = R.counterUntil[me] - w.t;
-        add("counter", ic("khoa", "i bu"), "Chống thám báo", "Trong ba phút, thám báo địch chép phải lệnh giả ta bày ra. Chọn vùng muốn chúng tin.", () => h.aimLie(), { no: g > 0 ? `Đang chạy, còn ${mmss(g)}.` : "", wait: left(g) });
-        if (w.structs.some((s) => s.side === me && s.kind === "tech" && !s.gone)) add("sat", ic("vetinh", "i bu"), "Vệ tinh", "Chụp một vùng 2 km. Địch được báo trước 10 giây.", () => h.aimRecon("sat"), wait("sat"));
+        add("counter", ic("khoa", "i bu"), "Chống thám báo", `Trong ${long(RECON.counter.time)}, thám báo địch chép phải lệnh giả ta bày ra. Chọn vùng muốn chúng tin.`, () => h.aimLie(), { no: g > 0 ? `Đang chạy, còn ${mmss(g)}.` : "", wait: left(g) });
+        if (w.structs.some((s) => s.side === me && s.kind === "tech" && !s.gone)) add("sat", ic("vetinh", "i bu"), "Vệ tinh", `Chụp một vùng ${far(RECON.sat.r)}. Địch được báo trước ${long(RECON.sat.warn)}.`, () => h.aimRecon("sat"), wait("sat"));
         if (L.length) out.push(grid("ba-cot", L));
         for (const s of R.scouts)
           if (s.side === me && !s.dead)

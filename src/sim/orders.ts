@@ -1,8 +1,9 @@
 /** HỢP LỆNH: mọi thứ làm đổi thế giới đều đi qua đây, của người chơi hay của máy. Trả về lý do nếu không làm được, rỗng là đã nhận. */
 import type { AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
-import type { Treaty } from "../content/rules";
+import { ATTACK_MIN, type Treaty } from "../content/rules";
 import { BUILD, STRUCTS } from "../content/structures";
+import { pct } from "../content/words";
 import { changeGeneral, merge, raise, split } from "./army";
 import { addStruct } from "./bases";
 import { dist, len } from "./fmath";
@@ -49,7 +50,7 @@ export function whyNot(w: World, d: Division | undefined, side: Side, attack: bo
   if (d.dead) return `${d.name} không còn.`;
   if (d.away) return `${d.name} đang trên đường, chưa nhận lệnh được.`;
   if (!attack) return "";
-  if (d.strength < 0.4 && d.parent < 0) return `${d.name} còn dưới 40% quân, phải bù quân trước đã.`;
+  if (d.strength < ATTACK_MIN && d.parent < 0) return `${d.name} còn dưới ${pct(ATTACK_MIN)} quân, phải bù quân trước đã.`;
   if (d.sup.fuel <= 0 && d.all.some((b) => b.kind === "tank" || b.kind === "ifv")) return `${d.name} hết dầu, không tấn công được.`;
   if (w.sky.winter && d.sup.food <= 0) return `${d.name} hết lương giữa mùa đông, không tấn công được.`;
   return "";
