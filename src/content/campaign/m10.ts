@@ -18,7 +18,7 @@ export const M10: Mission = {
   ],
   tasks: [{ text: "Chiếm Phố Lò và giữ 60 giây, trước phút 18", main: true }, { text: "Dụ ít nhất hai sư đoàn địch rời đi", main: false }, { text: "Phố Lò không bị hư nặng", main: false }],
   force: "Sư đoàn 1 hỗn hợp (Sledgehammer), Sư đoàn 2 bộ binh (Alley Cat), Sư đoàn 3 thiết giáp (Pincer), Không đoàn 1 (Thunderclap)",
-  hint: "Đưa Dung tờ lệnh giả, rồi cho nó giống thật: cho tàu chạy tuyến bắc, và để Sư đoàn 1 lên Gò Bắc cho địch thấy. Ba dấu hiệu là ba sư đoàn địch bị kéo lên bắc. Lúc đó Sư đoàn 2 và 3 từ Gò Nam đánh Phố Lò.",
+  hint: "Đưa Dung tờ lệnh giả, rồi cho nó giống thật: cho tàu chạy tuyến bắc, và để Sư đoàn 1 lên Gò Bắc cho địch thấy. Ba dấu hiệu là ba sư đoàn địch bị kéo lên bắc. Lúc đó từ Gò Nam đánh Phố Lò: cho thiết giáp của Sư đoàn 3 đi trước, chừng 40 giây sau mới cho bộ binh của Sư đoàn 2 theo vào. Đi cùng lúc thì bộ binh tới trước và bị đánh lẻ.",
   unlock: [],
   gift: "Từ nay địch không còn đọc được lệnh của ta. Mọi màn sau, chúng chỉ biết những gì chúng tự thấy.",
   setup: (c) => ({
@@ -169,8 +169,10 @@ export const M10: Mission = {
     if (w.t < 200) hold(D(3), "gnam");
     if (w.t < 240 || !later) hold(D(1), "gbac");
     if (later || w.t > 500) {
-      go(D(2), "lo");
-      go(D(3), "lo");
+      // thiết giáp mở đường, bộ binh theo sau: đi cùng lúc thì bộ binh băng đồng tới trước, bị đánh lẻ
+      const van = D(3);
+      go(van, "lo");
+      if (!van || pv(w, "lo").owner === 0 || (van.order.k === "attack" && w.t - van.order.t >= 40)) go(D(2), "lo");
     }
     if (w.t > 330 && pv(w, "lo").owner === 0) go(D(1), "gbac");
   }
