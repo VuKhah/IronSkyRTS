@@ -54,3 +54,29 @@ export const STRUCTS: Record<StructKind, StructSpec> = {
 };
 /** Những thứ người chơi xây được, theo thứ tự hiện trên bảng. */
 export const BUILDABLE: StructKind[] = ["depot", "station", "radar", "flak", "sam", "tower", "coast", "recon", "arsenal", "tech", "energy"];
+
+// ==================== SÚNG CỦA CÔNG TRÌNH ====================
+/** Pháo phòng không và tên lửa phòng không: FLAK ở weapons.ts. */
+export const STRUCT_GUNS = {
+  /** car, man: xác suất trúng xe, trúng lính. night: ban đêm nhân thêm. dmg: sát thương vào xe (luôn tính mặt trước). r, men: nổ vào lính */
+  tower: { range: 68, reload: 4, car: 0.8, man: 0.5, night: 0.85, dmg: 24, r: 2.6, men: 60 },
+  /** range: bắn quân trên bờ. sea: bắn tàu. wild: bắn lên bờ lệch bao nhiêu. Đạn bắn tàu: COAST_SHELL, đạn lên bờ: SHELL.naval, đều ở weapons.ts */
+  coast: { range: 120, reload: 9, sea: 190, wild: 7 }
+} as const;
+/** Công trình thấy tàu từ bao xa. */
+export const SEA_EYE: Partial<Record<StructKind, number>> = { coast: 210, radar: 230, port: 170, tower: 90 };
+/** Quân đối phương tới gần chừng này thì thấy công trình. */
+export const STRUCT_SEEN = 62;
+
+// ==================== SỬA, NỔ, ĐỔI CHỦ, XÂY ====================
+/** Tự sửa: yên calm giây (đã sập thì calmDown), mỗi giây hồi rate phần máu. energy: có Nhà Năng Lượng thì nhanh gấp. back: sập rồi, hồi quá chừng này phần máu thì chạy lại. */
+export const STRUCT_FIX = { calm: 10, calmDown: 25, rate: 0.005, energy: 1.5, back: 0.35 } as const;
+/** Kho dầu, Nhà Tác Đạn sập thì nổ: bán kính, sát thương với người, với xe. */
+export const STORE_BLOW = { r: 16, men: 160, cars: 60 } as const;
+/** Vừa đổi chủ: ngừng off giây, kho chỉ còn keep phần. */
+export const STRUCT_TAKEN = { off: 25, keep: 0.5 } as const;
+/**
+ * Luật đất xây. foe: có địch trong vòng thì không đặt được. gap: cách công trình khác. rail: ga cách đường ray. shore: pháo bờ cách biển. halt: đang xây mà địch vào vòng này thì ngừng tay.
+ * time: loại nào không ghi số giây thì lấy số này. link: ga, trạm mới tự nối vào mạng tiếp tế gần nhất trong vòng này.
+ */
+export const BUILD = { foe: 60, gap: 3, rail: 12, shore: 45, halt: 40, time: 30, link: 420 } as const;

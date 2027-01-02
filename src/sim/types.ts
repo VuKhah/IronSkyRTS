@@ -1,5 +1,6 @@
 /** Kiểu dữ liệu chung của lõi. Không có luật ở đây. */
 import { DIV_SUPPLY } from "../content/economy";
+import { MORALE } from "../content/effects";
 import type { UnitKind } from "../content/units";
 import { type P2 } from "./fmath";
 import type { ProvinceKind, Pt } from "./mapdef";
@@ -255,7 +256,7 @@ export class Battalion {
   fleeAt = 0;
   calmAt = 0;
   shoutAt = 0;
-  morale = 85;
+  morale: number = MORALE.start;
   /** tan hàng tới lúc nào */
   routed = 0;
   /** tiểu đoàn cơ giới: phần lính / phần xe đi cùng */

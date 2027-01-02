@@ -1,4 +1,5 @@
 /** Khung tàu. Mọi thứ riêng của từng lớp nằm ở bảng này, luật chỉ đọc bảng chứ không hỏi tên lớp. Mọi con số là số tạm. */
+import type { Wave } from "../sim/types";
 import type { Tags } from "./tags";
 import type { FLAK } from "./weapons";
 
@@ -152,3 +153,38 @@ export const FLEET_KITS: Record<string, { name: string; about: string; ships: Hu
   line: { name: "Hải đội thiết giáp", about: "Một Thiết giáp hạm với hai khu trục đi kèm.", ships: ["battleship", "frigate", "aaship"] },
   wolf: { name: "Đội tàu ngầm", about: "Ba tàu ngầm. Phục kích, cắt đường biển.", ships: ["sub", "sub", "sub"] }
 };
+
+// ==================== NHÌN VÀ NGHE ====================
+/** Ra đa tàu, mắt trên bờ nhìn ra biển còn bao nhiêu phần khi trời xấu. */
+export const RADAR_WAVE: Record<Wave, number> = { none: 1, heat: 1, rain: 0.9, storm: 0.7, snow: 0.8, blizzard: 0.36 };
+/**
+ * Nhân vào tầm ra đa, sonar của bảng trên. fired: vừa nổ súng thì bị thấy từ xa hơn. dived: tàu ngầm đang lặn thì ra đa kém. loud: tàu ngầm vừa phóng ngư lôi thì bị nghe từ xa hơn. subEar: tàu ngầm nghe tàu ngầm.
+ * silent: tàu ngầm chạy chậm hơn chừng này thì không ai nghe được. plane, shore: máy bay, quân trên bờ thấy tàu từ bao xa. Công trình nhìn ra biển: SEA_EYE ở structures.ts.
+ */
+export const SHIP_SPOT = { fired: 1.35, dived: 0.7, loud: 1.6, subEar: 0.8, silent: 0.9, plane: 95, shore: 95 } as const;
+
+// ==================== HỎNG VÀ SỬA ====================
+/** Nửa chiều dài quá chừng này là tàu to: tháp pháo khó hỏng, trúng ngư lôi ít mất máy hơn. */
+export const BIG_HULL = 20;
+/**
+ * Tàu trúng đạn. Các xác suất nhân với sát thương của phát đó.
+ * turret: hỏng tháp ở chỗ trúng. rudder: trúng phía lái thì kẹt bánh lái mấy giây, rồi rest giây mới kẹt lại được. fire: bén lửa, nhiều nhất max đám, mỗi đám trừ burn máu mỗi giây, tự tắt out mỗi giây.
+ * torp: ngư lôi nhân máy còn chừng này (không dưới min), tốc độ còn slow. shell: phát nặng hơn heavy làm máy yếu dần.
+ */
+export const SHIP_HURT = {
+  turret: { small: 0.02, big: 0.007 },
+  rudder: { p: 0.01, time: 7, rest: 20 },
+  fire: { p: 0.03, max: 3, burn: 0.3, out: 0.035 },
+  torp: { small: 0.66, big: 0.9, min: 0.35, slow: 0.7 },
+  shell: { heavy: 11, engine: 0.95, min: 0.45 }
+} as const;
+/**
+ * Sửa tàu, tính mỗi giây. self: máy tự hồi ở bất cứ đâu. Còn lại chỉ có khi yên calm giây, nằm gần cảng nhà trong vòng range: hp là phần máu, engine là máy, flood là nước còn lại; sau đó là xác suất sửa được một tháp, nạp được một quả ngư lôi, một loạt tên lửa, một mồi tên lửa, một mồi ngư lôi.
+ */
+export const SHIP_FIX = { self: 0.002, calm: 12, range: 105, hp: 0.011, engine: 0.02, flood: 0.96, turret: 0.06, torps: 0.07, waves: 0.05, pods: 0.08, lures: 0.08 } as const;
+/** Đứng yên làm lưới phòng không (lệnh Che trời): chạy chậm hơn still thì súng bắn nhanh gấp chừng này. */
+export const AIR_NET = { still: 1.2, rate: 1.6 } as const;
+
+// ==================== CHỞ QUÂN ====================
+/** load: lên tàu mấy giây. perShip: mỗi tàu chở bao nhiêu người và xe, ít nhất và nhiều nhất mấy tàu. perPlane: nhảy dù, mỗi máy bay chở bao nhiêu, ít nhất mấy chiếc. */
+export const CARRY = { load: 8, perShip: 22, minShips: 2, maxShips: 3, perPlane: 14, minPlanes: 2 } as const;

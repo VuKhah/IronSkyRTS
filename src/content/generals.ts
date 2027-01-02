@@ -34,6 +34,9 @@ export const GENERAL_COST = { named: 90, duty: 30 } as const;
  */
 export const STYLE = { idle: 60, guns: 18, ally: 130, works: 60, landed: 90 } as const;
 
+/** Sở trường, sở đoản của tướng tính ra mấy lần: súng máy bay đối không, độ tản đạn pháo tàu (càng nhỏ càng chụm). Quân bộ: effects.ts (good, bad). */
+export const TALENT = { airGood: 1.15, airBad: 0.85, shipSpread: 0.86 } as const;
+
 const like = (dagger: number, pincer: number, grind: number, lure: number, front: number, street = 0.5): Record<PlanKind, number> => ({ dagger, pincer, grind, lure, front, street });
 
 export const GENERALS: Record<string, GeneralSpec> = {

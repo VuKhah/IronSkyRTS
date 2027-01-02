@@ -3,7 +3,8 @@
  * Từng người lính: tìm chỗ nấp, nhô lên bắn, thụt xuống, bị bắn rát thì cúi lâu hơn, nghe tiếng rít thì lăn ra xa, kéo thương binh vào chỗ khuất rồi băng.
  * Mọi quyết định đều lộ ra bằng thân người, vì "thông minh thì phải thấy mới biết là thông minh".
  */
-import { UNITS } from "../content/units";
+import { MORALE } from "../content/effects";
+import { FOOT, UNITS, WOUND } from "../content/units";
 import { AT_MISSILE, MAN_AT, RIFLE } from "../content/weapons";
 import { WIRE_SLOW } from "../content/works";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
@@ -13,8 +14,6 @@ import type { Pt } from "./mapdef";
 import type { Cover } from "./terrain";
 import type { Battalion, Intel, Unit } from "./types";
 import { DT, type World } from "./world";
-
-const TRUCK_SPEED = 6.6;
 
 export interface CoverOpts {
   c: P2;
@@ -91,7 +90,7 @@ export function sendTo(w: World, s: Unit, x: number, z: number, o: GoOpts = {}):
     o.cover.by = s.id;
     if (o.cover.hole) w.say(s, "Xuống hố bom, nấp vào đó!", 3, 8);
   }
-  s.act = { k: "move", t: 0, path: p, i: 0, speed: o.speed ?? 4.4, why: o.why };
+  s.act = { k: "move", t: 0, path: p, i: 0, speed: o.speed ?? UNITS.inf.speed, why: o.why };
   return true;
 }
 export const toCover = (w: World, s: Unit, c: Cover | null, o: GoOpts = {}): boolean => !!c && sendTo(w, s, c.x, c.z, { ...o, cover: c });
@@ -109,7 +108,7 @@ function spread(w: World, s: Unit, b: Battalion, foes: readonly P2[], hx: number
   }
   const x = clamp(c.x - hz * n * 3.4 + hx * ahead + w.rand(-0.6, 0.6), 3, w.map.w - 3);
   const z = clamp(c.z + hx * n * 3.4 + hz * ahead + w.rand(-0.6, 0.6), 3, w.map.h - 3);
-  return len(x - s.x, z - s.z) > 1.5 && sendTo(w, s, x, z, { speed: 4.8 });
+  return len(x - s.x, z - s.z) > 1.5 && sendTo(w, s, x, z, { speed: FOOT.shift });
 }
 
 const freeMan = (s: Unit): boolean => s.act.k === "idle" || s.act.k === "cover" || (s.act.k === "move" && s.act.why !== "save");
@@ -143,21 +142,21 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
   b.there = near && !moving(us);
 
   if (b.morale <= 0 && b.routed < w.t && !v.stand) {
-    b.routed = w.t + 45;
-    b.morale = 5;
+    b.routed = w.t + MORALE.rout;
+    b.morale = MORALE.routLeft;
     offTrucks(b);
     w.ev.push({ k: "rout", side: b.side, x: c.x, z: c.z, id: b.id, text: `${b.div.name}: ${b.name} tan hàng`, pri: 6 });
     const e = foes.length ? centerOf(foes) : { x: c.x + hx * 30, z: c.z + hz * 30 };
     const d = dist(e, c) || 1;
     for (const s of us) {
       const p = w.map.snap(1, s.x + ((c.x - e.x) / d) * 65 + w.rand(-12, 12), s.z + ((c.z - e.z) / d) * 65 + w.rand(-12, 12));
-      sendTo(w, s, p.x, p.z, { speed: 5.6, why: "flee", K: 2 });
+      sendTo(w, s, p.x, p.z, { speed: FOOT.flee, why: "flee", K: 2 });
     }
   }
   if (b.routed > w.t) return;
   if (b.routed > 0) {
     b.routed = 0;
-    b.morale = Math.max(b.morale, 40);
+    b.morale = Math.max(b.morale, MORALE.rally);
     v.set = false;
     v.started = false;
     w.ev.push({ k: "rally", side: b.side, x: c.x, z: c.z, id: b.id, text: `${b.name} đã gom lại` });
@@ -171,7 +170,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
       b.turnAt = 0;
       offTrucks(b);
       w.say(lead, "Có địch! Tản ra, tìm chỗ nấp!", 4);
-      for (const s of us) if (freeMan(s)) toCover(w, s, findCover(w, s, foes, { c: s, R: 13, hx, hz }), { speed: 5 }) || spread(w, s, b, foes, hx, hz);
+      for (const s of us) if (freeMan(s)) toCover(w, s, findCover(w, s, foes, { c: s, R: 13, hx, hz }), { speed: FOOT.run }) || spread(w, s, b, foes, hx, hz);
       return;
     }
     if (!v.started) {
@@ -196,7 +195,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
         });
         leaveCover(s);
         s.ride = far ? -2 : -1;
-        s.act = { k: "move", t: -(i % 6) * 0.38, path: p, i: 0, speed: far ? TRUCK_SPEED : 3.9, why: "column" };
+        s.act = { k: "move", t: -(i % 6) * 0.38, path: p, i: 0, speed: far ? FOOT.truck : FOOT.march, why: "column" };
       });
     } else if (!moving(us)) {
       offTrucks(b);
@@ -204,7 +203,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
       v.set = false;
     } else if (b.mounted && dist(c, goal) < 26) {
       offTrucks(b);
-      for (const s of us) if (s.act.k === "move") s.act.speed = 3.9;
+      for (const s of us) if (s.act.k === "move") s.act.speed = FOOT.march;
     }
     return;
   }
@@ -229,7 +228,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
       if (d > 1.2) {
         leaveCover(s);
         const p = d > 14 || !walkable(w, s, m.x, m.z) ? (w.route(1, s.side, s, m.x, m.z, 1)?.pts ?? [[m.x, m.z] as Pt]) : [[m.x, m.z] as Pt];
-        s.act = { k: "move", t: 0, path: p, i: 0, speed: d > 5 ? 5.4 : clamp(d * 1.6, 1.6, 4), why: "follow" };
+        s.act = { k: "move", t: 0, path: p, i: 0, speed: d > 5 ? FOOT.follow : clamp(d * 1.6, 1.6, 4), why: "follow" };
       } else if (s.act.k !== "cover") {
         s.act = { k: "cover", t: 1, phase: "duck" };
         s.stand = 0;
@@ -250,7 +249,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
         us.forEach((s, i) => {
           const n = (i % 6) - 2.5;
           const p = w.map.snap(1, v.x - hz * n * 2.2 + (s.squad ? 3 : -3) * hx, v.z + hx * n * 2.2 + (s.squad ? 3 : -3) * hz);
-          if (freeMan(s)) sendTo(w, s, p.x, p.z, { speed: 3.6, K: 1 });
+          if (freeMan(s)) sendTo(w, s, p.x, p.z, { speed: FOOT.calm, K: 1 });
         });
       return;
     }
@@ -261,7 +260,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
     for (const s of us)
       if (freeMan(s) && s.act.k !== "move" && (s.act.k !== "cover" || (!s.cover && w.t > s.lookAt))) {
         s.lookAt = w.t + 6;
-        toCover(w, s, findCover(w, s, close, { c: s, R: 11, hx, hz }), { speed: 5 }) || spread(w, s, b, close, hx, hz);
+        toCover(w, s, findCover(w, s, close, { c: s, R: 11, hx, hz }), { speed: FOOT.run }) || spread(w, s, b, close, hx, hz);
       }
     b.turn = D.length && Y.length ? 1 - b.turn : D.length ? b.turn : 1 - b.turn;
     const M = squads[b.turn];
@@ -285,7 +284,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
     for (const s of M)
       if (freeMan(s)) {
         const q = findCover(w, s, close, { c: s, R: 17, hx, hz, toward: goal, walk: 0.3 });
-        if ((q && toCover(w, s, q, { speed: 5.2, why: "advance", K: 2 })) || spread(w, s, b, [goal], hx, hz, Math.min(11, dist(s, goal) * 0.5))) {
+        if ((q && toCover(w, s, q, { speed: FOOT.bound, why: "advance", K: 2 })) || spread(w, s, b, [goal], hx, hz, Math.min(11, dist(s, goal) * 0.5))) {
           s.act.why = "advance";
           s.act.t = -n * 0.3 - 0.5;
           n++;
@@ -309,7 +308,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
       const key = t ? "sq1" : "sq0";
       if (w.t - (v.setAt ?? 0) <= t * 4 || v[key]) continue;
       v[key] = true;
-      for (const s of squads[t]) if (freeMan(s)) toCover(w, s, findCover(w, s, foes, { c: goal, R: 16, hx, hz }), { speed: 5, K: 2 }) || sendTo(w, s, goal.x + w.rand(-6, 6), goal.z + w.rand(-6, 6), { speed: 5 });
+      for (const s of squads[t]) if (freeMan(s)) toCover(w, s, findCover(w, s, foes, { c: goal, R: 16, hx, hz }), { speed: FOOT.run, K: 2 }) || sendTo(w, s, goal.x + w.rand(-6, 6), goal.z + w.rand(-6, 6), { speed: FOOT.run });
     }
     if (v.sq1 && !moving(us)) {
       v.k = "hold";
@@ -337,7 +336,7 @@ export function thinkInfantry(w: World, b: Battalion, us: Unit[]): void {
     us.forEach((s, i) => {
       if (!freeMan(s)) return;
       const q = findCover(w, s, foes, { c: goal, R: v.R ?? 16, hx: fx, hz: fz, walk: 0.15, anchor: goal });
-      if (toCover(w, s, q, { speed: dist(s, goal) > 30 ? 4 : 3.4, K: 1.5 })) s.act.t = -(i % 6) * 0.25;
+      if (toCover(w, s, q, { speed: dist(s, goal) > 30 ? FOOT.postFar : FOOT.post, K: 1.5 })) s.act.t = -(i % 6) * 0.25;
       else sendTo(w, s, goal.x + w.rand(-5, 5), goal.z + w.rand(-5, 5));
     });
   }
@@ -389,7 +388,7 @@ export function runSoldier(w: World, s: Unit): void {
         s.z = z;
       }
       s.stand = 0;
-    } else if (v.t > 1.9 && !toCover(w, s, findCover(w, s, s.bn.foes, { c: s, R: 12, hx: s.nx, hz: s.nz }), { speed: 5 })) idle(s);
+    } else if (v.t > 1.9 && !toCover(w, s, findCover(w, s, s.bn.foes, { c: s, R: 12, hx: s.nx, hz: s.nz }), { speed: FOOT.run })) idle(s);
     return;
   }
   if (v.k === "throw") {
@@ -416,7 +415,7 @@ export function runSoldier(w: World, s: Unit): void {
       if (s.role !== "medic" && s.bn.units.some((a) => a.role === "medic" && a.up && a.helping < 0 && dist(a, b) < 30)) continue;
       b.helper = s.id;
       s.helping = b.id;
-      if (sendTo(w, s, b.x, b.z, { speed: 5.4, K: 1, why: "save" })) {
+      if (sendTo(w, s, b.x, b.z, { speed: FOOT.save, K: 1, why: "save" })) {
         w.say(s, "Giữ chặt lấy tôi!", 5, 6);
         w.ev.push({ k: "save", id: s.id, x: b.x, z: b.z, side: s.side });
         return;
@@ -437,7 +436,7 @@ export function runSoldier(w: World, s: Unit): void {
       rifle(w, s, 0.6);
       if (w.t > s.lookAt) {
         s.lookAt = w.t + 2;
-        toCover(w, s, findCover(w, s, foes, { c: s, R: 13, hx: s.nx, hz: s.nz }), { speed: 5 });
+        toCover(w, s, findCover(w, s, foes, { c: s, R: 13, hx: s.nx, hz: s.nz }), { speed: FOOT.run });
       }
     }
     return;
@@ -498,7 +497,7 @@ export function runSoldier(w: World, s: Unit): void {
       else if (v.t > 5 && w.t > s.lookAt) {
         s.lookAt = w.t + 7;
         const n = findCover(w, s, foes, { c: s, R: 10, hx: s.nx, hz: s.nz });
-        if (n && n !== c) toCover(w, s, n, { speed: 4.8 });
+        if (n && n !== c) toCover(w, s, n, { speed: FOOT.shift });
       } else v.t = Math.min(v.t, 4.9 + w.rng.next() * 0.3);
     }
     return;
@@ -545,7 +544,7 @@ function giveWay(w: World, s: Unit): boolean {
     // đang nấp hay đứng yên thì phải rời chỗ thật; đang chạy thì giữ nguyên đường, chỉ lách
     if (v.k !== "move") {
       leaveCover(s);
-      s.act = { k: "move", t: 0, path: [[s.x + L.x * (L.need + 0.4) * q, s.z + L.z * (L.need + 0.4) * q]], i: 0, speed: 5.2 };
+      s.act = { k: "move", t: 0, path: [[s.x + L.x * (L.need + 0.4) * q, s.z + L.z * (L.need + 0.4) * q]], i: 0, speed: FOOT.aside };
     }
     s.x = x;
     s.z = z;
@@ -608,7 +607,7 @@ function walk(w: World, s: Unit): void {
     speed *= WIRE_SLOW;
     w.say(s, "Vướng kẽm gai!", 4, 12);
   }
-  s.a = wrap(s.a + clamp(wrap(datan2(dx, dz) - s.a), -7 * DT, 7 * DT));
+  s.a = wrap(s.a + clamp(wrap(datan2(dx, dz) - s.a), -UNITS.inf.turn * DT, UNITS.inf.turn * DT));
   const m = Math.min(d, speed * DT);
   s.x += (dx / d) * m;
   s.z += (dz / d) * m;
@@ -671,8 +670,8 @@ function rescue(w: World, s: Unit): void {
       s.act = { k: "treat", t: 0 };
       return;
     }
-    s.x += (dx / d) * 1.5 * DT;
-    s.z += (dz / d) * 1.5 * DT;
+    s.x += (dx / d) * WOUND.drag * DT;
+    s.z += (dz / d) * WOUND.drag * DT;
     s.a = datan2(-dx, -dz);
     const k = dist(b, s) || 1;
     b.a = headingTo(s, b);
@@ -683,8 +682,8 @@ function rescue(w: World, s: Unit): void {
     return;
   }
   s.a = headingTo(s, b);
-  if (v.t > 3.4) {
-    b.hp = 62;
+  if (v.t > WOUND.treat) {
+    b.hp = WOUND.hp;
     b.act = { k: "getup", t: 0 };
     b.helper = -1;
     s.helping = -1;

@@ -4,9 +4,9 @@
  * Đô đốc nghĩ cho cả hạm đội ở admiral.ts, đổ bộ ở landing.ts.
  */
 import { BOUNTY } from "../content/economy";
-import { GENERALS } from "../content/generals";
-import { HULLS, type HullId, type HullSpec, SHIP_K, SHIP_NAMES, SHIP_TAGS } from "../content/ships";
-import { STRUCTS } from "../content/structures";
+import { GENERALS, TALENT } from "../content/generals";
+import { AIR_NET, BIG_HULL, HULLS, type HullId, type HullSpec, RADAR_WAVE, SHIP_FIX, SHIP_HURT, SHIP_K, SHIP_NAMES, SHIP_SPOT, SHIP_TAGS } from "../content/ships";
+import { SEA_EYE, STRUCTS } from "../content/structures";
 import { COAST_SHELL, FLAK, GUN_VS_TORP, NAVAL_SHELL, NAVAL_SPREAD, SHIP_DECOY, SHIP_WAVE, TORP, WARHEAD } from "../content/weapons";
 import { thinkFleet, thinkSub } from "./admiral";
 import { hurtStruct, working } from "./bases";
@@ -217,7 +217,6 @@ export interface AddShip {
 
 const HULL3 = [-0.85, 0, 1] as const;
 const HULL2 = [-0.8, 0, 0.95] as const;
-const RADAR_WAVE: Record<string, number> = { none: 1, heat: 1, rain: 0.9, storm: 0.7, snow: 0.8, blizzard: 0.36 };
 
 export class Navy {
   readonly ships: Ship[] = [];
@@ -336,27 +335,27 @@ export class Navy {
     return true;
   }
   get radarK(): number {
-    return RADAR_WAVE[this.w.sky.wave] ?? 1;
+    return RADAR_WAVE[this.w.sky.wave];
   }
   private seenBy(f: Side, e: Ship): boolean {
     const { w } = this;
     const loud = w.t < e.loud;
     if (e.deep > 0.5) {
-      if (!loud && Math.abs(e.v) < 0.9) return false;
-      for (const s of this.ships) if (s.side === f && s.hp > 0 && s.H.sonar > 0 && dist(s, e) < s.H.sonar * (loud ? 1.6 : s.H.dives ? 0.8 : 1) && this.wet(s, e)) return true;
+      if (!loud && Math.abs(e.v) < SHIP_SPOT.silent) return false;
+      for (const s of this.ships) if (s.side === f && s.hp > 0 && s.H.sonar > 0 && dist(s, e) < s.H.sonar * (loud ? SHIP_SPOT.loud : s.H.dives ? SHIP_SPOT.subEar : 1) && this.wet(s, e)) return true;
       return false;
     }
     const k = this.radarK;
-    const fired = w.t - e.shotAt < 2 ? 1.35 : 1;
-    for (const s of this.ships) if (s.side === f && s.hp > 0 && dist(s, e) < s.H.radar * k * fired * (s.deep > 0.5 ? 0.7 : 1) && this.los(s, e)) return true;
+    const fired = w.t - e.shotAt < 2 ? SHIP_SPOT.fired : 1;
+    for (const s of this.ships) if (s.side === f && s.hp > 0 && dist(s, e) < s.H.radar * k * fired * (s.deep > 0.5 ? SHIP_SPOT.dived : 1) && this.los(s, e)) return true;
     for (const q of w.eyes) if (q.side === f && q.until > w.t && len(q.x - e.x, q.z - e.z) < q.r + 10) return true;
-    for (const p of w.air.planes) if (p.side === f && p.live && len(p.x - e.x, p.z - e.z) < 95 * k) return true;
+    for (const p of w.air.planes) if (p.side === f && p.live && len(p.x - e.x, p.z - e.z) < SHIP_SPOT.plane * k) return true;
     for (const q of w.structs) {
       if (q.side !== f || q.hp <= 0 || !working(w, q)) continue;
-      const r = q.kind === "coast" ? 210 : q.kind === "radar" ? 230 : q.kind === "port" ? 170 : q.kind === "tower" ? 90 : 0;
+      const r = SEA_EYE[q.kind] ?? 0;
       if (r && dist(q, e) < r * k && this.los(q, e, 30, 8)) return true;
     }
-    for (const u of w.near(f, e.x, e.z, 95 * w.sightK)) if (u.id % 4 === 0 && this.los(u, e, 16)) return true;
+    for (const u of w.near(f, e.x, e.z, SHIP_SPOT.shore * w.sightK)) if (u.id % 4 === 0 && this.los(u, e, 16)) return true;
     return false;
   }
   private look(): void {
@@ -685,7 +684,7 @@ export class Navy {
     s.z = clamp(s.z, 8, w.map.h - 8);
     s.a = wrap(s.a);
     s.stuck = len(s.x - x0, s.z - z0) < 0.08 && s.dest && s.path.length && dist(s, s.dest) > 40 ? s.stuck + DT : 0;
-    const lean = (-s.rud * s.v) / H.speed * (H.L > 20 ? 0.05 : 0.12) + s.flood * 0.12;
+    const lean = (-s.rud * s.v) / H.speed * (H.L > BIG_HULL ? 0.05 : 0.12) + s.flood * 0.12;
     s.list += (lean - s.list) * 0.07;
   }
 
@@ -832,7 +831,7 @@ export class Navy {
     const hz = (P.z - s.z) / d;
     let X = P.x;
     let Z = P.z;
-    let spread = (NAVAL_SPREAD.base + d * NAVAL_SPREAD.per) * (w.sky.wave === "blizzard" || w.sky.wave === "storm" ? NAVAL_SPREAD.storm : 1) * (f && GENERALS[f.general]?.good === "ship" ? 0.86 : 1);
+    let spread = (NAVAL_SPREAD.base + d * NAVAL_SPREAD.per) * (w.sky.wave === "blizzard" || w.sky.wave === "storm" ? NAVAL_SPREAD.storm : 1) * (f && GENERALS[f.general]?.good === "ship" ? TALENT.shipSpread : 1);
     let go = ready;
     if (c && s.target >= 0) {
       const g = f?.sol.id === s.target ? f.sol : null;
@@ -976,20 +975,20 @@ export class Navy {
     s.hitAt = w.t;
     w.ev.push({ k: "shiphit", id: s.id, side: s.side, x: p.x, z: p.z, n: how === "torp" ? 3 : how === "shell" ? 1 : 2, kind: how });
     s.tur.forEach((t, i) => {
-      if (t.dead || Math.abs(s.H.guns[i].z * SHIP_K - l) > 4 || w.rng.next() > dmg * (s.H.L > 20 ? 0.007 : 0.02)) return;
+      if (t.dead || Math.abs(s.H.guns[i].z * SHIP_K - l) > 4 || w.rng.next() > dmg * (s.H.L > BIG_HULL ? SHIP_HURT.turret.big : SHIP_HURT.turret.small)) return;
       t.dead = true;
       this.say(s, `Tháp pháo ${s.H.guns[i].z > 0 ? "mũi" : "đuôi"} hỏng rồi!`, 3, 5);
     });
-    if (l < -s.H.L * 0.6 && w.t > s.jam + 20 && w.rng.next() < dmg * 0.01) {
-      s.jam = w.t + 7;
+    if (l < -s.H.L * 0.6 && w.t > s.jam + SHIP_HURT.rudder.rest && w.rng.next() < dmg * SHIP_HURT.rudder.p) {
+      s.jam = w.t + SHIP_HURT.rudder.time;
       this.say(s, "Kẹt bánh lái!", 5, 6);
     }
-    if (w.rng.next() < dmg * 0.03) s.fire = Math.min(3, s.fire + 1);
+    if (w.rng.next() < dmg * SHIP_HURT.fire.p) s.fire = Math.min(SHIP_HURT.fire.max, s.fire + 1);
     if (how === "torp") {
       s.flood = clamp(s.flood + (n > 0 ? 1 : -1) * (dmg / s.hp0), -1, 1);
-      s.engine = Math.max(0.35, s.engine * (s.H.L > 20 ? 0.9 : 0.66));
-      s.v *= 0.7;
-    } else if (dmg > 11) s.engine = Math.max(0.45, s.engine * 0.95);
+      s.engine = Math.max(SHIP_HURT.torp.min, s.engine * (s.H.L > BIG_HULL ? SHIP_HURT.torp.big : SHIP_HURT.torp.small));
+      s.v *= SHIP_HURT.torp.slow;
+    } else if (dmg > SHIP_HURT.shell.heavy) s.engine = Math.max(SHIP_HURT.shell.min, s.engine * SHIP_HURT.shell.engine);
     if (was >= s.hp0 * 0.45 && s.hp < s.hp0 * 0.45 && s.hp > 0) this.say(s, s.kind === "carrier" ? "Boong cháy lớn! Dập lửa!" : s.kind === "tanker" ? "Khoang dầu bén lửa! Chưa bỏ tàu!" : "Trúng nặng! Giữ lấy tàu!", 5, 9);
     if (s.hp > 0) return;
     if (s.keep) {
@@ -1003,7 +1002,7 @@ export class Navy {
     w.lost[s.side] += s.H.worth;
     if (from >= 0) this.ships[from].kills++;
     if (by >= 0) w.sides[by as Side].money += Math.round(s.H.cost * BOUNTY.ship);
-    w.ev.push({ k: "sink", id: s.id, side: s.side, x: s.x, z: s.z, kind: s.sink, n: s.H.L > 20 ? 2 : 1 });
+    w.ev.push({ k: "sink", id: s.id, side: s.side, x: s.x, z: s.z, kind: s.sink, n: s.H.L > BIG_HULL ? 2 : 1 });
     w.news(s.side, "ship", `${s.H.name} ${s.name} chìm.`, 7, s.x, s.z, s.id);
     if (w.t - (this.known[(1 - s.side) as Side].get(s.id)?.t ?? -99) < 5) w.news((1 - s.side) as Side, "shipkill", `Đã đánh chìm ${s.H.name} ${s.name} của địch.`, 6, s.x, s.z, s.id);
     this.landing.sunk(s);
@@ -1095,7 +1094,7 @@ export class Navy {
         const was = t.foe;
         t.foe = -1;
         for (const e of this.ships) {
-          if (e.side === t.side || e.hp <= 0 || w.peace.has(e.nation) || (e.deep > 0.5 && Math.abs(e.v) < 0.9 && w.t > e.loud)) continue;
+          if (e.side === t.side || e.hp <= 0 || w.peace.has(e.nation) || (e.deep > 0.5 && Math.abs(e.v) < SHIP_SPOT.silent && w.t > e.loud)) continue;
           const d = dist(t, e);
           if (d < TORP.home + e.H.L * 0.5 && d < m && Math.abs(wrap(headingTo(t, e) - t.a)) < (was === e.id ? 1.1 : 0.6)) {
             m = d;
@@ -1240,7 +1239,7 @@ export class Navy {
       if (s.hp <= 0 || !s.H.flak || s.deep > 0.5 || w.peace.has(s.nation)) continue;
       const f = this.fleets[s.fleet];
       // đứng yên làm lưới thì bắn nhanh hơn hẳn: máy ngắm không phải bù chuyển động của tàu
-      const net = f?.order.act === "netAir" && Math.abs(s.v) < 1.2 ? 1.6 : 1;
+      const net = f?.order.act === "netAir" && Math.abs(s.v) < AIR_NET.still ? AIR_NET.rate : 1;
       for (let i = 0; i < s.H.mounts; i++) {
         const z = s.H.L * (i / Math.max(1, s.H.mounts - 1) - 0.5) * 1.1;
         const key = SHIP_KEY + s.id * 8 + i;
@@ -1282,8 +1281,8 @@ export class Navy {
       this.drive(s);
       s.deep = clamp(s.deep + (s.under ? 0.3 : -0.4) * DT, 0, 1);
       if (s.fire > 0) {
-        s.hp = Math.max(1, s.hp - s.fire * 0.3 * DT);
-        s.fire = Math.max(0, s.fire - 0.035 * DT);
+        s.hp = Math.max(1, s.hp - s.fire * SHIP_HURT.fire.burn * DT);
+        s.fire = Math.max(0, s.fire - SHIP_HURT.fire.out * DT);
       }
       this.guns(s);
       if (s.H.waves) this.rockets(s);
@@ -1300,19 +1299,19 @@ export class Navy {
   /** Gần cảng nhà và yên tĩnh: sửa tàu, nạp ngư lôi, tên lửa, mồi. */
   private refit(s: Ship): void {
     const { w } = this;
-    s.engine = Math.min(1, s.engine + 0.002);
-    if (w.t - s.hitAt < 12 || Math.abs(s.v) > 3) return;
+    s.engine = Math.min(1, s.engine + SHIP_FIX.self);
+    if (w.t - s.hitAt < SHIP_FIX.calm || Math.abs(s.v) > 3) return;
     const p = this.port(s.side, s);
-    if (!p || dist(p, s) > 105) return;
-    s.hp = Math.min(s.hp0, s.hp + s.hp0 * 0.011);
-    s.engine = Math.min(1, s.engine + 0.02);
-    s.flood *= 0.96;
+    if (!p || dist(p, s) > SHIP_FIX.range) return;
+    s.hp = Math.min(s.hp0, s.hp + s.hp0 * SHIP_FIX.hp);
+    s.engine = Math.min(1, s.engine + SHIP_FIX.engine);
+    s.flood *= SHIP_FIX.flood;
     const { H } = s;
-    if (w.rng.next() < 0.06) s.tur.find((t) => t.dead && (t.dead = false, true));
-    if (w.rng.next() < 0.07 && s.torps < H.torps) s.torps++;
-    if (w.rng.next() < 0.05 && s.waves < H.waves) s.waves++;
-    if (w.rng.next() < 0.08 && s.pods < H.pods) s.pods++;
-    if (w.rng.next() < 0.08 && s.lures < H.lures) s.lures++;
+    if (w.rng.next() < SHIP_FIX.turret) s.tur.find((t) => t.dead && (t.dead = false, true));
+    if (w.rng.next() < SHIP_FIX.torps && s.torps < H.torps) s.torps++;
+    if (w.rng.next() < SHIP_FIX.waves && s.waves < H.waves) s.waves++;
+    if (w.rng.next() < SHIP_FIX.pods && s.pods < H.pods) s.pods++;
+    if (w.rng.next() < SHIP_FIX.lures && s.lures < H.lures) s.lures++;
   }
   /** Cảng gần nhất còn dùng được: của ta, hoặc của nước cho mượn cảng. */
   port(side: Side, p: P2): { x: number; z: number; name: string } | null {

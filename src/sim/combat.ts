@@ -1,5 +1,6 @@
 /** BẮN, NỔ, PHÁ: mọi thứ gây sát thương đều đi qua đây. Chỗ đạn rơi quyết ngay lúc bắn, nên hình bay luôn khớp kết quả. */
-import { UNITS } from "../content/units";
+import { FX_TIME, MORALE } from "../content/effects";
+import { RIDE_OUT, UNITS, WOUND, WRECK } from "../content/units";
 import { ARMOR, AT_MISSILE, AUTO, AUTOCANNON, EXPLOSION, type Face, FALLOFF, HIDE, ROCKET, SHELL, SMOKE, TANK_GUN, THIN_SKIN } from "../content/weapons";
 import { clamp, dcos, dist, headingTo, type P2 } from "./fmath";
 import { bermStops, hurtWorks } from "./engineer";
@@ -119,8 +120,8 @@ export function explode(w: World, x: number, z: number, R: number, men: number, 
       const k = clamp(1.25 - d / R, 0, 1);
       if (cars && by && by.side !== u.side) {
         // bị pháo nã thì nản, kể cả khi mất ít quân
-        u.bn.morale -= (bomb === 1 ? 5 : 1.6) / u.bn.full;
-        if (k > 0.2) u.bn.shakenUntil = w.t + 20;
+        u.bn.morale -= (bomb === 1 ? MORALE.bomb : MORALE.shell) / u.bn.full;
+        if (k > 0.2) u.bn.shakenUntil = w.t + FX_TIME.shaken;
         u.bn.div.shelledAt = w.t;
       }
       if (u.vehicle) {
@@ -170,14 +171,14 @@ export function hurtVehicle(w: World, e: Unit, dmg: number, by: Unit | null, fac
     e.hitBy = by.id;
     if (face === "side" || face === "rear") {
       e.flankAt = w.t;
-      e.bn.morale -= face === "rear" ? 6 : 3;
+      e.bn.morale -= face === "rear" ? MORALE.rear : MORALE.side;
     }
     const k = w.known[e.side].get(by.id);
     if (!k || w.t - k.t > 3) w.learn(e.side, by, 3);
   }
   if (e.hp > 0) return;
   e.hp = 0;
-  e.bn.morale -= 100 / e.bn.full;
+  e.bn.morale -= MORALE.car / e.bn.full;
   w.lost[e.side] += UNITS[e.kind].worth;
   if (w.load && e.side !== w.load.side) w.load.cars++;
   if (by) by.kills++;
@@ -191,9 +192,9 @@ export function hurtVehicle(w: World, e: Unit, dmg: number, by: Unit | null, fac
       s.ride = -1;
       s.x = clamp(e.x + w.rand(-3, 3), 4, w.map.w - 4);
       s.z = clamp(e.z + w.rand(-3, 3), 4, w.map.h - 4);
-      hurtMan(w, s, w.rand(20, 130), by);
+      hurtMan(w, s, w.rand(RIDE_OUT[0], RIDE_OUT[1]), by);
     }
-  explode(w, e.x, e.z, 2.6, 30, null);
+  explode(w, e.x, e.z, WRECK.r, WRECK.men, null);
   const mate = e.bn.units.find((a) => a.hp > 0);
   if (mate && by && e.kind === "tank") w.say(mate, face === "side" || face === "rear" ? "Mất một xe, địch ở bên sườn!" : "Mất một xe rồi!", 4);
 }
@@ -219,20 +220,20 @@ export function hurtMan(w: World, s: Unit, dmg: number, by: Unit | null): void {
   if (by && !w.known[s.side].has(by.id)) w.learn(s.side, by, 4);
   if (s.hp > 0) return;
   leaveCover(s);
-  s.bn.morale -= 115 / s.bn.full;
+  s.bn.morale -= MORALE.man / s.bn.full;
   if (w.load && s.side !== w.load.side) w.load.men++;
   if (s.helping >= 0) {
     w.units[s.helping].helper = -1;
     s.helping = -1;
   }
   if (by) by.kills++;
-  if (s.downed || w.rng.next() < 0.45 || dmg > 60) {
+  if (s.downed || w.rng.next() < WOUND.dead || dmg > WOUND.overkill) {
     die(w, s);
     return;
   }
   s.downed = true;
   s.hp = 1;
-  s.bleed = 42;
+  s.bleed = WOUND.bleed;
   s.helper = -1;
   s.act = { k: "down", t: 0 };
   w.ev.push({ k: "down", id: s.id, x: s.x, z: s.z, side: s.side });

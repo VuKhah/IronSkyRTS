@@ -1,5 +1,5 @@
-/** Gom mọi hiệu ứng đang tác động lên một tiểu đoàn, mỗi giây một lần. Trần +80%, sàn -50% cho hỏa lực. */
-import { EFFECTS, type Effect, type EffectId, GROUP_FX, type GroupFx } from "../content/effects";
+/** Gom mọi hiệu ứng đang tác động lên một tiểu đoàn, mỗi giây một lần. */
+import { BURN_R, EFFECTS, type Effect, type EffectId, FX_SCALE, FX_TIME, GROUP_FX, type GroupFx, LIMIT, MORALE } from "../content/effects";
 import { GENERALS, type GeneralSpec, type Skill } from "../content/generals";
 import { REP } from "../content/rules";
 import type { Tag } from "../content/tags";
@@ -17,7 +17,7 @@ export function shield(tags: readonly Tag[], still = false): number {
     const e: GroupFx | undefined = GROUP_FX[t];
     if (e && (!e.still || still)) g += e.guard ?? 0;
   }
-  return clamp(g, 0.4, 2);
+  return clamp(g, LIMIT.guard[0], LIMIT.guard[1]);
 }
 
 export function weigh(w: World, b: Battalion): void {
@@ -68,9 +68,9 @@ export function weigh(w: World, b: Battalion): void {
   const on = (id: EffectId, k = 1): void => {
     const e: Effect = EFFECTS[id];
     let m = k * (S.scale[id] ?? 1);
-    if (winterMan && e.tag === "mùa đông") m *= 0.5;
-    if (grit && (id === "noAmmo" || id === "noFuel")) m *= 0.5;
-    if (S.energy && id === "noFuel") m *= 0.85;
+    if (winterMan && e.tag === "mùa đông") m *= FX_SCALE.winterMan;
+    if (grit && (id === "noAmmo" || id === "noFuel")) m *= FX_SCALE.grit;
+    if (S.energy && id === "noFuel") m *= FX_SCALE.energy;
     add(e, m);
   };
   // nhóm quân
@@ -85,14 +85,14 @@ export function weigh(w: World, b: Battalion): void {
   if (S.pack === "garrison" && w.provs[w.map.provAt(b.c.x, b.c.z)]?.owner === b.side) on("packGarrison");
   const skill = SKILL_OF[b.kind];
   const has = (k: Skill): number => (G?.good === k || H?.good === k ? 1 : 0) - (G?.bad === k || H?.bad === k ? 1 : 0);
-  const s = has(skill) + (w.t - d.landedAt < 90 ? has("landing") : 0);
+  const s = has(skill) + (w.t - d.landedAt < FX_TIME.landed ? has("landing") : 0);
   if (d.parent >= 0) on("detached");
   else if (s > 0) on("good");
   else if (s < 0) on("bad");
   if (d.style > 0) on("styleOn");
   else if (d.style < 0) on("styleOff");
-  if (w.t - d.headDeadAt < 45) on("headless");
-  if (w.t - d.leaderAt < 60) on("newLeader");
+  if (w.t - d.headDeadAt < FX_TIME.headless) on("headless");
+  if (w.t - d.leaderAt < FX_TIME.newLeader) on("newLeader");
   // nơi đứng
   if (town > n / 2) on(car ? "carTown" : "infTown");
   else if (woods > n / 2) on(car ? "carWoods" : "infWoods");
@@ -102,18 +102,18 @@ export function weigh(w: World, b: Battalion): void {
   b.wading = wade;
   if (wade === 1) on("ferry");
   else if (wade === 2) on("raft");
-  else if (w.t - b.wadedAt < 10) on("scattered");
+  else if (w.t - b.wadedAt < FX_TIME.scattered) on("scattered");
   const P = w.provs[w.map.provAt(b.c.x, b.c.z)];
-  if (P && P.burnUntil > w.t && dist(P, b.c) < 70) on("burning");
+  if (P && P.burnUntil > w.t && dist(P, b.c) < BURN_R) on("burning");
   // trời
   if (T.night) on(car ? "night" : "nightInf");
-  if (T.wave === "rain") on("rain", car ? 1 : 0.5);
-  else if (T.wave === "storm") on("storm", car ? 1 : 0.6);
+  if (T.wave === "rain") on("rain", car ? 1 : FX_SCALE.infRain);
+  else if (T.wave === "storm") on("storm", car ? 1 : FX_SCALE.infStorm);
   else if (T.wave === "heat" && !woods && !town) on("heat");
-  else if (T.wave === "snow") on("snow", car ? 1 : 0.6);
+  else if (T.wave === "snow") on("snow", car ? 1 : FX_SCALE.infSnow);
   else if (T.wave === "blizzard") on("blizzard");
   if (T.winter) {
-    on("cold", T.season === "bitter" ? 1.6 : 1);
+    on("cold", T.season === "bitter" ? FX_SCALE.bitter : 1);
     if (d.sup.fuel <= 0) on("coldNoFuel");
     if (d.sup.food <= 0) on("coldNoFood");
   }
@@ -124,8 +124,8 @@ export function weigh(w: World, b: Battalion): void {
   else on("fed");
   // tinh thần
   if (b.routed > w.t) on("rout");
-  else if (b.morale < 30) on("waver");
-  else if (b.morale < 60) on("shaky");
+  else if (b.morale < MORALE.waver) on("waver");
+  else if (b.morale < MORALE.shaky) on("shaky");
   if (b.task.stand) on("lastStand");
   if (w.t < b.shakenUntil) on("shaken");
   if (w.t < b.exposedUntil) on("exposed");
@@ -135,15 +135,15 @@ export function weigh(w: World, b: Battalion): void {
   else if (S.rep < REP.tyrant) on("tyrant");
   if (S.skyUntil > w.t) on("skyOurs");
 
-  b.atk = 1 + clamp(atk, -0.5, S.rep < 0 ? 1.1 : 0.8);
-  b.guard = clamp(1 + guard, 0.4, 2);
-  b.pace = clamp(1 + pace, 0.3, 1.5);
+  b.atk = 1 + clamp(atk, LIMIT.atk[0], S.rep < 0 ? LIMIT.outcast : LIMIT.atk[1]);
+  b.guard = clamp(1 + guard, LIMIT.guard[0], LIMIT.guard[1]);
+  b.pace = clamp(1 + pace, LIMIT.pace[0], LIMIT.pace[1]);
   b.notes = why.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 8);
   // tinh thần hồi khi yên, tụt khi bạn bên cạnh bỏ chạy
   let hitAt = -99;
   for (const u of b.units) if (u.hitAt > hitAt) hitAt = u.hitAt;
-  const top = d.sup.food <= 0 ? 60 : 100;
-  if (w.t - hitAt > 10 && b.routed < w.t) b.morale += 1.1 + Math.max(0, calm);
-  if (calm < 0) b.morale += b.morale > 35 ? calm : 0;
+  const top = d.sup.food <= 0 ? MORALE.hungry : 100;
+  if (w.t - hitAt > MORALE.healAfter && b.routed < w.t) b.morale += MORALE.heal + Math.max(0, calm);
+  if (calm < 0) b.morale += b.morale > MORALE.floor ? calm : 0;
   b.morale = clamp(b.morale, b.task.stand ? 1 : 0, Math.max(top, 1));
 }

@@ -23,9 +23,9 @@ export const AUTOCANNON = { front: 2.2, side: 6, rear: 12 } as const;
 export const AUTO = { v: 180, reload: 0.42, range: 40, hit: 0.82, hitMoving: 0.6, r: 1.4, men: 16 } as const;
 
 // ---------- súng bắn lính ----------
-/** Súng máy trên xe. hit: trúng mỗi loạt, pin: làm lính quanh đó cúi xuống bao nhiêu. */
+/** Súng máy trên xe (tầm của xe chỉ huy: units.ts). hit: trúng mỗi loạt, pin: làm lính quanh đó cúi xuống bao nhiêu. */
 export const CAR_MG = {
-  range: 44, rangeHq: 36, dmg: 30,
+  range: 44, dmg: 30,
   ifv: { reload: 0.22, hit: 0.075, pin: 0.13 },
   other: { reload: 0.3, hit: 0.05, pin: 0.1 }
 } as const;

@@ -1,6 +1,6 @@
 /** CÔNG TRÌNH: máu, sập, tự sửa, mắt canh, pháo phòng thủ, và việc quân bộ bắn phá công trình địch. */
 import { STOCK_MAX, STOCK_START } from "../content/economy";
-import { STRUCT_TAGS, STRUCTS } from "../content/structures";
+import { STORE_BLOW, STRUCT_FIX, STRUCT_GUNS, STRUCT_SEEN, STRUCT_TAGS, STRUCT_TAKEN, STRUCTS } from "../content/structures";
 import { UNITS } from "../content/units";
 import { EXPLOSION, NO_AMMO, SIEGE } from "../content/weapons";
 import { clamp, datan2, dcos, dsin, headingTo, len, segDist, wrap } from "./fmath";
@@ -49,7 +49,7 @@ export interface Struct {
   /** ban đêm có sáng đèn không */
   lamp?: boolean;
 }
-const GUNS: Partial<Record<StructKind, { range: number; reload: number }>> = { tower: { range: 68, reload: 4 }, coast: { range: 120, reload: 9 } };
+const GUNS: Partial<Record<StructKind, { range: number; reload: number }>> = STRUCT_GUNS;
 
 /** Bến tàu, pháo bờ quay ra biển; ga nằm dọc theo đường ray; còn lại quay mặt về phía người xem. */
 function facing(w: World, d: StructDef): number {
@@ -114,7 +114,7 @@ export function hurtStruct(w: World, s: Struct, dmg: number, by: Side | -1): voi
   if (STRUCTS[s.kind].gone) s.gone = true;
   w.hurtBy[s.i] = by;
   w.ev.push({ k: "structdown", id: s.i, x: s.x, z: s.z, side: s.side < 0 ? undefined : (s.side as Side), kind: s.kind, text: s.name, pri: 6 });
-  if (s.kind === "fuel" || s.kind === "arsenal") explode(w, s.x, s.z, 16, 160, null, 60);
+  if (s.kind === "fuel" || s.kind === "arsenal") explode(w, s.x, s.z, STORE_BLOW.r, STORE_BLOW.men, null, STORE_BLOW.cars);
   w.onStructDown?.(s, by);
 }
 
@@ -125,9 +125,9 @@ export function takeStructs(w: World, prov: number, side: Side, nation: Nation):
     s.side = side;
     s.nation = nation;
     s.seen = [0, 0];
-    s.offUntil = w.t + 25;
+    s.offUntil = w.t + STRUCT_TAKEN.off;
     s.target = -1;
-    s.stock = [s.stock[0] * 0.5, s.stock[1] * 0.5, s.stock[2] * 0.5, s.stock[3] * 0.5];
+    s.stock = [s.stock[0] * STRUCT_TAKEN.keep, s.stock[1] * STRUCT_TAKEN.keep, s.stock[2] * STRUCT_TAKEN.keep, s.stock[3] * STRUCT_TAKEN.keep];
   }
 }
 
@@ -198,7 +198,7 @@ function guns(w: World, s: Struct): void {
   }
   s.target = e ? e.id : -1;
   // pháo bờ: tàu trong tầm thì bắn tàu trước
-  const ship = s.kind === "coast" ? w.navy?.coastTarget(s, 190) : null;
+  const ship = s.kind === "coast" ? w.navy?.coastTarget(s, STRUCT_GUNS.coast.sea) : null;
   if (ship) {
     s.target = -1;
     const g = headingTo(s, ship);
@@ -217,18 +217,18 @@ function guns(w: World, s: Struct): void {
   const d = len(e.x - s.x, e.z - s.z);
   if (s.kind === "coast") {
     for (const o of [-1, 1]) {
-      const x = clamp(e.x + w.rand(-7, 7), 3, w.map.w - 3);
-      const z = clamp(e.z + w.rand(-7, 7) + o * 2, 3, w.map.h - 3);
+      const x = clamp(e.x + w.rand(-STRUCT_GUNS.coast.wild, STRUCT_GUNS.coast.wild), 3, w.map.w - 3);
+      const z = clamp(e.z + w.rand(-STRUCT_GUNS.coast.wild, STRUCT_GUNS.coast.wild) + o * 2, 3, w.map.h - 3);
       w.rounds.push({ id: ++w.roundId, x, z, x0: s.x, z0: s.z, t: 0, fly: 1 + d / 150, kind: "naval", side: s.side as Side, from: -1, load: null });
     }
     w.ev.push({ k: "coastgun", id: s.i, x: s.x, z: s.z, side: s.side as Side, tx: e.x, tz: e.z });
     return;
   }
-  const hit = w.rng.next() < (e.vehicle ? 0.8 : 0.5) * (w.night ? 0.85 : 1) && w.sees(s.x, s.z, 5, e.x, e.z, e.vehicle ? 2 : 1, 14);
+  const hit = w.rng.next() < (e.vehicle ? STRUCT_GUNS.tower.car : STRUCT_GUNS.tower.man) * (w.night ? STRUCT_GUNS.tower.night : 1) && w.sees(s.x, s.z, 5, e.x, e.z, e.vehicle ? 2 : 1, 14);
   w.ev.push({ k: "towergun", id: s.i, x: s.x, z: s.z, side: s.side as Side, tx: e.x + (hit ? 0 : w.rand(-3, 3)), tz: e.z + (hit ? 0 : w.rand(-3, 3)), ok: hit });
   if (hit) {
-    if (e.vehicle) hurtVehicle(w, e, 24, null, "front");
-    else explode(w, e.x, e.z, 2.6, 60, null);
+    if (e.vehicle) hurtVehicle(w, e, STRUCT_GUNS.tower.dmg, null, "front");
+    else explode(w, e.x, e.z, STRUCT_GUNS.tower.r, STRUCT_GUNS.tower.men, null);
   }
 }
 
@@ -244,9 +244,9 @@ export function tickBases(w: World): void {
         if (R > 0) for (const e of w.near((1 - s.side) as Side, s.x, s.z, R)) if (w.hostile({ side: s.side as Side, nation: s.nation }, e) && w.sees(s.x, s.z, STRUCTS[s.kind].h + 3, e.x, e.z, e.vehicle ? 2.1 : 1.4, 11)) w.learn(s.side as Side, e);
       }
       // tự sửa khi yên
-      if (!s.gone && s.side >= 0 && w.t - s.hitAt > (s.hp <= 0 ? 25 : 10) && s.hp < s.hp0) {
-        s.hp = Math.min(s.hp0, s.hp + s.hp0 * 0.005 * (w.sides[s.side as Side].energy ? 1.5 : 1));
-        if (!s.ok && s.built >= 1 && s.hp > s.hp0 * 0.35) {
+      if (!s.gone && s.side >= 0 && w.t - s.hitAt > (s.hp <= 0 ? STRUCT_FIX.calmDown : STRUCT_FIX.calm) && s.hp < s.hp0) {
+        s.hp = Math.min(s.hp0, s.hp + s.hp0 * STRUCT_FIX.rate * (w.sides[s.side as Side].energy ? STRUCT_FIX.energy : 1));
+        if (!s.ok && s.built >= 1 && s.hp > s.hp0 * STRUCT_FIX.back) {
           s.ok = true;
           w.ev.push({ k: "structup", id: s.i, x: s.x, z: s.z, side: s.side as Side, text: s.name });
         }
@@ -255,7 +255,7 @@ export function tickBases(w: World): void {
     // quân đối phương nhìn thấy công trình
     for (const side of [0, 1] as const) {
       if (s.side === side || s.seen[side] >= 0 || (w.tick / 5 + s.i) % 4 !== 0) continue;
-      for (const u of w.near(side, s.x, s.z, 62 * w.sightK)) {
+      for (const u of w.near(side, s.x, s.z, STRUCT_SEEN * w.sightK)) {
         if (!w.map.clear(u.x, u.z, u.vehicle ? 2.3 : 1.7, s.x, s.z, STRUCTS[s.kind].h + 1, 18)) continue;
         s.seen[side] = w.t;
         w.ev.push({ k: "found", id: s.i, x: s.x, z: s.z, side, kind: s.kind, text: s.name, pri: 4 });

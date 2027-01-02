@@ -5,6 +5,7 @@
  *   kẽm  : dây thép gai trước hào, làm chậm bộ binh; xe tăng cán qua thì đứt.
  * Đất được đắp THẬT vào bản đồ độ cao nên tầm nhìn, đường đạn, chỗ nấp tự đúng theo. Bom phá công sự nhanh nhất, rocket gần như vô ích.
  */
+import { FOOT } from "../content/units";
 import { BERM, WORK_HP, WORK_ROT, WORKS } from "../content/works";
 import { clamp, datan2, dcos, dexp, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { leaveCover } from "./combat";
@@ -207,7 +208,7 @@ export function buildWorks(w: World, b: Battalion, us: Unit[], foes: readonly In
       const q = spotFor(C, k);
       const s = free.reduce((a, c) => (dist(a, q) < dist(c, q) ? a : c));
       if (dist(s, q) > 62) break;
-      if (sendTo(w, s, q.x, q.z, { speed: 4.2, why: "dig", K: 0 })) {
+      if (sendTo(w, s, q.x, q.z, { speed: FOOT.dig, why: "dig", K: 0 })) {
         s.work = C.id;
         s.workSlot = k;
         free.splice(free.indexOf(s), 1);
@@ -222,7 +223,7 @@ export function dropShovels(w: World, b: Battalion, us: Unit[], foes: readonly I
       s.work = -1;
       s.act = { k: "idle", t: 0 };
       n++;
-      if (foes.length) toCover(w, s, findCover(w, s, foes, { c: s, R: 14, hx: b.task.hx, hz: b.task.hz }), { speed: 5.4 });
+      if (foes.length) toCover(w, s, findCover(w, s, foes, { c: s, R: 14, hx: b.task.hx, hz: b.task.hz }), { speed: FOOT.scram });
     }
   if (n && foes.length) w.say(us[0], "Địch tới! Bỏ xẻng, vào vị trí!", 5, 8);
 }
@@ -287,7 +288,7 @@ function finish(w: World, C: Work): void {
       const s = free.reduce((a, q) => (dist(a, c) < dist(q, c) ? a : q));
       if (dist(s, c) > 26) break;
       free.splice(free.indexOf(s), 1);
-      toCover(w, s, c, { speed: 3.6 });
+      toCover(w, s, c, { speed: FOOT.calm });
     }
     w.say(crew[0] ?? w.alive(b)[0], "Hào xong! Vào vị trí!", 5, 6);
   } else if (C.kind === "berm") {

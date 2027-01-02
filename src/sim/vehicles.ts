@@ -3,7 +3,8 @@
  * Tiểu đoàn trưởng: chọn thế đất, một xe nhảy lên thì hai xe đứng bắn che, bị ép thì lùi từng xe.
  * Từng xe: tìm chỗ thấy địch mà thân xe khuất sau gờ đất, nhô lên bắn rồi thụt xuống nạp đạn, luôn quay giáp trước về phía địch.
  */
-import { UNITS } from "../content/units";
+import { MORALE } from "../content/effects";
+import { CAR_FIX, CAR_FLEE, CRUSH, UNITS } from "../content/units";
 import { AT_MISSILE, AUTO, CAR_MG, LYNX_AT, NO_AMMO, TANK_GUN } from "../content/weapons";
 import { centerOf, clamp, datan2, dcos, dist, dsin, headingTo, len, type P2, wrap } from "./fmath";
 import { die, leaveCover, shoot, strafe } from "./combat";
@@ -133,11 +134,11 @@ export function findSpot(w: World, u: Unit, o: SpotOpts): Spot | null {
   return best;
 }
 
-/** Tan hàng: bỏ chạy về phía nhà, 45 giây sau mới gom lại được. */
+/** Tan hàng: bỏ chạy về phía nhà, một lúc sau mới gom lại được. */
 function rout(w: World, b: Battalion, us: Unit[]): boolean {
   if (b.morale <= 0 && b.routed < w.t && !b.task.stand) {
-    b.routed = w.t + 45;
-    b.morale = 5;
+    b.routed = w.t + MORALE.rout;
+    b.morale = MORALE.routLeft;
     w.ev.push({ k: "rout", side: b.side, x: b.c.x, z: b.c.z, id: b.id, text: `${b.div.name}: ${b.name} tan hàng`, pri: 6 });
     const foes = w.foes(b.side, b.c.x, b.c.z, 90, 14);
     const e = foes.length ? centerOf(foes) : { x: b.c.x + b.task.hx * 30, z: b.c.z + b.task.hz * 30 };
@@ -145,13 +146,13 @@ function rout(w: World, b: Battalion, us: Unit[]): boolean {
     for (const u of us) {
       const p = w.map.snap(0, u.x + ((b.c.x - e.x) / d) * 80 + w.rand(-10, 10), u.z + ((b.c.z - e.z) / d) * 80 + w.rand(-10, 10));
       w.popSmoke(u, foes);
-      driveTo(w, u, p.x, p.z, { K: 3, speed: 1.1 });
+      driveTo(w, u, p.x, p.z, { K: 3, speed: CAR_FLEE });
     }
   }
   if (b.routed > w.t) return true;
   if (b.routed > 0) {
     b.routed = 0;
-    b.morale = Math.max(b.morale, 40);
+    b.morale = Math.max(b.morale, MORALE.rally);
     b.task.set = false;
     b.task.started = false;
     w.ev.push({ k: "rally", side: b.side, x: b.c.x, z: b.c.z, id: b.id, text: `${b.name} đã gom lại` });
@@ -177,7 +178,7 @@ export function thinkArmor(w: World, b: Battalion, us: Unit[]): void {
   const { hx, hz } = v;
   // xe trọng thương tự lui ra sau, xe khác ở lại che
   for (const u of us)
-    if (u.hp < u.hp0 * 0.36 && !u.hurt && v.k !== "charge" && us.length > 1 && foes.length) {
+    if (u.hp < u.hp0 * CAR_FIX.at && !u.hurt && v.k !== "charge" && us.length > 1 && foes.length) {
       u.hurt = w.t;
       const e = centerOf(foes);
       const d = dist(u, e) || 1;
@@ -512,7 +513,7 @@ export function runVehicle(w: World, u: Unit): void {
   if (!quiet && w.t > u.mgAt && w.t > b.routed) {
     let q: Unit | null = null;
     const G = u.kind === "ifv" ? CAR_MG.ifv : CAR_MG.other;
-    let qd: number = u.kind === "hq" ? CAR_MG.rangeHq : CAR_MG.range;
+    let qd: number = u.kind === "hq" ? S.range : CAR_MG.range;
     for (const id of u.seen) {
       const a = w.units[id];
       if (a.vehicle || !a.up) continue;
@@ -547,9 +548,9 @@ export function runVehicle(w: World, u: Unit): void {
   const threat = w.t - u.hitAt < 5 && u.hitBy >= 0 ? w.units[u.hitBy] : e;
   if (threat?.vehicle) g = headingTo(u, threat);
   settle(u, g);
-  if (u.hurt && w.t - u.hitAt > 7) {
-    u.hp = Math.min(u.hp0 * 0.62, u.hp + 1.6 * DT);
-    if (u.hp >= u.hp0 * 0.6) {
+  if (u.hurt && w.t - u.hitAt > CAR_FIX.calm) {
+    u.hp = Math.min(u.hp0 * CAR_FIX.to, u.hp + CAR_FIX.rate * DT);
+    if (u.hp >= u.hp0 * CAR_FIX.back) {
       u.hurt = 0;
       w.say(u, "Sửa xong, trở lại hàng!", 3);
     }
@@ -681,8 +682,6 @@ export function steer(w: World, u: Unit, tx: number, tz: number, vmax: number, r
 /** nửa bề ngang, nửa chiều dài thân xe, đã cộng vai người */
 const HALF_W = 1.75;
 const HALF_L = 2.9;
-/** Từ tốc độ này xe cán được người. */
-const CRUSH = 2.2;
 /** Dưới hào, dưới hố thì xe chạy qua trên đầu. */
 const dugIn = (s: Unit): boolean => !!s.cover && (!!s.cover.hole || s.cover.work !== undefined) && s.act.k === "cover";
 

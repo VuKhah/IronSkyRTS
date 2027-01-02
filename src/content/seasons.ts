@@ -37,3 +37,20 @@ export const WAVE_FLY: Record<Wave, number> = { none: 1, heat: 1, rain: 0.7, sto
 export const DAY_PARTS = [40, 5, 40, 5] as const;
 export const DAY_LONG = 90;
 export const SEASON_DAYS = 5;
+/** ban đêm tầm nhìn còn bao nhiêu phần (nhân với thời tiết) */
+export const NIGHT_SIGHT = 0.62;
+/** dự báo báo trước mấy giây */
+export const FORECAST = 30;
+/** giây đầu tiên của ván rơi vào đâu trong ngày, và đợt thời tiết đầu tới sau từ bao nhiêu tới bao nhiêu giây */
+export const DAY_START = 6;
+export const FIRST_WAVE = [40, 110] as const;
+/**
+ * Sét khi giông bão. every: cách nhau từ bao nhiêu tới bao nhiêu giây. warn: báo trước. radar: xác suất nhắm vào một ra đa. unit: số ngẫu nhiên dưới mức này (trừ phần ra đa) thì rơi quanh một đơn vị, còn lại rơi bừa.
+ * r, men, cars: vòng nổ, sát thương. off: ra đa và nhà máy điện trong vòng r tắt time giây. Không rơi gần Tòa Tư Lệnh trong vòng safe.
+ */
+export const BOLT = { every: [14, 30], warn: 5, radar: 0.2, unit: 0.55, safe: 40, r: 7, men: 55, cars: 38, off: { r: 22, time: 20 } } as const;
+/**
+ * Lốc xoáy, chỉ ở bản đồ có biển. first: cơn đầu hình thành trong khoảng này. every: cơn sau cách bao lâu. warn: báo trước. last: tan sau mấy giây kể từ lúc hình thành (trên đất liền tan nhanh gấp đôi). speed: đi mỗi giây.
+ * r: cuốn quân trong vòng. wood: san rừng trong vòng. Mỗi giây trong lốc mất hit phần máu (không xuống dưới floor) và calm tinh thần (chia cho số người).
+ */
+export const TWISTER = { first: [200, 460], every: 420, warn: 30, last: 100, speed: 6, r: 13, wood: 9, hit: 0.06, floor: 0.35, calm: 4 } as const;

@@ -1,4 +1,6 @@
 /** GIAO DIỆN TRONG TRẬN. Thanh tình hình và cột mục luôn thấy; mỗi mục mở một ô nhỏ, mở nhiều ô cùng lúc được. Tin tìm đến người chơi, tờ trình là thứ duy nhất màu giấy sáng. */
+import { TRUCK_REACH } from "../content/economy";
+import { FLAK, RADAR_REACH } from "../content/weapons";
 import { LEAD_SHARE, LEAD_TIME, PORT_TIME } from "../content/rules";
 import { NUKE, ORBITAL } from "../content/strategic";
 import { ABILITIES, type AbilityId } from "../content/abilities";
@@ -6,7 +8,7 @@ import { DIVISIONS } from "../content/divisions";
 import { GENERAL_COST, GENERALS, PLAN_NAME } from "../content/generals";
 import { nameOf, PEOPLE } from "../content/people";
 import { SEASONS, WAVE_ABOUT, WAVE_NAME } from "../content/seasons";
-import { STRUCTS } from "../content/structures";
+import { STRUCT_GUNS, STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
 import type { Aim as AirAim } from "../sim/air";
 import { freeGenerals } from "../sim/army";
@@ -995,7 +997,7 @@ export class Hud {
     const S = STRUCTS[kind];
     if (w.sides[me].money < S.cost!) return this.toast(`Thiếu quân phí: cần ${S.cost}.`);
     this.startAim({
-      text: `Chọn chỗ đặt ${S.name}`, r: Math.max(S.w, S.d) * 0.62, r2: kind === "sam" ? 130 : kind === "flak" ? 54 : kind === "radar" ? 200 : kind === "tower" ? 68 : kind === "coast" ? 120 : kind === "depot" || kind === "station" ? 350 : undefined,
+      text: `Chọn chỗ đặt ${S.name}`, r: Math.max(S.w, S.d) * 0.62, r2: kind === "sam" ? FLAK.sam.sam : kind === "flak" ? FLAK.flak.gun : kind === "radar" ? RADAR_REACH : kind === "tower" || kind === "coast" ? STRUCT_GUNS[kind].range : kind === "depot" || kind === "station" ? TRUCK_REACH : undefined,
       label: (x, z) => whyNotBuild(w, me, kind, x, z) || "Đặt được",
       pick: (x, z) => {
         const no = whyNotBuild(w, me, kind, x, z);

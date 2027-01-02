@@ -1,4 +1,5 @@
 /** ĐỔ BỘ VÀ NHẢY DÙ. Quân lên tàu thật, tàu bị đánh chìm thì mất quân trên đó; nhảy dù thì máy bay chở bị bắn bao nhiêu hụt quân bấy nhiêu. */
+import { CARRY } from "../content/ships";
 import { UNITS } from "../content/units";
 import { clamp, dcos, dist, dsin, headingTo, type P2 } from "./fmath";
 import { orderAttack, orderHold, tell } from "./general";
@@ -10,7 +11,6 @@ import type { World } from "./world";
 
 /** Đang ở trên tàu, trên máy bay: không có mặt trên bàn. */
 export const ABOARD = 1000000;
-const LOAD = 8;
 
 interface Trip {
   d: Division;
@@ -123,7 +123,7 @@ export class Landing {
     const p = n.port(side, d.c)!;
     const from = n.sea.snap(p.x, p.z, 9, 140);
     if (!from || !n.sea.path(from, sea, 6)) return "Không có đường biển tới đó.";
-    this.trips.push({ d, stage: "load", at: w.t + LOAD, beach: { x, z }, sea, ships: [], on: new Map(), lost: 0 });
+    this.trips.push({ d, stage: "load", at: w.t + CARRY.load, beach: { x, z }, sea, ships: [], on: new Map(), lost: 0 });
     d.plan = null;
     d.proposal = null;
     d.away = true;
@@ -140,7 +140,7 @@ export class Landing {
   private board(t: Trip, at: P2): void {
     const { w, n } = this;
     const U = stow(w, t.d);
-    const k = clamp(Math.ceil(U.length / 22), 2, 3);
+    const k = clamp(Math.ceil(U.length / CARRY.perShip), CARRY.minShips, CARRY.maxShips);
     for (let i = 0; i < k; i++) {
       const q = n.sea.snap(at.x + (i - 1) * 32, at.z + (i % 2) * 26, 9, 160) ?? at;
       const s = n.addShip({ side: t.d.side, nation: t.d.nation, kind: "transport", x: q.x, z: q.z, a: headingTo(q, t.sea) });
@@ -253,7 +253,7 @@ export class Landing {
     const q = w.map.snap(1, o.x, o.z, 60);
     const d = addDivision(w, { ...o, x: q.x, z: q.z, template: o.template ?? "para" });
     const U = stow(w, d);
-    const n = Math.max(2, Math.ceil(U.length / 14));
+    const n = Math.max(CARRY.minPlanes, Math.ceil(U.length / CARRY.perPlane));
     const a = headingTo(o.from, q);
     const J: Jump = { d, at: q, planes: [], falling: [], then: () => (o.attack !== undefined ? orderAttack(w, d, o.attack) : undefined, o.then?.(d)) };
     for (let i = 0; i < n; i++) {

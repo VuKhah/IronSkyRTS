@@ -7,7 +7,7 @@
  */
 import { START } from "../content/economy";
 import { PROV_R, PROV_VALUE } from "../content/rules";
-import { UNITS, type UnitKind } from "../content/units";
+import { SQUAD, UNITS, type UnitKind } from "../content/units";
 import { RIFLE, SMOKE } from "../content/weapons";
 import { clamp, dist, type P2, Rng } from "./fmath";
 import type { MapDef, StructKind } from "./mapdef";
@@ -245,10 +245,10 @@ export class World {
     const u = new Unit(this.units.length, k, b.side, b.nation, b, i, p.x, p.z, b.side ? -1.5707963 : 1.5707963, UNITS[k].hp);
     u.reload = this.rand(0, 1);
     u.thinkAt = this.t + this.rand(0, 0.5);
-    u.smoke = k === "tank" ? 2 : 1;
+    u.smoke = UNITS[k].smoke;
     if (k === "inf") {
-      u.role = (["lead", "mg", "at", "medic", "rifle", "at"] as const)[i % 6];
-      u.squad = Math.floor(i / 6);
+      u.role = SQUAD[i % SQUAD.length];
+      u.squad = Math.floor(i / SQUAD.length);
       u.ammo = u.role === "mg" ? RIFLE.mg.mag : RIFLE.mag;
     }
     this.units.push(u);

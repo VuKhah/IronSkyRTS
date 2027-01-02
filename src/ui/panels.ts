@@ -1,4 +1,5 @@
 /** Bảng chi tiết của thứ đang chọn: sư đoàn, không đoàn, hạm đội, công trình, vùng, địch đã thấy. */
+import { MORALE } from "../content/effects";
 import { GENERALS } from "../content/generals";
 import { STRUCTS } from "../content/structures";
 import { UNITS, type UnitKind } from "../content/units";
@@ -76,7 +77,7 @@ export function division(h: Hud, d: Division): HTMLElement[] {
   const quan = col(`m luoi ${splitting ? "dang-tach" : ""}`, L.map((b) => {
     const n = w.alive(b).length;
     const men = b.mate ? w.alive(b.mate).length : 0;
-    const state = !n ? "Đã mất" : b.routed > w.t ? "Đang tan hàng" : b.morale < 30 ? "Dao động" : b.morale < 60 ? "Nao núng" : "Vững tinh thần";
+    const state = !n ? "Đã mất" : b.routed > w.t ? "Đang tan hàng" : b.morale < MORALE.waver ? "Dao động" : b.morale < MORALE.shaky ? "Nao núng" : "Vững tinh thần";
     const t = tile({
       pic: pic(b.kind), c: `${n ? "" : "het"} ${b.routed > w.t ? "chay" : b.hot ? "danh" : ""}`, on: splitting ? h.split!.bns.includes(b.id) : undefined,
       mo: mota(b.name, `${UNITS[b.kind].name}, còn ${n}/${b.full}${men ? `, kèm ${men} lính` : ""}. ${state}.`, { tags: UNITS[b.kind].tags }),

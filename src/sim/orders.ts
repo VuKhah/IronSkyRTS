@@ -2,7 +2,7 @@
 import type { AbilityId } from "../content/abilities";
 import { DIVISIONS } from "../content/divisions";
 import type { Treaty } from "../content/rules";
-import { STRUCTS } from "../content/structures";
+import { BUILD, STRUCTS } from "../content/structures";
 import { changeGeneral, merge, raise, split } from "./army";
 import { addStruct } from "./bases";
 import { dist, len } from "./fmath";
@@ -63,12 +63,12 @@ export function whyNotBuild(w: World, side: Side, kind: StructKind, x: number, z
   const P = w.provs[w.map.provAt(x, z)];
   if (S.home && P?.owner !== side) return "Chỉ xây được trên đất của ta.";
   if (P && w.peace.has(P.nation) && P.owner >= 0) return "Đây là đất nước khác.";
-  if (kind === "station" && !(w.map.def.rails ?? []).some((p) => near(p, x, z) < 12)) return "Ga phải nằm sát đường ray.";
+  if (kind === "station" && !(w.map.def.rails ?? []).some((p) => near(p, x, z) < BUILD.rail)) return "Ga phải nằm sát đường ray.";
   if (kind === "coast" && !shore(w, x, z)) return "Pháo bờ phải ở gần biển.";
   if ((kind === "tech" || kind === "energy" || kind === "recon" || kind === "arsenal") && w.structs.some((s) => s.side === side && s.kind === kind && !s.gone)) return "Đã có một nhà như vậy.";
-  for (const s of w.structs) if (!s.gone && Math.abs(s.x - x) < (STRUCTS[s.kind].w + S.w) / 2 + 3 && Math.abs(s.z - z) < (STRUCTS[s.kind].d + S.d) / 2 + 3) return "Vướng công trình khác.";
+  for (const s of w.structs) if (!s.gone && Math.abs(s.x - x) < (STRUCTS[s.kind].w + S.w) / 2 + BUILD.gap && Math.abs(s.z - z) < (STRUCTS[s.kind].d + S.d) / 2 + BUILD.gap) return "Vướng công trình khác.";
   for (const [dx, dz] of [[0, 0], [-S.w / 2, -S.d / 2], [S.w / 2, -S.d / 2], [-S.w / 2, S.d / 2], [S.w / 2, S.d / 2]]) if (!w.map.open(0, x + dx, z + dz)) return "Chỗ này không xây được: nước, nhà hoặc núi.";
-  if (w.foes(side, x, z, 60, 12).length) return "Địch ở quá gần.";
+  if (w.foes(side, x, z, BUILD.foe, 12).length) return "Địch ở quá gần.";
   return "";
 }
 function near(p: readonly [number, number][], x: number, z: number): number {
@@ -85,8 +85,8 @@ function near(p: readonly [number, number][], x: number, z: number): number {
 }
 function shore(w: World, x: number, z: number): boolean {
   for (let k = 0; k < 8; k++) {
-    const dx = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k] * 45;
-    const dz = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k] * 45;
+    const dx = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7][k] * BUILD.shore;
+    const dz = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7][k] * BUILD.shore;
     if (w.map.inside(x + dx, z + dz) && w.map.water[w.map.cell(x + dx, z + dz)] === 3) return true;
   }
   return false;
@@ -220,7 +220,7 @@ export function apply(w: World, side: Side, o: Order): string {
       S.money -= T.cost!;
       S.spent += T.cost!;
       const s = addStruct(w, { id: `xay-${w.structs.length}`, kind: o.kind, x: o.x, z: o.z, side }, 0);
-      w.building.push({ i: s.i, time: T.time ?? 30 });
+      w.building.push({ i: s.i, time: T.time ?? BUILD.time });
       w.ev.push({ k: "build", id: s.i, x: s.x, z: s.z, side, kind: o.kind });
       return "";
     }
@@ -254,7 +254,7 @@ export function tickBuild(w: World): void {
       s.gone = true;
       continue;
     }
-    if (s.side >= 0 && w.near((1 - s.side) as Side, s.x, s.z, 40).length) continue;
+    if (s.side >= 0 && w.near((1 - s.side) as Side, s.x, s.z, BUILD.halt).length) continue;
     s.built = Math.min(1, s.built + 1 / b.time);
     if (s.built < 1) continue;
     s.ok = true;
@@ -263,7 +263,7 @@ export function tickBuild(w: World): void {
     w.news(s.side as Side, "built", `${s.name} đã xây xong.`, 4, s.x, s.z);
     if (s.kind === "station" || s.kind === "depot") {
       let best = -1;
-      let m = 420;
+      let m: number = BUILD.link;
       for (const q of w.structs) {
         if (q === s || q.side !== s.side || q.hp <= 0 || !(q.kind === "hq" || q.kind === "port" || q.kind === "airbase" || q.kind === "station" || q.kind === "depot")) continue;
         const d = dist(q, s);

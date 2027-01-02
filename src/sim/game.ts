@@ -75,7 +75,7 @@ export class Game {
     w.staff = new Staff(w);
     if (setup.sea || setup.map.sea?.length) w.navy = new Navy(w);
     if (setup.diplomacy) w.diplomacy = new Diplomacy(w);
-    w.weather = new Weather(w, setup.seasons, setup.start ?? 6, setup.fronts);
+    w.weather = new Weather(w, setup.seasons, setup.start, setup.fronts);
     for (const s of [0, 1] as const) {
       const b = setup.sides[s].brain;
       if (!b) continue;

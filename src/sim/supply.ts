@@ -2,6 +2,7 @@
  * HẬU CẦN: hàng vào bản đồ qua CỬA (Tổng Hành Dinh, cảng, sân bay), chạy theo ĐOẠN (ray, đường, biển) tới TRẠM, rồi xe tải chở tới sư đoàn.
  * Mọi chuyến đều là một đoàn thật chạy trên bản đồ: bị phục kích, bị ném bom, đứng chờ vì ray đứt. Người chơi không điều chuyến nào; hậu cần tự lo.
  */
+import { JUSTICE_FILL } from "../content/abilities";
 import { AIRDROP, BOUNTY, BRIDGE, CARGO_LEFT, CONVOY_HIT, type ConvoyKind, DIV_TRIP, EAT, HELI_REACH, HQ_STOCK, MISSILE_STOCK, OUTSIDE, RAIL_FIX, REFILL, RIDE_SLOW, RIDES, START, STOCK_MAX, TRUCK_REACH } from "../content/economy";
 import { REP, TYRANT_SUPPLY } from "../content/rules";
 import { type Struct, working } from "./bases";
@@ -419,7 +420,7 @@ export class Supply {
       u.food -= base * EAT.food.rate * (EAT.food.few + men / EAT.food.per) * cold * heat * free;
       u.ammo -= base * (hot ? EAT.ammo.fight : attack ? EAT.ammo.attack : EAT.ammo.hold) * free;
       u.missile -= base * (hot ? EAT.missile.fight : EAT.missile.hold) * free;
-      if (S.justiceUntil > w.t) for (const k of SUPPLY_KEYS) u[k] += 0.1;
+      if (S.justiceUntil > w.t) for (const k of SUPPLY_KEYS) u[k] += JUSTICE_FILL;
       for (const k of SUPPLY_KEYS) {
         const was = u[k];
         u[k] = clamp(u[k], 0, d.supMax);

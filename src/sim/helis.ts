@@ -1,5 +1,6 @@
 /** TRỰC THĂNG CỦA SƯ ĐOÀN: bay sát đất, nấp sau đồi hay rìa rừng, nhô lên bắn vào sườn xe tăng rồi lặn xuống, đổi chỗ. Hai chiếc thay nhau nhô. */
-import { PLANES } from "../content/planes";
+import { HELI } from "../content/planes";
+import { UNITS } from "../content/units";
 import { SMALL_VS_HELI } from "../content/weapons";
 import type { Air } from "./air";
 import { shield } from "./effects";
@@ -11,7 +12,7 @@ import type { Division, Intel, Side, Unit } from "./types";
 import { DT, type World } from "./world";
 
 type HeliState = "park" | "go" | "lurk" | "pop" | "duck" | "back" | "refit" | "fall" | "gone";
-const S = PLANES.heli;
+const S = HELI;
 
 export class Heli implements Flyer {
   y: number;
@@ -23,8 +24,8 @@ export class Heli implements Flyer {
   vx = 0;
   vz = 0;
   state: HeliState = "park";
-  shots = S.shots;
-  flares = S.flares;
+  shots: number = S.shots;
+  flares: number = S.flares;
   until = 0;
   delay = 0;
   tgt = -1;
@@ -87,14 +88,14 @@ export class Helis {
     const { w } = this;
     const { u } = m;
     if (u.hp <= 0) return;
-    dmg *= shield(PLANES.heli.tags);
+    dmg *= shield(HELI.tags);
     u.hp -= dmg;
     if (dmg > 1.6) m.hitAt = w.t;
     if (u.hp > 0) return;
     u.hp = 0;
     m.state = "fall";
     m.fallV = 0;
-    w.lost[u.side] += 1.5;
+    w.lost[u.side] += UNITS.heli.worth;
     w.ev.push({ k: "planedown", id: u.id, x: u.x, z: u.z, y: m.y, side: u.side, kind: "heli" });
   }
   tick(): void {
@@ -129,7 +130,7 @@ export class Helis {
     let t: { p: number; x: number; z: number } | null = null;
     let blocked = false;
     for (let i = 0; i < 16; i++)
-      for (const R of [38, 47]) {
+      for (const R of [38, S.range]) {
         const g = (i * 3.14159265) / 8 + 0.1;
         const x = e.x + dsin(g) * R;
         const z = e.z + dcos(g) * R;
@@ -196,7 +197,7 @@ export class Helis {
       return b;
     };
     const up = L.filter((m) => m.state === "go" || m.state === "lurk" || m.state === "pop" || m.state === "duck");
-    const ready = L.filter((m) => m.state === "park" && m.u.hp > S.hp * 0.6);
+    const ready = L.filter((m) => m.state === "park" && m.u.hp > S.hp * S.ready);
     if (!up.length) {
       // đi theo sư đoàn khi sư đoàn dời chỗ
       for (const m of ready) if (dist(m, this.pad(m)) > 52) (this.route(m, this.pad(m)), (m.state = "back"));
@@ -255,7 +256,7 @@ export class Helis {
     const dx = tx - u.x;
     const dz = tz - u.z;
     const d = len(dx, dz) || 1;
-    const v = Math.min(slow * S.speed * (w.sky.wave === "rain" ? 0.75 : 1), d * 1.15);
+    const v = Math.min(slow * S.speed * (w.sky.wave === "rain" ? S.rain : 1), d * 1.15);
     const ax = clamp((dx / d) * v - m.vx, -19 * DT, 19 * DT);
     const az = clamp((dz / d) * v - m.vz, -19 * DT, 19 * DT);
     m.vx += ax;
@@ -273,7 +274,7 @@ export class Helis {
     m.y += clamp((g + h - m.y) * 2, -quick, quick) * DT;
     const to = look ? datan2(look.x - u.x, look.z - u.z) : s > 2.5 ? datan2(m.vx, m.vz) : u.a;
     const q = wrap(to - u.a);
-    u.a = wrap(u.a + clamp(q, -2.4 * DT, 2.4 * DT));
+    u.a = wrap(u.a + clamp(q, -S.turn * DT, S.turn * DT));
     const fx = dsin(u.a);
     const fz = dcos(u.a);
     m.n += (-((m.vx * fx + m.vz * fz) / 24) * 0.34 - (ax * fx + az * fz) * 0.12 - m.n) * 0.2;
@@ -324,7 +325,7 @@ export class Helis {
       return;
     }
     if (m.state === "refit") {
-      u.hp = Math.min(S.hp, u.hp + (S.hp / 24) * DT);
+      u.hp = Math.min(S.hp, u.hp + (S.hp / S.fix) * DT);
       if (t > m.until) {
         m.state = "park";
         m.shots = S.shots;
@@ -356,7 +357,7 @@ export class Helis {
       if (m.flares > 0) {
         m.flares--;
         w.ev.push({ k: "flare2", id: u.id, x: u.x, z: u.z, y: m.y });
-        if (w.rng.next() < 0.35) {
+        if (w.rng.next() < S.fool) {
           q.fly = null;
           q.aim = { x: u.x, y: m.y + 4, z: u.z };
         }
@@ -367,7 +368,7 @@ export class Helis {
         m.t = t;
       }
     }
-    if (m.state !== "back" && (u.hp < S.hp * 0.42 || m.shots <= 0)) this.back(m);
+    if (m.state !== "back" && (u.hp < S.hp * S.home || m.shots <= 0)) this.back(m);
     const low = t < m.lowT;
     if (m.state === "go" || m.state === "back") {
       let q = m.path[m.pi];
@@ -422,8 +423,8 @@ export class Helis {
       if (u.alt > 9 && w.sees(u.x, u.z, u.alt, v.x, v.z, 1.7, 12)) {
         w.learn(u.side, v);
         m.aim += DT;
-        if (m.aim > 0.8 && Math.abs(wrap(datan2(v.x - u.x, v.z - u.z) - u.a)) < 0.15) {
-          m.next = t + 2;
+        if (m.aim > S.aim && Math.abs(wrap(datan2(v.x - u.x, v.z - u.z) - u.a)) < 0.15) {
+          m.next = t + S.rest;
           m.hits++;
           m.misses = 0;
           this.fire(m, v, 1);

@@ -1,5 +1,5 @@
 /** NGÀY ĐÊM VÀ THỜI TIẾT. Cả ván được bốc sẵn từ seed lúc vào trận, nên dự báo luôn đúng và hai bên chịu như nhau. */
-import { DAY_LONG, DAY_PARTS, SEASON_DAYS, SEASONS, WAVE_NAME, WAVE_SIGHT } from "../content/seasons";
+import { BOLT, DAY_LONG, DAY_PARTS, DAY_START, FIRST_WAVE, FORECAST, NIGHT_SIGHT, SEASON_DAYS, SEASONS, TWISTER, WAVE_NAME, WAVE_SIGHT } from "../content/seasons";
 import { explode } from "./combat";
 import { clamp, dcos, dist, dsin, Rng } from "./fmath";
 import type { Season, Wave } from "./types";
@@ -32,11 +32,11 @@ export class Weather {
   constructor(
     private readonly w: World,
     readonly seasons: readonly Season[],
-    readonly start = 6,
+    readonly start: number = DAY_START,
     fronts?: Front[]
   ) {
     this.rng = new Rng(Math.floor(w.rng.s * 1) ^ 0x51ab37);
-    this.twistAt = 200 + this.rng.next() * 260;
+    this.twistAt = TWISTER.first[0] + this.rng.next() * (TWISTER.first[1] - TWISTER.first[0]);
     if (fronts) this.fronts.push(...fronts);
     else this.roll();
     this.tick();
@@ -46,7 +46,7 @@ export class Weather {
   }
   private roll(): void {
     const r = (a: number, b: number): number => a + this.rng.next() * (b - a);
-    let t = r(40, 110);
+    let t = r(FIRST_WAVE[0], FIRST_WAVE[1]);
     while (t < 2400) {
       const S = SEASONS[this.seasonAt(t)];
       let sum = 0;
@@ -104,36 +104,36 @@ export class Weather {
       S.wave = wave;
     }
     S.waveUntil = f ? f.to : (this.next()?.from ?? w.t + 999);
-    w.sightK = (night ? 0.62 : 1) * WAVE_SIGHT[wave];
+    w.sightK = (night ? NIGHT_SIGHT : 1) * WAVE_SIGHT[wave];
     const soon = this.next();
-    if (soon && soon.from - w.t < 30 && soon.from - w.t >= 29) w.news(null, "forecast", `Dự báo: ${WAVE_NAME[soon.wave].toLowerCase()} sau 30 giây.`, 2);
+    if (soon && soon.from - w.t < FORECAST && soon.from - w.t >= FORECAST - 1) w.news(null, "forecast", `Dự báo: ${WAVE_NAME[soon.wave].toLowerCase()} sau ${FORECAST} giây.`, 2);
     if (S.season === "wet" || wave === "storm") this.storms(wave);
   }
 
-  /** Sét báo trước 5 giây, lốc báo trước 30 giây. Không đánh vào Tòa Tư Lệnh, không diệt gọn một đơn vị. */
+  /** Sét và lốc đều báo trước. Không đánh vào Tòa Tư Lệnh, không diệt gọn một đơn vị. */
   private storms(wave: Wave): void {
     const { w, rng } = this;
     if (wave === "storm" && w.t >= this.boltAt) {
-      this.boltAt = w.t + 14 + rng.next() * 16;
+      this.boltAt = w.t + BOLT.every[0] + rng.next() * (BOLT.every[1] - BOLT.every[0]);
       let x = 10 + rng.next() * (w.map.w - 20);
       let z = 10 + rng.next() * (w.map.h - 20);
       const radars = w.structs.filter((s) => s.kind === "radar" && s.ok);
       const p = rng.next();
-      if (p < 0.2 && radars.length) ({ x, z } = radars[Math.floor(rng.next() * radars.length)]);
-      else if (p < 0.55 && w.units.length) {
+      if (p < BOLT.radar && radars.length) ({ x, z } = radars[Math.floor(rng.next() * radars.length)]);
+      else if (p < BOLT.unit && w.units.length) {
         const u = w.units[Math.floor(rng.next() * w.units.length)];
         x = clamp(u.x + (rng.next() - 0.5) * 60, 8, w.map.w - 8);
         z = clamp(u.z + (rng.next() - 0.5) * 60, 8, w.map.h - 8);
       }
-      if (!w.structs.some((s) => s.kind === "hq" && dist(s, { x, z }) < 40)) this.bolts.push({ x, z, at: w.t + 5, done: false });
+      if (!w.structs.some((s) => s.kind === "hq" && dist(s, { x, z }) < BOLT.safe)) this.bolts.push({ x, z, at: w.t + BOLT.warn, done: false });
     }
     for (const b of this.bolts) {
       if (b.done || w.t < b.at) continue;
       b.done = true;
       w.ev.push({ k: "bolt", x: b.x, z: b.z });
-      explode(w, b.x, b.z, 7, 55, null, 38);
-      w.map.clearForest(b.x, b.z, 7);
-      for (const s of w.structs) if ((s.kind === "radar" || s.kind === "power") && dist(s, b) < 22) s.offUntil = Math.max(s.offUntil, w.t + 20);
+      explode(w, b.x, b.z, BOLT.r, BOLT.men, null, BOLT.cars);
+      w.map.clearForest(b.x, b.z, BOLT.r);
+      for (const s of w.structs) if ((s.kind === "radar" || s.kind === "power") && dist(s, b) < BOLT.off.r) s.offUntil = Math.max(s.offUntil, w.t + BOLT.off.time);
     }
     while (this.bolts.length && this.bolts[0].done && w.t - this.bolts[0].at > 3) this.bolts.shift();
     if (!this.twister && w.t > this.twistAt && w.map.def.sea?.length) {
@@ -143,27 +143,27 @@ export class Weather {
         const z = 20 + rng.next() * (w.map.h - 40);
         if (w.map.water[w.map.cell(x, z)] !== 3) continue;
         const a = clamp(rng.next(), 0, 1) * 6.2831853;
-        this.twister = { x, z, a, turn: (rng.next() - 0.5) * 0.05, at: w.t + 30, until: w.t + 100 };
-        w.news(null, "twister", "Lốc xoáy đang hình thành ngoài biển. 30 giây nữa sẽ quét.", 5, x, z);
+        this.twister = { x, z, a, turn: (rng.next() - 0.5) * 0.05, at: w.t + TWISTER.warn, until: w.t + TWISTER.last };
+        w.news(null, "twister", `Lốc xoáy đang hình thành ngoài biển. ${TWISTER.warn} giây nữa sẽ quét.`, 5, x, z);
         break;
       }
-      this.twistAt = w.t + 420;
+      this.twistAt = w.t + TWISTER.every;
     }
     const T = this.twister;
     if (T && w.t >= T.at) {
       T.a += T.turn;
-      T.x += dsin(T.a) * 6;
-      T.z += dcos(T.a) * 6;
+      T.x += dsin(T.a) * TWISTER.speed;
+      T.z += dcos(T.a) * TWISTER.speed;
       const land = w.map.inside(T.x, T.z) && w.map.water[w.map.cell(T.x, T.z)] !== 3;
       if (land) {
         T.until -= 1;
-        w.map.clearForest(T.x, T.z, 9);
+        w.map.clearForest(T.x, T.z, TWISTER.wood);
         w.ev.push({ k: "crater", x: T.x, z: T.z, r: 1.2 });
       }
       for (const s of [0, 1] as const)
-        for (const u of w.near(s, T.x, T.z, 13)) {
-          u.bn.morale -= 4 / u.bn.full;
-          if (u.hp > u.hp0 * 0.35) u.hp -= u.hp0 * 0.06;
+        for (const u of w.near(s, T.x, T.z, TWISTER.r)) {
+          u.bn.morale -= TWISTER.calm / u.bn.full;
+          if (u.hp > u.hp0 * TWISTER.floor) u.hp -= u.hp0 * TWISTER.hit;
         }
       if (w.t > T.until || !w.map.inside(T.x, T.z, -30)) this.twister = null;
     }

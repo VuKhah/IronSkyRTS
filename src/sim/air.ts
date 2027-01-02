@@ -2,9 +2,11 @@
  * KHÔNG QUÂN: mỗi máy bay là một chiếc thật. Cất cánh, bay, hết đạn thì về nạp, bị bắn rơi là mất hẳn.
  * Tướng không quân soạn từng đợt: thử 16 hướng vào, dập phòng không trước, chờ ngoài tầm, ước lượng tổn thất; quá mức chịu được thì không bay.
  */
+import { FX_TIME } from "../content/effects";
+import { GENERALS, type GeneralSpec, TALENT } from "../content/generals";
+import { HAND_FLY, PATROL, PLANE_CRASH, PLANE_EYE, PLANES, type PlaneKind, WING } from "../content/planes";
 import { WAVE_FLY } from "../content/seasons";
-import { GENERALS, type GeneralSpec } from "../content/generals";
-import { PLANES, type PlaneKind } from "../content/planes";
+import { FOOT } from "../content/units";
 import { AAM_FIRE, BOMB, PLANE_GUN } from "../content/weapons";
 import { nearHome } from "./artillery";
 import { working } from "./bases";
@@ -92,8 +94,6 @@ const STEP = 14;
 /** Đoạn cuối bay thẳng vào mục tiêu: tướng tự chọn đường thì dài cho chắc; Tư lệnh vẽ thì ngắn nhất có thể, để giữ đúng nét. */
 const RUN_IN = 140;
 const RUN_MIN = 70;
-const HAND_V = 50;
-const HAND_G = 2;
 export interface Strike extends StrikePlan {
   i: number;
   /** quá chừng này giây mà chưa ném thì bỏ đợt */
@@ -233,7 +233,7 @@ export class Air {
     const base = o.ship !== undefined ? -2 : o.base ? w.structs.findIndex((s) => s.sid === o.base) : -1;
     const K: Wing = {
       id: this.wings.length, side: o.side, nation: o.nation ?? o.side, name: o.name, general: o.general, air: this, base, ship: o.ship ?? -1,
-      edge: o.edge ?? { x: o.side ? w.map.w + 70 : -70, z: w.map.h / 2 }, planes: [], reserve: { falcon: o.reserve?.[0] ?? 2, valk: o.reserve?.[1] ?? 2 },
+      edge: o.edge ?? { x: o.side ? w.map.w + 70 : -70, z: w.map.h / 2 }, planes: [], reserve: { falcon: o.reserve?.[0] ?? WING.reserve, valk: o.reserve?.[1] ?? WING.reserve },
       strikes: [], get strike() { return this.strikes[0] ?? null; }, proposal: null, thinkAt: 14 + o.side * 5, scrambleAt: 0, patrolAt: 20, restAt: 0, refillAt: 0, begAt: 0, lost: 0, dead: false, doing: "Trực chiến", cap: null, hold: false, wet: null
     };
     this.wings.push(K);
@@ -316,11 +316,11 @@ export class Air {
   /** Máy bay đang bay thì thấy xe địch bên dưới; không thấy người, không thấy trong rừng. */
   private spy(): void {
     const { w } = this;
-    const k = w.sky.wave === "storm" || w.sky.wave === "blizzard" ? 0.5 : 1;
+    const k = w.sky.wave === "storm" || w.sky.wave === "blizzard" ? PLANE_EYE.bad : 1;
     for (const m of this.planes) {
       if (!m.live || !w.map.inside(m.x, m.z)) continue;
-      for (const e of w.near((1 - m.side) as Side, m.x, m.z, 40 * k)) if (e.vehicle && !w.map.inForest(e.x, e.z) && w.hostile({ side: m.side, nation: m.wing.nation }, e)) w.learn(m.side, e);
-      if (w.tick % 9 === 0) for (const s of w.structs) if (s.side !== m.side && s.seen[m.side] < 0 && dist(s, m) < 46 * k) (s.seen[m.side] = w.t), w.ev.push({ k: "found", id: s.i, x: s.x, z: s.z, side: m.side, kind: s.kind, text: s.name, pri: 4 });
+      for (const e of w.near((1 - m.side) as Side, m.x, m.z, PLANE_EYE.cars * k)) if (e.vehicle && !w.map.inForest(e.x, e.z) && w.hostile({ side: m.side, nation: m.wing.nation }, e)) w.learn(m.side, e);
+      if (w.tick % 9 === 0) for (const s of w.structs) if (s.side !== m.side && s.seen[m.side] < 0 && dist(s, m) < PLANE_EYE.structs * k) (s.seen[m.side] = w.t), w.ev.push({ k: "found", id: s.i, x: s.x, z: s.z, side: m.side, kind: s.kind, text: s.name, pri: 4 });
     }
   }
 
@@ -341,14 +341,14 @@ export class Air {
     m.fallV = 0;
     m.job = null;
     m.wing.lost++;
-    w.lost[m.side] += 2;
+    w.lost[m.side] += WING.worth;
     w.ev.push({ k: "planedown", id: m.id, x: m.x, z: m.z, y: m.y, side: m.side, kind: m.kind });
     w.news(m.side, "planedown", `Mất một ${PLANES[m.kind].short}.`, 4, m.x, m.z);
   }
 
   // ==================== TƯỚNG KHÔNG QUÂN ====================
   ready(K: Wing, kind: PlaneKind): Plane[] {
-    return K.planes.filter((m) => m.kind === kind && m.state === "park" && m.hp > PLANES[kind].hp * 0.6);
+    return K.planes.filter((m) => m.kind === kind && m.state === "park" && m.hp > PLANES[kind].hp * WING.ready);
   }
   tellWing(K: Wing, text: string, pri = 5, x?: number, z?: number): void {
     const R = this.runway(K);
@@ -425,19 +425,19 @@ export class Air {
   }
   private follow(m: Plane, T: readonly P2[], dx = 0, dz = 0, y?: number): number {
     const q = this.guide(m, T);
-    this.steer(m, q.x + dx, q.z + dz, { v: HAND_V, g: HAND_G, y });
+    this.steer(m, q.x + dx, q.z + dz, { v: HAND_FLY.v, g: HAND_FLY.turn, y });
     return m.leg;
   }
   /** Bay thử trên giấy từ lúc rời đường băng, bằng đúng phép lái của follow. */
   private trace(K: Wing, T: readonly P2[], stop: number): Pt[] {
     const R = this.runway(K);
-    const turn = PLANES.valk.turn * HAND_G * DT;
+    const turn = PLANES.valk.turn * HAND_FLY.turn * DT;
     const m = { x: R.deck ? R.x : R.x - R.dir * 15, z: R.z, a: K.base === -2 && this.w.navy ? this.w.navy.ships[K.ship].a : R.dir > 0 ? 1.5708 : -1.5708, v: 48, leg: 0, hang: 0 };
     const out: Pt[] = [[m.x, m.z]];
     for (let i = 0; i < 2400 && m.leg < stop; i++) {
       const q = this.guide(m, T);
       m.a = wrap(m.a + clamp(wrap(datan2(q.x - m.x, q.z - m.z) - m.a), -turn, turn));
-      m.v += clamp(HAND_V - m.v, -34 * DT, 30 * DT);
+      m.v += clamp(HAND_FLY.v - m.v, -34 * DT, 30 * DT);
       m.x += dsin(m.a) * m.v * DT;
       m.z += dcos(m.a) * m.v * DT;
       if (i % 2) out.push([m.x, m.z]);
@@ -450,7 +450,7 @@ export class Air {
   }
   /** Những chiếc nhận lệnh được ngay: đang đậu sẵn sàng, hoặc đang canh trời hay trinh sát trên không. */
   free(K: Wing, kind?: PlaneKind): Plane[] {
-    return K.planes.filter((m) => (!kind || m.kind === kind) && ((m.state === "park" && m.hp > PLANES[m.kind].hp * 0.6) || (m.state === "fly" && (m.job?.k === "patrol" || m.job?.k === "scout"))));
+    return K.planes.filter((m) => (!kind || m.kind === kind) && ((m.state === "park" && m.hp > PLANES[m.kind].hp * WING.ready) || (m.state === "fly" && (m.job?.k === "patrol" || m.job?.k === "scout"))));
   }
   /**
    * Soạn đợt theo lệnh thẳng của Tư lệnh. Chỉ từ chối khi không thể bay được (sân hỏng, bão, không còn máy bay);
@@ -817,14 +817,14 @@ export class Air {
       // Kestrel tự canh trời trên chỗ quân bộ đang đánh
       const d = w.divs.filter((q) => q.side === f && !q.dead && w.t - q.lastHitAt < 20)[0];
       if (d) {
-        K.patrolAt = w.t + 75;
-        for (let i = 0; i < 2; i++) this.send(F[i], i * 1.4, { k: "patrol", x: d.c.x, z: d.c.z, until: w.t + 50, s: i ? 1 : -1 });
+        K.patrolAt = w.t + PATROL.every;
+        for (let i = 0; i < 2; i++) this.send(F[i], i * 1.4, { k: "patrol", x: d.c.x, z: d.c.z, until: w.t + PATROL.time, s: i ? 1 : -1 });
         this.tellWing(K, "Hai Falcon lên giữ trời cho quân bộ.", 4);
       }
     }
     if (K.cap && w.t > K.cap.until) K.cap = null;
     const alive = K.planes.filter((m) => m.ok && m.state !== "park").length;
-    w.sides[f].skyUntil = up.length >= 2 && !seen.some((e) => e.kind === "falcon") ? w.t + 3 : w.sides[f].skyUntil;
+    w.sides[f].skyUntil = up.length >= 2 && !seen.some((e) => e.kind === "falcon") ? w.t + FX_TIME.skyOurs : w.sides[f].skyUntil;
     void alive;
     if (K.strike || K.hold || w.t < K.restAt || w.t < K.thinkAt || w.sides[f].missiles < 2) return;
     // tướng tự đánh cụm quân đang ép quân bộ của ta, trong mức tổn thất chịu được
@@ -861,7 +861,7 @@ export class Air {
       S.money -= PLANES[kind].cost;
       S.spent += PLANES[kind].cost;
       K.reserve[kind]--;
-      K.refillAt = w.t + 25;
+      K.refillAt = w.t + WING.replace;
       K.planes = K.planes.filter((m) => m !== old);
       const m = this.addPlane(K, kind, old.slot);
       m.state = "refit";
@@ -1057,7 +1057,7 @@ export class Air {
       const x = clamp(u.x - D.hz * b, 5, w.map.w - 5);
       const z = clamp(u.z + D.hx * b, 5, w.map.h - 5);
       if (u.vehicle) driveTo(w, u, x, z, { K: 0, mode: "back" });
-      else if (u.act.k !== "drag" && u.act.k !== "treat" && u.act.k !== "down") sendTo(w, u, x, z, { speed: 5.4 });
+      else if (u.act.k !== "drag" && u.act.k !== "treat" && u.act.k !== "down") sendTo(w, u, x, z, { speed: FOOT.scram });
       w.say(u, "Bom của ta sắp xuống! Lùi ra!", 5, 9);
     }
   }
@@ -1158,7 +1158,7 @@ export class Air {
       t.decoyed = true;
       m.flares--;
       w.ev.push({ k: "flare2", id: m.id, x: m.x, z: m.z, y: m.y });
-      if (w.rng.next() < 0.42) {
+      if (w.rng.next() < WING.fool) {
         t.fly = null;
         t.aim = { x: m.x, y: m.y - 5, z: m.z };
       }
@@ -1181,7 +1181,7 @@ export class Air {
     const D = K.strikes.find((q) => q.team.includes(m.id)) ?? null;
     switch (m.state) {
       case "refit":
-        m.hp = Math.min(L.hp, m.hp + (L.hp / 12) * DT);
+        m.hp = Math.min(L.hp, m.hp + (L.hp / WING.fix) * DT);
         if (R.deck) {
           m.x = R.x;
           m.z = R.z;
@@ -1292,7 +1292,7 @@ export class Air {
         m.y = y;
         m.state = "gone";
         w.ev.push({ k: "crash", x: m.x, z: m.z, side: m.side, kind: m.kind });
-        if (w.map.inside(m.x, m.z)) explode(w, m.x, m.z, 4.5, 40, null, 16);
+        if (w.map.inside(m.x, m.z)) explode(w, m.x, m.z, PLANE_CRASH.r, PLANE_CRASH.men, null, PLANE_CRASH.cars);
         return;
       }
       default:
@@ -1303,7 +1303,7 @@ export class Air {
     this.evade(m);
     const diving = v.k === "bomb" && v.diving;
     if (w.t < m.dodgeT && !diving) return this.steer(m, m.x + dsin(m.dodgeA) * 40, m.z + dcos(m.dodgeA) * 40, { g: 1.9 });
-    if (m.hp < L.hp * 0.4 && !diving) return this.goHome(m);
+    if (m.hp < L.hp * WING.home && !diving) return this.goHome(m);
     if (v.k === "out") {
       this.steer(m, v.x, v.z, { v: L.speed * 1.35 });
       if (w.t > v.until || dist(m, v) < 14) this.goHome(m);
@@ -1538,7 +1538,7 @@ export class Air {
       const q = this.flak.launch("aam", m.side, m.x, m.y - 0.6, m.z, dsin(m.a), (e.y - m.y) / d, dcos(m.a), -1);
       q.fly = e;
     } else if (d < PLANE_GUN.range && g < 0.24) {
-      const good = spec(K).good === "air" ? 1.15 : spec(K).bad === "air" ? 0.85 : 1;
+      const good = spec(K).good === "air" ? TALENT.airGood : spec(K).bad === "air" ? TALENT.airBad : 1;
       e.hurt(PLANE_GUN.dmg * good * (e.kind === "falcon" ? PLANE_GUN.vsFalcon : 1), m.side, -1, "gun");
       if (w.tick % 2 === 0) w.ev.push({ k: "airgun", id: m.id, x: m.x, z: m.z, y: m.y, tx: e.x, tz: e.z, r: e.y, side: m.side });
     }

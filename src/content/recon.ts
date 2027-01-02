@@ -17,7 +17,7 @@ export const RECON = {
   /** chống thám báo, tung tin giả */
   counter: { cost: 60, rest: 30, time: 180 }
 } as const;
-/** Trời xấu, ban đêm làm vòng nhìn từ trên không hẹp lại; mưa tuyết làm bay chậm. prize: địch bắn rơi được thưởng bao nhiêu. */
+/** Trời xấu, ban đêm làm vòng nhìn từ trên không hẹp lại; mưa tuyết làm bay chậm. prize: phòng không địch muốn bắn nó tới mức nào (trực thăng 20, máy bay chở hàng 12). */
 export const RECON_AIR = { badSky: 0.75, night: 0.8, slow: 0.85, prize: 14 } as const;
 /** Đội trinh sát bị lộ khi bộ binh địch ở trong vòng reach (nhân khi ở rừng, khi nằm yên, ban đêm), hoặc mỗi giây trong phố địch theo xác suất town. */
 export const SCOUT_HIDE = { reach: 30, wood: 0.55, still: 0.75, night: 0.8, town: 0.2 } as const;

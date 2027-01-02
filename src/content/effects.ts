@@ -86,3 +86,27 @@ export interface GroupFx extends Effect {
 export const GROUP_FX: Partial<Record<Tag, GroupFx>> = {
   "Trận Địa": { tag: "nhóm quân", name: "Trận Địa, đứng yên", guard: -1 * ARMOR_POINT, still: true }
 };
+
+// ==================== TINH THẦN ====================
+/**
+ * Thang 0..100. start: lúc vào trận. shaky, waver: dưới mức này thì Nao núng, Dao động.
+ * heal: hồi mỗi giây, sau khi yên healAfter giây. hungry: hết lương thì không hồi quá mức này. floor: nóng lạnh, mệt mỏi chỉ kéo xuống tới đây.
+ * rout: về 0 thì tan hàng mấy giây, lúc đó còn routLeft, gom lại được thì ít nhất là rally.
+ * Các khoản trừ dưới đây chia cho số người, số xe của tiểu đoàn: car mất một xe, man mất một người. side, rear trừ thẳng khi xe trúng sườn, trúng đuôi. shell, bomb: nổ ở gần.
+ */
+export const MORALE = {
+  start: 85, shaky: 60, waver: 30,
+  heal: 1.1, healAfter: 10, hungry: 60, floor: 35,
+  rout: 45, routLeft: 5, rally: 40,
+  car: 100, man: 115, side: 3, rear: 6, shell: 1.6, bomb: 5
+} as const;
+
+// ==================== CÁCH CỘNG ====================
+/** Cộng hết mọi hiệu ứng rồi thì chặn trong khoảng này. outcast: trần hỏa lực khi danh tiếng dưới 0. */
+export const LIMIT = { atk: [-0.5, 0.8], outcast: 1.1, guard: [0.4, 2], pace: [0.3, 1.5] } as const;
+/** Hiệu ứng kéo dài mấy giây sau khi việc xảy ra. landed: sở trường đổ bộ còn tác dụng bao lâu sau khi lên bờ. */
+export const FX_TIME = { shaken: 20, headless: 45, newLeader: 60, scattered: 10, landed: 90, skyOurs: 3 } as const;
+/** Chịu đựng tốt hơn hay tệ hơn: nhân vào hiệu ứng. inf: bộ binh so với xe khi mưa, bão, tuyết. bitter: Đông khắc nghiệt. energy: có Nhà Năng Lượng mà hết dầu. */
+export const FX_SCALE = { winterMan: 0.5, grit: 0.5, energy: 0.85, infRain: 0.5, infStorm: 0.6, infSnow: 0.6, bitter: 1.6 } as const;
+/** Vùng cháy quanh tỉnh rộng bao nhiêu. */
+export const BURN_R = 70;
